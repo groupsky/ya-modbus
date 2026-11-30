@@ -399,12 +399,11 @@ describe('Read Command', () => {
       expect(output).toContain('Requests: 1')
       expect(output).toContain('Retries: 1')
       expect(output).toContain('Data points: 2')
-      expect(output).not.toContain('Operations')
       expect(output).not.toContain('Errors')
       expect(consoleWarnSpy).not.toHaveBeenCalledWith(expect.stringContaining('Attempt 1'))
     })
 
-    test('should give the counts in JSON and keep the old operations key', async () => {
+    test('should give the counts in JSON', async () => {
       const output = await readAllWithOneRetry('json')
 
       expect(JSON.parse(output).performance).toEqual({
@@ -413,7 +412,6 @@ describe('Read Command', () => {
         retries: 1,
         dataPoints: 2,
         errors: 0,
-        operations: 2,
       })
     })
   })

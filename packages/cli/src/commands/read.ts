@@ -154,7 +154,6 @@ export async function readCommand(options: ReadOptions): Promise<void> {
           performance: {
             ...metrics,
             errors: errors.length,
-            operations: metrics.dataPoints,
           },
         }
       )

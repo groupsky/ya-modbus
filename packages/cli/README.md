@@ -676,8 +676,7 @@ Performance:
 neighbouring registers together, so one request can give many data points.
 `Retries` counts extra attempts after a failed one. With `--format json` the
 same numbers are in `performance.requests`, `performance.retries` and
-`performance.dataPoints`. `performance.operations` is deprecated: it is the
-number of data points, so use `performance.dataPoints`.
+`performance.dataPoints`.
 
 ### Write and verify setpoint
 
