@@ -5,11 +5,11 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 # [0.19.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.18.7...@ya-modbus/cli@0.19.0) (2026-11-30)
 
-* fix(cli)!: remove deprecated performance.operations from read --format json (#823) ([edcd02f](https://github.com/groupsky/ya-modbus/commit/edcd02f3fef32fa96388801dc7061acbfb310808)), closes [#823](https://github.com/groupsky/ya-modbus/issues/823) [#815](https://github.com/groupsky/ya-modbus/issues/815) [#744](https://github.com/groupsky/ya-modbus/issues/744)
+- fix(cli)!: remove deprecated performance.operations from read --format json (#823) ([edcd02f](https://github.com/groupsky/ya-modbus/commit/edcd02f3fef32fa96388801dc7061acbfb310808)), closes [#823](https://github.com/groupsky/ya-modbus/issues/823) [#815](https://github.com/groupsky/ya-modbus/issues/815) [#744](https://github.com/groupsky/ya-modbus/issues/744)
 
 ### BREAKING CHANGES
 
-* JSON output from ya-modbus read --format json no longer includes performance.operations. Use performance.dataPoints instead.
+- JSON output from ya-modbus read --format json no longer includes performance.operations. Use performance.dataPoints instead.
 
 ## [0.18.7](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.18.6...@ya-modbus/cli@0.18.7) (2026-11-28)
 
