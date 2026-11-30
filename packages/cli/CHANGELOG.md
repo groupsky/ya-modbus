@@ -43,7 +43,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 # [0.18.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.17.1...@ya-modbus/cli@0.18.0) (2026-11-09)
 
-- fix(cli)!: -h shows help on read and write (#746) ([](https://github.com/groupsky/ya-modbus/commit/)), closes [#746](https://github.com/groupsky/ya-modbus/issues/746) [#615](https://github.com/groupsky/ya-modbus/issues/615)
+- fix(cli)!: -h shows help on read and write (#746) ([53246c6](https://github.com/groupsky/ya-modbus/commit/53246c6a5868da5a335a189dc1470cb1def92be7)), closes [#746](https://github.com/groupsky/ya-modbus/issues/746) [#615](https://github.com/groupsky/ya-modbus/issues/615)
 
 ### BREAKING CHANGES
 
@@ -116,8 +116,8 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Bug Fixes
 
-- **driver-xymd1:** read temperature as signed and default to 8N1 ([#635](https://github.com/groupsky/ya-modbus/issues/635)) ([](https://github.com/groupsky/ya-modbus/commit/)), closes [#609](https://github.com/groupsky/ya-modbus/issues/609) [#628](https://github.com/groupsky/ya-modbus/issues/628)
-- **mqtt-bridge:** use the driver's default serial settings and reject unsupported ones ([#627](https://github.com/groupsky/ya-modbus/issues/627)) ([](https://github.com/groupsky/ya-modbus/commit/)), closes [#609](https://github.com/groupsky/ya-modbus/issues/609)
+- **driver-xymd1:** read temperature as signed and default to 8N1 ([#635](https://github.com/groupsky/ya-modbus/issues/635)) ([b0c2641](https://github.com/groupsky/ya-modbus/commit/b0c2641edc1bcb38e572fb95abcd3faca3ba1da0)), closes [#609](https://github.com/groupsky/ya-modbus/issues/609) [#628](https://github.com/groupsky/ya-modbus/issues/628)
+- **mqtt-bridge:** use the driver's default serial settings and reject unsupported ones ([#627](https://github.com/groupsky/ya-modbus/issues/627)) ([334a908](https://github.com/groupsky/ya-modbus/commit/334a9081cc4fbd85a0efced82d4e632eb2c7a524)), closes [#609](https://github.com/groupsky/ya-modbus/issues/609)
 
 ### Features
 

@@ -47,7 +47,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Bug Fixes
 
-- **mqtt-bridge:** use the driver's default serial settings and reject unsupported ones ([#627](https://github.com/groupsky/ya-modbus/issues/627)) ([](https://github.com/groupsky/ya-modbus/commit/)), closes [#609](https://github.com/groupsky/ya-modbus/issues/609)
+- **mqtt-bridge:** use the driver's default serial settings and reject unsupported ones ([#627](https://github.com/groupsky/ya-modbus/issues/627)) ([334a908](https://github.com/groupsky/ya-modbus/commit/334a9081cc4fbd85a0efced82d4e632eb2c7a524)), closes [#609](https://github.com/groupsky/ya-modbus/issues/609)
 
 ### BREAKING CHANGES
 
