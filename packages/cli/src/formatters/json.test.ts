@@ -151,7 +151,6 @@ describe('JSON Formatter', () => {
         requests: 1,
         retries: 0,
         dataPoints: 2,
-        operations: 2,
       },
     }
 
@@ -189,7 +188,6 @@ describe('JSON Formatter', () => {
         "errors": [],
         "performance": {
           "dataPoints": 2,
-          "operations": 2,
           "requests": 1,
           "responseTimeMs": 45,
           "retries": 0,

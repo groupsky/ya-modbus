@@ -31,8 +31,6 @@ export interface JSONMetadata {
     | (PerformanceMetrics & {
         /** Data points that failed to read */
         errors?: number
-        /** @deprecated Same as `dataPoints`; kept for one release */
-        operations?: number
       })
     | undefined
 }
