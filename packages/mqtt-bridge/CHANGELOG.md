@@ -225,7 +225,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Bug Fixes
 
-- **mqtt-bridge:** reject unknown keys in the config file ([#639](https://github.com/groupsky/ya-modbus/issues/639)) ([](https://github.com/groupsky/ya-modbus/commit/)), closes [#612](https://github.com/groupsky/ya-modbus/issues/612)
+- **mqtt-bridge:** reject unknown keys in the config file ([#639](https://github.com/groupsky/ya-modbus/issues/639)) ([b1511eb](https://github.com/groupsky/ya-modbus/commit/b1511eb6ad973acdf96dfb085a8201961fe86e95)), closes [#612](https://github.com/groupsky/ya-modbus/issues/612)
 
 ### BREAKING CHANGES
 
@@ -241,7 +241,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Bug Fixes
 
-- **mqtt-bridge:** use the driver's default serial settings and reject unsupported ones ([#627](https://github.com/groupsky/ya-modbus/issues/627)) ([](https://github.com/groupsky/ya-modbus/commit/)), closes [#609](https://github.com/groupsky/ya-modbus/issues/609)
+- **mqtt-bridge:** use the driver's default serial settings and reject unsupported ones ([#627](https://github.com/groupsky/ya-modbus/issues/627)) ([334a908](https://github.com/groupsky/ya-modbus/commit/334a9081cc4fbd85a0efced82d4e632eb2c7a524)), closes [#609](https://github.com/groupsky/ya-modbus/issues/609)
 
 ### BREAKING CHANGES
 
