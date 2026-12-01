@@ -7,11 +7,11 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Bug Fixes
 
-* **release:** link breaking changelog entries to commits ([#827](https://github.com/groupsky/ya-modbus/issues/827)) ([7b6b698](https://github.com/groupsky/ya-modbus/commit/7b6b69860ec25f4a9b0a1c66754ee01f1f0923b6)), closes [#761](https://github.com/groupsky/ya-modbus/issues/761)
+- **release:** link breaking changelog entries to commits ([#827](https://github.com/groupsky/ya-modbus/issues/827)) ([7b6b698](https://github.com/groupsky/ya-modbus/commit/7b6b69860ec25f4a9b0a1c66754ee01f1f0923b6)), closes [#761](https://github.com/groupsky/ya-modbus/issues/761)
 
 ### Features
 
-* **cli:** show request details in verbose retry logs ([#838](https://github.com/groupsky/ya-modbus/issues/838)) ([26a49a9](https://github.com/groupsky/ya-modbus/commit/26a49a9362672630f95fa8edaaaf71e18a56ade3)), closes [#791](https://github.com/groupsky/ya-modbus/issues/791)
+- **cli:** show request details in verbose retry logs ([#838](https://github.com/groupsky/ya-modbus/issues/838)) ([26a49a9](https://github.com/groupsky/ya-modbus/commit/26a49a9362672630f95fa8edaaaf71e18a56ade3)), closes [#791](https://github.com/groupsky/ya-modbus/issues/791)
 
 # [0.19.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.18.7...@ya-modbus/cli@0.19.0) (2026-11-30)
 
