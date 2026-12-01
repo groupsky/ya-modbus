@@ -316,7 +316,6 @@ describe('generateParameterCombinations', () => {
 })
 
 describe('generateParameterGroups', () => {
-   
   describe('basic grouping', () => {
     test('groups combinations by serial parameters', () => {
       const options: GeneratorOptions = {

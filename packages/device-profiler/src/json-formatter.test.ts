@@ -133,7 +133,7 @@ describe('formatJSON', () => {
       value: null,
       timing: 1000,
       error: 'Timeout waiting for response',
-      errorType: ErrorType.Timeout,
+      errorType: 'timeout',
     })
     expect(parsed.results[1]).toEqual({
       address: 1,
