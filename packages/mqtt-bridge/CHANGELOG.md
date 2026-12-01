@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.37.2](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.37.1...@ya-modbus/mqtt-bridge@0.37.2) (2026-12-01)
+
+### Bug Fixes
+
+* **emulator:** accept TCP port numbers from the CLI ([#832](https://github.com/groupsky/ya-modbus/issues/832)) ([b694d34](https://github.com/groupsky/ya-modbus/commit/b694d34a37fa536fae65d6f150b6b6c0fb97e30c)), closes [#772](https://github.com/groupsky/ya-modbus/issues/772)
+
 ## [0.37.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.37.0...@ya-modbus/mqtt-bridge@0.37.1) (2026-12-01)
 
 ### Bug Fixes

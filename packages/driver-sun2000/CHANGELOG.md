@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.2.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-sun2000@0.2.0...@ya-modbus/driver-sun2000@0.2.1) (2026-12-01)
+
+**Note:** Version bump only for package @ya-modbus/driver-sun2000
+
 # [0.2.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-sun2000@0.1.0...@ya-modbus/driver-sun2000@0.2.0) (2026-11-30)
 
 - fix(cli)!: remove deprecated performance.operations from read --format json (#823) ([edcd02f](https://github.com/groupsky/ya-modbus/commit/edcd02f3fef32fa96388801dc7061acbfb310808)), closes [#823](https://github.com/groupsky/ya-modbus/issues/823) [#815](https://github.com/groupsky/ya-modbus/issues/815) [#744](https://github.com/groupsky/ya-modbus/issues/744)
