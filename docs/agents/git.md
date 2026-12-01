@@ -33,6 +33,9 @@ paths: /**/*
 
 The **PRs up to date** ruleset requires the three Node.js `Test` jobs and
 `Package Compatibility` to pass with the current `main`.
+The `Test` job names come from `engines.node` in `package.json` and from
+`.nvmrc`. If you change either, update the required checks in the ruleset too,
+or every PR waits for a check that never runs.
 
 When GitHub reports that a PR branch is behind, use **Update branch** on the
 PR or run `gh pr update-branch PR_NUMBER`. If GitHub cannot update the branch
