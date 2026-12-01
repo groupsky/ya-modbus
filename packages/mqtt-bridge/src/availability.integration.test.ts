@@ -1,3 +1,4 @@
+import type { Client } from 'aedes'
 import mqtt from 'mqtt'
 
 import {
@@ -23,7 +24,7 @@ async function readRetained(url: string, topic: string): Promise<string | undefi
     // A topic without a retained message sends nothing
     return await Promise.race([
       message,
-      new Promise<undefined>((resolve) => setTimeout(resolve, 300)),
+      new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 300)),
     ])
   } finally {
     await reader.endAsync()
@@ -57,13 +58,15 @@ describe('Bridge availability', () => {
 
   test('the last-will sets the retained bridge status to offline when the connection is lost', async () => {
     const config = createTestBridgeConfig(broker, { mqtt: { url: broker.url, reconnectPeriod: 0 } })
+    const clientReady = new Promise<Client>((resolve) => broker.broker.once('clientReady', resolve))
     const bridge = createBridge(config)
     await bridge.start()
     try {
+      const client = await clientReady
       expect(await readRetained(broker.url, 'modbus/bridge/status')).toBe('online')
 
       // Close the connection of the bridge on the broker side, without a clean disconnect
-      for (const client of Object.values(broker.broker.clients)) client.conn.destroy()
+      client.conn.destroy()
 
       expect(await readRetained(broker.url, 'modbus/bridge/status')).toBe('offline')
     } finally {

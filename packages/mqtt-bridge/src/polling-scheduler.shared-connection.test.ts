@@ -46,10 +46,10 @@ describe('PollingScheduler with devices on one connection', () => {
     name: 'test',
     manufacturer: 'Test',
     model: 'TEST-001',
-    dataPoints: [{ id: 'value', name: 'Value', type: 'number' }, ...dataPoints],
+    dataPoints: [{ id: 'value', name: 'Value', type: 'float' }, ...dataPoints],
     readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
     writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
-    readDataPoints: jest.fn((ids: string[]) => {
+    readDataPoints: jest.fn<DeviceDriver['readDataPoints']>((ids) => {
       log.push(`${deviceId} ${ids.join(',')} start`)
       return new Promise((resolve) =>
         setTimeout(() => {

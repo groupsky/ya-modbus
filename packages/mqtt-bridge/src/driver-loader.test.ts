@@ -8,25 +8,31 @@ import type { DeviceConnection } from './types.js'
 
 // Mock transport for tests
 const createMockTransport = (): jest.Mocked<Transport> => ({
-  readHoldingRegisters: jest.fn().mockResolvedValue(Buffer.alloc(0)),
-  readInputRegisters: jest.fn().mockResolvedValue(Buffer.alloc(0)),
-  readCoils: jest.fn().mockResolvedValue(Buffer.alloc(0)),
-  readDiscreteInputs: jest.fn().mockResolvedValue(Buffer.alloc(0)),
-  writeSingleRegister: jest.fn().mockResolvedValue(undefined),
-  writeMultipleRegisters: jest.fn().mockResolvedValue(undefined),
-  writeSingleCoil: jest.fn().mockResolvedValue(undefined),
-  writeMultipleCoils: jest.fn().mockResolvedValue(undefined),
-  close: jest.fn().mockResolvedValue(undefined),
+  readHoldingRegisters: jest
+    .fn<Transport['readHoldingRegisters']>()
+    .mockResolvedValue(Buffer.alloc(0)),
+  readInputRegisters: jest.fn<Transport['readInputRegisters']>().mockResolvedValue(Buffer.alloc(0)),
+  readCoils: jest.fn<Transport['readCoils']>().mockResolvedValue(Buffer.alloc(0)),
+  readDiscreteInputs: jest.fn<Transport['readDiscreteInputs']>().mockResolvedValue(Buffer.alloc(0)),
+  writeSingleRegister: jest.fn<Transport['writeSingleRegister']>().mockResolvedValue(undefined),
+  writeMultipleRegisters: jest
+    .fn<Transport['writeMultipleRegisters']>()
+    .mockResolvedValue(undefined),
+  writeSingleCoil: jest.fn<Transport['writeSingleCoil']>().mockResolvedValue(undefined),
+  writeMultipleCoils: jest.fn<Transport['writeMultipleCoils']>().mockResolvedValue(undefined),
+  close: jest.fn<Transport['close']>().mockResolvedValue(undefined),
 })
 
 // Mock transport manager for tests
 const createMockTransportManager = (): jest.Mocked<TransportManager> => {
   const mockTransport = createMockTransport()
   return {
-    getTransport: jest.fn().mockResolvedValue(mockTransport),
-    releaseTransport: jest.fn().mockResolvedValue(undefined),
-    getStats: jest.fn().mockReturnValue({ totalTransports: 0, rtuTransports: 0, tcpTransports: 0 }),
-    closeAll: jest.fn().mockResolvedValue(undefined),
+    getTransport: jest.fn<TransportManager['getTransport']>().mockResolvedValue(mockTransport),
+    releaseTransport: jest.fn<TransportManager['releaseTransport']>().mockResolvedValue(undefined),
+    getStats: jest
+      .fn<TransportManager['getStats']>()
+      .mockReturnValue({ totalTransports: 0, rtuTransports: 0, tcpTransports: 0 }),
+    closeAll: jest.fn<TransportManager['closeAll']>().mockResolvedValue(undefined),
   } as unknown as jest.Mocked<TransportManager>
 }
 
@@ -38,7 +44,7 @@ describe('DriverLoader', () => {
     })
 
     it('should create instance with custom loadDriver function and transport manager', () => {
-      const mockLoadDriver = jest.fn()
+      const mockLoadDriver = jest.fn<typeof loadDriver>()
       const mockTransportManager = createMockTransportManager()
       const loader = new DriverLoader(mockLoadDriver, mockTransportManager)
       expect(loader).toBeInstanceOf(DriverLoader)
@@ -52,14 +58,16 @@ describe('DriverLoader', () => {
         manufacturer: 'Test Manufacturer',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
 
-      const mockCreateDriver: CreateDriverFunction = jest.fn().mockResolvedValue(mockDriver)
+      const mockCreateDriver: CreateDriverFunction = jest
+        .fn<CreateDriverFunction>()
+        .mockResolvedValue(mockDriver)
       const mockLoadedDriver: LoadedDriver = { createDriver: mockCreateDriver }
-      const mockLoadDriver = jest.fn().mockResolvedValue(mockLoadedDriver)
+      const mockLoadDriver = jest.fn<typeof loadDriver>().mockResolvedValue(mockLoadedDriver)
 
       const loader = new DriverLoader(mockLoadDriver, createMockTransportManager())
 
@@ -86,14 +94,16 @@ describe('DriverLoader', () => {
         manufacturer: 'Test Manufacturer',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
 
-      const mockCreateDriver: CreateDriverFunction = jest.fn().mockResolvedValue(mockDriver)
+      const mockCreateDriver: CreateDriverFunction = jest
+        .fn<CreateDriverFunction>()
+        .mockResolvedValue(mockDriver)
       const mockLoadedDriver: LoadedDriver = { createDriver: mockCreateDriver }
-      const mockLoadDriver = jest.fn().mockResolvedValue(mockLoadedDriver)
+      const mockLoadDriver = jest.fn<typeof loadDriver>().mockResolvedValue(mockLoadedDriver)
 
       const loader = new DriverLoader(mockLoadDriver, createMockTransportManager())
 
@@ -116,14 +126,16 @@ describe('DriverLoader', () => {
         manufacturer: 'Test Manufacturer',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
 
-      const mockCreateDriver: CreateDriverFunction = jest.fn().mockResolvedValue(mockDriver)
+      const mockCreateDriver: CreateDriverFunction = jest
+        .fn<CreateDriverFunction>()
+        .mockResolvedValue(mockDriver)
       const mockLoadedDriver: LoadedDriver = { createDriver: mockCreateDriver }
-      const mockLoadDriver = jest.fn().mockResolvedValue(mockLoadedDriver)
+      const mockLoadDriver = jest.fn<typeof loadDriver>().mockResolvedValue(mockLoadedDriver)
 
       const loader = new DriverLoader(mockLoadDriver, createMockTransportManager())
 
@@ -146,9 +158,9 @@ describe('DriverLoader', () => {
         manufacturer: 'Test Manufacturer',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
 
       const mockDriver2: DeviceDriver = {
@@ -156,18 +168,18 @@ describe('DriverLoader', () => {
         manufacturer: 'Test Manufacturer',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
 
       const mockCreateDriver: CreateDriverFunction = jest
-        .fn()
+        .fn<CreateDriverFunction>()
         .mockResolvedValueOnce(mockDriver1)
         .mockResolvedValueOnce(mockDriver2)
 
       const mockLoadedDriver: LoadedDriver = { createDriver: mockCreateDriver }
-      const mockLoadDriver = jest.fn().mockResolvedValue(mockLoadedDriver)
+      const mockLoadDriver = jest.fn<typeof loadDriver>().mockResolvedValue(mockLoadedDriver)
 
       const loader = new DriverLoader(mockLoadDriver, createMockTransportManager())
 
@@ -191,7 +203,7 @@ describe('DriverLoader', () => {
 
     it('should throw error if driver package not found', async () => {
       const mockLoadDriver = jest
-        .fn()
+        .fn<typeof loadDriver>()
         .mockRejectedValue(new Error('Driver package not found: ya-modbus-driver-nonexistent'))
       const loader = new DriverLoader(mockLoadDriver, createMockTransportManager())
 
@@ -208,7 +220,7 @@ describe('DriverLoader', () => {
 
     it('should throw error if driver does not export createDriver', async () => {
       const mockLoadedDriver = { createDriver: undefined as unknown as CreateDriverFunction }
-      const mockLoadDriver = jest.fn().mockResolvedValue(mockLoadedDriver)
+      const mockLoadDriver = jest.fn<typeof loadDriver>().mockResolvedValue(mockLoadedDriver)
       const loader = new DriverLoader(mockLoadDriver, createMockTransportManager())
 
       const connection: DeviceConnection = {
@@ -225,20 +237,26 @@ describe('DriverLoader', () => {
     })
 
     it('should call initialize method if driver provides it', async () => {
-      const mockInitialize = jest.fn().mockResolvedValue(undefined)
+      const mockInitialize = jest
+        .fn<NonNullable<DeviceDriver['initialize']>>()
+        .mockResolvedValue(undefined)
       const mockDriver: DeviceDriver = {
         name: 'test-device',
         manufacturer: 'Test Manufacturer',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
         initialize: mockInitialize,
       }
 
-      const mockCreateDriver: CreateDriverFunction = jest.fn().mockResolvedValue(mockDriver)
-      const mockLoadDriver = jest.fn().mockResolvedValue({ createDriver: mockCreateDriver })
+      const mockCreateDriver: CreateDriverFunction = jest
+        .fn<CreateDriverFunction>()
+        .mockResolvedValue(mockDriver)
+      const mockLoadDriver = jest
+        .fn<typeof loadDriver>()
+        .mockResolvedValue({ createDriver: mockCreateDriver })
 
       const loader = new DriverLoader(mockLoadDriver, createMockTransportManager())
 
@@ -263,13 +281,17 @@ describe('DriverLoader', () => {
         manufacturer: 'Test Manufacturer',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
 
-      const mockCreateDriver: CreateDriverFunction = jest.fn().mockResolvedValue(mockDriver)
-      const mockLoadDriver = jest.fn().mockResolvedValue({ createDriver: mockCreateDriver })
+      const mockCreateDriver: CreateDriverFunction = jest
+        .fn<CreateDriverFunction>()
+        .mockResolvedValue(mockDriver)
+      const mockLoadDriver = jest
+        .fn<typeof loadDriver>()
+        .mockResolvedValue({ createDriver: mockCreateDriver })
 
       const loader = new DriverLoader(mockLoadDriver, createMockTransportManager())
 
@@ -292,7 +314,7 @@ describe('DriverLoader', () => {
     })
 
     it('should handle non-Error exceptions during driver loading', async () => {
-      const mockLoadDriver = jest.fn().mockRejectedValue('String error')
+      const mockLoadDriver = jest.fn<typeof loadDriver>().mockRejectedValue('String error')
       const loader = new DriverLoader(mockLoadDriver, createMockTransportManager())
 
       const connection: DeviceConnection = {
@@ -317,7 +339,7 @@ describe('DriverLoader', () => {
       ['traversal with backslashes', 'ya-modbus-driver-test\\..\\evil'],
       ['a file: specifier', 'file:../x'],
     ])('should reject %s without loading anything', async (_description, packageName) => {
-      const mockLoadDriver = jest.fn()
+      const mockLoadDriver = jest.fn<typeof loadDriver>()
       const loader = new DriverLoader(mockLoadDriver, createMockTransportManager())
 
       const connection: DeviceConnection = {
@@ -347,13 +369,15 @@ describe('DriverLoader', () => {
           manufacturer: 'Test Manufacturer',
           model: 'TEST-001',
           dataPoints: [],
-          readDataPoint: jest.fn(),
-          writeDataPoint: jest.fn(),
-          readDataPoints: jest.fn(),
+          readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+          writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+          readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
         }
         const transportManager = createMockTransportManager()
         const loader = new DriverLoader(
-          jest.fn().mockResolvedValue({ createDriver: jest.fn().mockResolvedValue(mockDriver) }),
+          jest.fn<typeof loadDriver>().mockResolvedValue({
+            createDriver: jest.fn<CreateDriverFunction>().mockResolvedValue(mockDriver),
+          }),
           transportManager
         )
         jest.spyOn(console, 'log').mockImplementation(() => undefined)
@@ -413,7 +437,7 @@ describe('DriverLoader', () => {
       it('should name both packages, and never try the bare name, when none is installed', async () => {
         const mockLoadDriver = jest
           .fn<typeof loadDriver>()
-          .mockImplementation(({ driverPackage }) => Promise.reject(notFound(driverPackage ?? '')))
+          .mockImplementation((options) => Promise.reject(notFound(options?.driverPackage ?? '')))
         const loader = new DriverLoader(mockLoadDriver, createMockTransportManager())
 
         await expect(loader.loadDriver('test', connection)).rejects.toThrow(
@@ -440,13 +464,17 @@ describe('DriverLoader', () => {
         manufacturer: 'Test Manufacturer',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
 
-      const mockCreateDriver: CreateDriverFunction = jest.fn().mockResolvedValue(mockDriver)
-      const mockLoadDriver = jest.fn().mockResolvedValue({ createDriver: mockCreateDriver })
+      const mockCreateDriver: CreateDriverFunction = jest
+        .fn<CreateDriverFunction>()
+        .mockResolvedValue(mockDriver)
+      const mockLoadDriver = jest
+        .fn<typeof loadDriver>()
+        .mockResolvedValue({ createDriver: mockCreateDriver })
 
       const loader = new DriverLoader(mockLoadDriver, createMockTransportManager())
 
@@ -468,9 +496,11 @@ describe('DriverLoader', () => {
 
     it('should propagate errors when driver creation fails', async () => {
       const mockCreateDriver: CreateDriverFunction = jest
-        .fn()
+        .fn<CreateDriverFunction>()
         .mockRejectedValue(new Error('Driver creation failed'))
-      const mockLoadDriver = jest.fn().mockResolvedValue({ createDriver: mockCreateDriver })
+      const mockLoadDriver = jest
+        .fn<typeof loadDriver>()
+        .mockResolvedValue({ createDriver: mockCreateDriver })
 
       const transportManager = createMockTransportManager()
       const loader = new DriverLoader(mockLoadDriver, transportManager)
@@ -490,25 +520,33 @@ describe('DriverLoader', () => {
       ).rejects.toThrow('Driver creation failed')
 
       // The device is not added, so its port closes unless other devices use it
-      const transport = await transportManager.getTransport.mock.results[0]?.value
+      const result = transportManager.getTransport.mock.results[0]
+      if (result?.type !== 'return') throw new Error('Expected a transport')
+      const transport = await result.value
       expect(transportManager.releaseTransport).toHaveBeenCalledWith(transport)
     })
 
     it('should propagate errors when driver initialization fails', async () => {
-      const mockInitialize = jest.fn().mockRejectedValue(new Error('Initialization failed'))
+      const mockInitialize = jest
+        .fn<NonNullable<DeviceDriver['initialize']>>()
+        .mockRejectedValue(new Error('Initialization failed'))
       const mockDriver: DeviceDriver = {
         name: 'test-device',
         manufacturer: 'Test Manufacturer',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
         initialize: mockInitialize,
       }
 
-      const mockCreateDriver: CreateDriverFunction = jest.fn().mockResolvedValue(mockDriver)
-      const mockLoadDriver = jest.fn().mockResolvedValue({ createDriver: mockCreateDriver })
+      const mockCreateDriver: CreateDriverFunction = jest
+        .fn<CreateDriverFunction>()
+        .mockResolvedValue(mockDriver)
+      const mockLoadDriver = jest
+        .fn<typeof loadDriver>()
+        .mockResolvedValue({ createDriver: mockCreateDriver })
 
       const transportManager = createMockTransportManager()
       const loader = new DriverLoader(mockLoadDriver, transportManager)
@@ -528,27 +566,35 @@ describe('DriverLoader', () => {
       ).rejects.toThrow('Initialization failed')
 
       // The device is not added, so its port closes unless other devices use it
-      const transport = await transportManager.getTransport.mock.results[0]?.value
+      const result = transportManager.getTransport.mock.results[0]
+      if (result?.type !== 'return') throw new Error('Expected a transport')
+      const transport = await result.value
       expect(transportManager.releaseTransport).toHaveBeenCalledWith(transport)
     })
   })
 
   describe('unloadDriver', () => {
     it('should call destroy on driver if it exists', async () => {
-      const mockDestroy = jest.fn().mockResolvedValue(undefined)
+      const mockDestroy = jest
+        .fn<NonNullable<DeviceDriver['destroy']>>()
+        .mockResolvedValue(undefined)
       const mockDriver: DeviceDriver = {
         name: 'test-device',
         manufacturer: 'Test Manufacturer',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
         destroy: mockDestroy,
       }
 
-      const mockCreateDriver: CreateDriverFunction = jest.fn().mockResolvedValue(mockDriver)
-      const mockLoadDriver = jest.fn().mockResolvedValue({ createDriver: mockCreateDriver })
+      const mockCreateDriver: CreateDriverFunction = jest
+        .fn<CreateDriverFunction>()
+        .mockResolvedValue(mockDriver)
+      const mockLoadDriver = jest
+        .fn<typeof loadDriver>()
+        .mockResolvedValue({ createDriver: mockCreateDriver })
 
       const loader = new DriverLoader(mockLoadDriver, createMockTransportManager())
 
@@ -574,13 +620,17 @@ describe('DriverLoader', () => {
         manufacturer: 'Test Manufacturer',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
 
-      const mockCreateDriver: CreateDriverFunction = jest.fn().mockResolvedValue(mockDriver)
-      const mockLoadDriver = jest.fn().mockResolvedValue({ createDriver: mockCreateDriver })
+      const mockCreateDriver: CreateDriverFunction = jest
+        .fn<CreateDriverFunction>()
+        .mockResolvedValue(mockDriver)
+      const mockLoadDriver = jest
+        .fn<typeof loadDriver>()
+        .mockResolvedValue({ createDriver: mockCreateDriver })
 
       const loader = new DriverLoader(mockLoadDriver, createMockTransportManager())
 
@@ -611,13 +661,17 @@ describe('DriverLoader', () => {
         manufacturer: 'Test Manufacturer',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
 
-      const mockCreateDriver: CreateDriverFunction = jest.fn().mockResolvedValue(mockDriver)
-      const mockLoadDriver = jest.fn().mockResolvedValue({ createDriver: mockCreateDriver })
+      const mockCreateDriver: CreateDriverFunction = jest
+        .fn<CreateDriverFunction>()
+        .mockResolvedValue(mockDriver)
+      const mockLoadDriver = jest
+        .fn<typeof loadDriver>()
+        .mockResolvedValue({ createDriver: mockCreateDriver })
 
       const transportManager = createMockTransportManager()
       const loader = new DriverLoader(mockLoadDriver, transportManager)
@@ -638,7 +692,9 @@ describe('DriverLoader', () => {
 
       expect(loader.getDriver('device1')).toBeUndefined()
       // TransportManager closes the shared connection when no other device uses it
-      const transport = await transportManager.getTransport.mock.results[0]?.value
+      const result = transportManager.getTransport.mock.results[0]
+      if (result?.type !== 'return') throw new Error('Expected a transport')
+      const transport = await result.value
       expect(transportManager.releaseTransport).toHaveBeenCalledTimes(1)
       expect(transportManager.releaseTransport).toHaveBeenCalledWith(transport)
 
@@ -653,14 +709,18 @@ describe('DriverLoader', () => {
         manufacturer: 'Test Manufacturer',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
         // No destroy method
       }
 
-      const mockCreateDriver: CreateDriverFunction = jest.fn().mockResolvedValue(mockDriver)
-      const mockLoadDriver = jest.fn().mockResolvedValue({ createDriver: mockCreateDriver })
+      const mockCreateDriver: CreateDriverFunction = jest
+        .fn<CreateDriverFunction>()
+        .mockResolvedValue(mockDriver)
+      const mockLoadDriver = jest
+        .fn<typeof loadDriver>()
+        .mockResolvedValue({ createDriver: mockCreateDriver })
 
       const loader = new DriverLoader(mockLoadDriver, createMockTransportManager())
 
@@ -680,20 +740,26 @@ describe('DriverLoader', () => {
     })
 
     it('should propagate driver destroy errors but still remove driver and release its transport', async () => {
-      const mockDestroy = jest.fn().mockRejectedValue(new Error('Destroy failed'))
+      const mockDestroy = jest
+        .fn<NonNullable<DeviceDriver['destroy']>>()
+        .mockRejectedValue(new Error('Destroy failed'))
       const mockDriver: DeviceDriver = {
         name: 'test-device',
         manufacturer: 'Test Manufacturer',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
         destroy: mockDestroy,
       }
 
-      const mockCreateDriver: CreateDriverFunction = jest.fn().mockResolvedValue(mockDriver)
-      const mockLoadDriver = jest.fn().mockResolvedValue({ createDriver: mockCreateDriver })
+      const mockCreateDriver: CreateDriverFunction = jest
+        .fn<CreateDriverFunction>()
+        .mockResolvedValue(mockDriver)
+      const mockLoadDriver = jest
+        .fn<typeof loadDriver>()
+        .mockResolvedValue({ createDriver: mockCreateDriver })
 
       const transportManager = createMockTransportManager()
       const loader = new DriverLoader(mockLoadDriver, transportManager)
@@ -712,7 +778,9 @@ describe('DriverLoader', () => {
 
       await expect(loader.unloadDriver('device1')).rejects.toThrow('Destroy failed')
       expect(loader.getDriver('device1')).toBeUndefined()
-      const transport = await transportManager.getTransport.mock.results[0]?.value
+      const result = transportManager.getTransport.mock.results[0]
+      if (result?.type !== 'return') throw new Error('Expected a transport')
+      const transport = await result.value
       expect(transportManager.releaseTransport).toHaveBeenCalledWith(transport)
     })
   })
@@ -727,13 +795,17 @@ describe('DriverLoader', () => {
         manufacturer: 'Test Manufacturer',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
 
-      const mockCreateDriver: CreateDriverFunction = jest.fn().mockResolvedValue(mockDriver)
-      const mockLoadDriver = jest.fn().mockResolvedValue({ createDriver: mockCreateDriver })
+      const mockCreateDriver: CreateDriverFunction = jest
+        .fn<CreateDriverFunction>()
+        .mockResolvedValue(mockDriver)
+      const mockLoadDriver = jest
+        .fn<typeof loadDriver>()
+        .mockResolvedValue({ createDriver: mockCreateDriver })
 
       const loader = new DriverLoader(mockLoadDriver, createMockTransportManager())
 
@@ -762,9 +834,11 @@ describe('DriverLoader', () => {
 
   describe('closeAllTransports', () => {
     it('should close all transports via TransportManager', async () => {
-      const mockCloseAll = jest.fn().mockResolvedValue(undefined)
+      const mockCloseAll = jest.fn<TransportManager['closeAll']>().mockResolvedValue(undefined)
       const mockTransportManager = {
-        getTransport: jest.fn().mockResolvedValue(createMockTransport()),
+        getTransport: jest
+          .fn<TransportManager['getTransport']>()
+          .mockResolvedValue(createMockTransport()),
         getStats: jest
           .fn()
           .mockReturnValue({ totalTransports: 0, rtuTransports: 0, tcpTransports: 0 }),

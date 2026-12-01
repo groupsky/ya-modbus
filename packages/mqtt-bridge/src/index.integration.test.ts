@@ -698,25 +698,25 @@ describe('MQTT Bridge Integration Tests', () => {
     test.each([
       {
         method: 'publish' as const,
-        args: ['test/topic', 'Test'] as const,
+        call: (bridge: ReturnType<typeof createBridge>) => bridge.publish('test/topic', 'Test'),
         error: 'MQTT client not initialized',
       },
       {
         method: 'subscribe' as const,
-        args: ['test/topic', () => {}] as const,
+        call: (bridge: ReturnType<typeof createBridge>) => bridge.subscribe('test/topic', () => {}),
         error: 'MQTT client not initialized',
       },
       {
         method: 'unsubscribe' as const,
-        args: ['test/topic'] as const,
+        call: (bridge: ReturnType<typeof createBridge>) => bridge.unsubscribe('test/topic'),
         error: 'MQTT client not initialized',
       },
-    ])('should reject $method when not connected', async ({ method, args, error }) => {
+    ])('should reject $method when not connected', async ({ call, error }) => {
       const config = createTestBridgeConfig(broker)
       const bridge = createBridge(config)
 
       // Try to call method without starting
-      await expect(bridge[method](...args)).rejects.toThrow(error)
+      await expect(call(bridge)).rejects.toThrow(error)
     })
 
     test('should handle connection to invalid broker', async () => {

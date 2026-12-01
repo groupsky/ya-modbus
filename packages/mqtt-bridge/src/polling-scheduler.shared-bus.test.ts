@@ -41,9 +41,9 @@ describe('PollingScheduler devices on one bus', () => {
     name: 'test',
     manufacturer: 'Test',
     model: 'TEST-001',
-    dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: 'C' }],
-    readDataPoint: jest.fn(),
-    writeDataPoint: jest.fn(),
+    dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+    readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+    writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
     readDataPoints: holdBus,
   })
 
@@ -51,7 +51,7 @@ describe('PollingScheduler devices on one bus', () => {
     deviceId,
     driver: 'test-driver',
     connection: { type: 'rtu', port: '/dev/ttyUSB0', baudRate: 9600, slaveId: 1 },
-    polling,
+    ...(polling && { polling }),
   })
 
   const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))

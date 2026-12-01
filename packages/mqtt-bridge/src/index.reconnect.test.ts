@@ -28,7 +28,10 @@ describe('createBridge MQTT reconnect', () => {
     polling: { interval: INTERVAL },
   }
 
-  let client: EventEmitter & { connected: boolean }
+  let client: EventEmitter & {
+    connected: boolean
+    publish: jest.Mock<(topic: string, payload: unknown, opts: object, cb?: () => void) => void>
+  }
   let readDataPoints: jest.Mock<DeviceDriver['readDataPoints']>
 
   beforeEach(() => {
@@ -71,9 +74,9 @@ describe('createBridge MQTT reconnect', () => {
       name: 'test',
       manufacturer: 'Test',
       model: 'TEST-001',
-      dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-      readDataPoint: jest.fn(),
-      writeDataPoint: jest.fn(),
+      dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+      readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+      writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
       readDataPoints,
     }
 
@@ -140,7 +143,7 @@ describe('createBridge MQTT reconnect', () => {
   it('should publish the retained status of every device again after MQTT reconnects', async () => {
     const bridge = await startBridgeWithDevice()
     const statusMessages = (): unknown[] =>
-      (client.publish.mock.calls as unknown[][])
+      client.publish.mock.calls
         .filter(([topic]) => topic === 'modbus/device1/status')
         .map(([, payload, options]) => ({ payload: JSON.parse(payload as string), options }))
 

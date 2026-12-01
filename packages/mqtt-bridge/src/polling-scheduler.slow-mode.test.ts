@@ -17,9 +17,9 @@ describe('PollingScheduler slow mode', () => {
     name: 'test',
     manufacturer: 'Test',
     model: 'TEST-001',
-    dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: 'C' }],
-    readDataPoint: jest.fn(),
-    writeDataPoint: jest.fn(),
+    dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+    readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+    writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
     readDataPoints,
   })
 
@@ -156,7 +156,11 @@ describe('PollingScheduler slow mode', () => {
 
   describe('invalid maxRetryBackoff', () => {
     const schedule = (polling: PollingConfig): void =>
-      scheduler.scheduleDevice('device1', createConfig(polling), createDriver(jest.fn()))
+      scheduler.scheduleDevice(
+        'device1',
+        createConfig(polling),
+        createDriver(jest.fn<DeviceDriver['readDataPoints']>())
+      )
 
     it.each([0, -1, NaN, 2 ** 31])('rejects %p', (maxRetryBackoff) => {
       expect(() => schedule({ interval: 1000, retryBackoff: 500, maxRetryBackoff })).toThrow(

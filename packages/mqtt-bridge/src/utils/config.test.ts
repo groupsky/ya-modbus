@@ -172,9 +172,9 @@ describe('loadConfig', () => {
 
     expect(config.devices).toBeDefined()
     expect(config.devices).toHaveLength(1)
-    expect(config.devices?.[0].deviceId).toBe('test-device')
-    expect(config.devices?.[0].driver).toBe('@ya-modbus/driver-ex9em')
-    expect(config.devices?.[0].allowWrites).toBe(true)
+    expect(config.devices?.[0]?.deviceId).toBe('test-device')
+    expect(config.devices?.[0]?.driver).toBe('@ya-modbus/driver-ex9em')
+    expect(config.devices?.[0]?.allowWrites).toBe(true)
   })
 
   it.each(['a+', 'a#', '$SYS', 'a\u0000b'])(
@@ -206,7 +206,7 @@ describe('loadConfig', () => {
 
     const config = await loadConfig('/path/to/config.json')
 
-    expect(config.devices?.[0].connection).toStrictEqual({
+    expect(config.devices?.[0]?.connection).toStrictEqual({
       type: 'rtu',
       port: '/dev/ttyUSB0',
       slaveId: 1,
