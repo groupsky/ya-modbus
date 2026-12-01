@@ -11,6 +11,7 @@
 
 import { describe, it, expect, beforeEach, jest } from '@jest/globals'
 
+import type { RequestHandler } from './service-vector.js'
 import { TcpTransport } from './tcp.js'
 
 // Store captured service vector for testing
@@ -24,7 +25,7 @@ jest.mock('modbus-serial', () => {
 
       const mockInstance = {
         close: jest.fn((cb: (err: Error | null) => void) => cb(null)),
-        on: jest.fn(),
+        on: jest.fn<(event: string, listener: () => void) => void>(),
         removeAllListeners: jest.fn(),
         socks: new Map(),
       }
@@ -117,9 +118,10 @@ describe('TcpTransport async callback compatibility', () => {
 
       // Mock handler that returns appropriate responses based on function code
       const mockHandler = jest
-        .fn()
-        .mockImplementation((slaveId: number, request: Buffer): Promise<Buffer> => {
+        .fn<RequestHandler>()
+        .mockImplementation((_slaveId: number, request: Buffer): Promise<Buffer> => {
           const functionCode = request[1]
+          if (functionCode === undefined) throw new Error('Expected a function code')
           switch (functionCode) {
             case 0x03: // Read holding registers
               return Promise.resolve(Buffer.from([0x01, 0x03, 0x02, 0x00, 0xe6]))
@@ -187,7 +189,7 @@ describe('TcpTransport async callback compatibility', () => {
       await transport.start()
 
       // Mock handler that throws errors
-      const mockHandler = jest.fn().mockRejectedValue(new Error('Handler error'))
+      const mockHandler = jest.fn<RequestHandler>().mockRejectedValue(new Error('Handler error'))
       transport.onRequest(mockHandler)
     })
 
@@ -234,7 +236,7 @@ describe('TcpTransport async callback compatibility', () => {
 
     it('should convert non-Error objects to Error in callbacks', async () => {
       // Mock handler that throws a non-Error
-      const mockHandler = jest.fn().mockRejectedValue('string error')
+      const mockHandler = jest.fn<RequestHandler>().mockRejectedValue('string error')
       transport.onRequest(mockHandler)
 
       await expect(
@@ -251,8 +253,8 @@ describe('TcpTransport async callback compatibility', () => {
       // Create a callback-style service vector (the fix)
       const callbackStyleVector = {
         getHoldingRegister: (
-          addr: number,
-          unitID: number,
+          _addr: number,
+          _unitID: number,
           cb: (err: Error | null, values?: number[]) => void
         ) => {
           // Simulate async operation
@@ -274,9 +276,9 @@ describe('TcpTransport async callback compatibility', () => {
     it('should work with callback-style for multiple registers', async () => {
       const callbackStyleVector = {
         getMultipleHoldingRegisters: (
-          addr: number,
-          length: number,
-          unitID: number,
+          _addr: number,
+          _length: number,
+          _unitID: number,
           cb: (err: Error | null, values?: number[]) => void
         ) => {
           setImmediate(() => {
