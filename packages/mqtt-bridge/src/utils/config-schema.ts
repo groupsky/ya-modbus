@@ -23,7 +23,7 @@ export const mqttConfigSchema = z.strictObject({
   reconnectPeriod: z
     .number()
     .int()
-    .positive()
+    .nonnegative()
     .max(MAX_RECONNECT_PERIOD_MS, 'Reconnect period must not exceed 24 hours')
     .optional(),
 })

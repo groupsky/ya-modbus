@@ -316,6 +316,26 @@ describe('CLI - ya-modbus-bridge', () => {
   })
 
   describe('Run Command - number flags', () => {
+    // Explicit zero disables reconnects or stats, even when the file enables them.
+    it.each([
+      ['--mqtt-reconnect-period', { mqtt: { url: 'mqtt://b:1883', reconnectPeriod: 0 } }],
+      ['--stats-interval', { mqtt: { url: 'mqtt://b:1883' }, statsInterval: 0 }],
+    ])('should keep %s set to zero with and without a config file', async (flag, expected) => {
+      await program.parseAsync(['node', 'bridge', 'run', '--mqtt-url', 'mqtt://b:1883', flag, '0'])
+      expect(indexModule.createBridge).toHaveBeenLastCalledWith(expected)
+
+      jest.mocked(configModule.loadConfig).mockResolvedValue({
+        mqtt: { url: 'mqtt://b:1883', reconnectPeriod: 5000 },
+        statsInterval: 30,
+      })
+      await program.parseAsync(['node', 'bridge', 'run', '--config', 'config.json', flag, '0'])
+
+      expect(indexModule.createBridge).toHaveBeenLastCalledWith({
+        mqtt: { reconnectPeriod: 5000, ...expected.mqtt },
+        statsInterval: expected.statsInterval ?? 30,
+      })
+    })
+
     it.each([
       ['--mqtt-reconnect-period', '<ms>'],
       ['--stats-interval', '<seconds>'],
