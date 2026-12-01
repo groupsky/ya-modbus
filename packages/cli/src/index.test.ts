@@ -187,6 +187,8 @@ describe('CLI Entry Point - Integration Tests', () => {
 
         Options:
           -h, --help              display help for command
+
+        Use --verbose to show retries. YA_MODBUS_DEBUG is for the MQTT bridge only.
         "
       `)
     })

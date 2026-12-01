@@ -439,7 +439,7 @@ describe('RTU Transport', () => {
     }
   })
 
-  test('should call logger on retry attempts', async () => {
+  test('should pass the request to the logger on each retry', async () => {
     const logger = jest.fn()
     const config = {
       port: '/dev/ttyUSB0',
@@ -461,13 +461,23 @@ describe('RTU Transport', () => {
       })
 
     const transport = await createRTUTransport(config)
-    const result = await transport.readHoldingRegisters(0, 1)
+    const result = await transport.readHoldingRegisters(16, 1)
 
     expect(result).toBeInstanceOf(Buffer)
     expect(mockModbus.readHoldingRegisters).toHaveBeenCalledTimes(3)
     expect(logger).toHaveBeenCalledTimes(2)
-    expect(logger).toHaveBeenNthCalledWith(1, 1, expect.objectContaining({ message: 'Error 1' }))
-    expect(logger).toHaveBeenNthCalledWith(2, 2, expect.objectContaining({ message: 'Error 2' }))
+    expect(logger).toHaveBeenNthCalledWith(
+      1,
+      1,
+      expect.objectContaining({ message: 'Error 1' }),
+      'FC03 read holding registers, address 16 (0x0010), count 1'
+    )
+    expect(logger).toHaveBeenNthCalledWith(
+      2,
+      2,
+      expect.objectContaining({ message: 'Error 2' }),
+      'FC03 read holding registers, address 16 (0x0010), count 1'
+    )
   })
 
   test('should reopen the serial port on a later request after the port was lost', async () => {

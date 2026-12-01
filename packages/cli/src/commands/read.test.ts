@@ -274,13 +274,40 @@ describe('Read Command', () => {
     )
   })
 
-  test('should print each retry with --verbose', async () => {
+  test.each([
+    { timeout: 350, expectedTimeout: 350 },
+    { timeout: undefined, expectedTimeout: 1000 },
+  ])(
+    'should show the request and $expectedTimeout ms timeout with --verbose',
+    async ({ timeout, expectedTimeout }) => {
+      mockDriver.readDataPoint.mockResolvedValue(24.5)
+
+      await readCommand({
+        host: 'localhost',
+        slaveId: 7,
+        ...(timeout === undefined ? {} : { timeout }),
+        attempts: 2,
+        retryDelay: 250,
+        verbose: true,
+        dataPoint: ['temperature'],
+        format: 'table',
+      })
+
+      const config = jest.mocked(transportFactory.createTransport).mock.calls[0]?.[0]
+      const request = 'FC04 read input registers, address 16 (0x0010), count 2'
+      config?.logger?.(1, new Error('Timed out'), request)
+      expect(consoleWarnSpy).toHaveBeenCalledWith(
+        `Attempt 1 of 2 failed: Timed out (slave 7, ${request}, timeout ${expectedTimeout} ms). Retrying in 250 ms`
+      )
+    }
+  )
+
+  test('should show the retry line with --verbose when the request is not known', async () => {
     mockDriver.readDataPoint.mockResolvedValue(24.5)
 
     await readCommand({
-      host: '192.168.1.100',
-      slaveId: 1,
-      attempts: 2,
+      host: 'localhost',
+      slaveId: 7,
       retryDelay: 250,
       verbose: true,
       dataPoint: ['temperature'],
@@ -290,7 +317,7 @@ describe('Read Command', () => {
     const config = jest.mocked(transportFactory.createTransport).mock.calls[0]?.[0]
     config?.logger?.(1, new Error('Timed out'))
     expect(consoleWarnSpy).toHaveBeenCalledWith(
-      'Attempt 1 of 2 failed: Timed out. Retrying in 250 ms'
+      'Attempt 1 of 3 failed: Timed out (slave 7, timeout 1000 ms). Retrying in 250 ms'
     )
   })
 

@@ -29,6 +29,18 @@ const REQUESTS: Record<
   },
 }
 
+/** Describe a Modbus request using its function code, start address and item count. */
+export function formatRequest(
+  method: Exclude<keyof Transport, 'close'>,
+  address: number,
+  value: number | boolean | Buffer
+): string {
+  const request = REQUESTS[method]
+  const hex = `0x${address.toString(16).toUpperCase().padStart(4, '0')}`
+  const code = String(request.code).padStart(2, '0')
+  return `FC${code} ${request.name}, address ${address} (${hex}), count ${request.count(value)}`
+}
+
 /**
  * Serial settings in the usual short form, from the settings that are present
  *
@@ -77,19 +89,15 @@ function withMessage(error: ModbusError, message: string): ModbusError {
  */
 export function withRequestContext(transport: Transport, label: string): Transport {
   const wrapped = { close: () => transport.close() } as Record<string, unknown>
-  for (const [method, request] of Object.entries(REQUESTS)) {
+  for (const method of Object.keys(REQUESTS) as (keyof typeof REQUESTS)[]) {
     wrapped[method] = async (address: number, value: number | boolean | Buffer) => {
       try {
-        return await (
-          transport[method as keyof typeof REQUESTS] as (...args: unknown[]) => Promise<unknown>
-        )(address, value)
+        return await (transport[method] as (...args: unknown[]) => Promise<unknown>)(address, value)
       } catch (error) {
         const normalized = normalizeModbusError(error)
-        const hex = `0x${address.toString(16).toUpperCase().padStart(4, '0')}`
-        const code = String(request.code).padStart(2, '0')
         throw withMessage(
           normalized,
-          `${normalized.message} (${label}, FC${code} ${request.name}, address ${address} (${hex}), count ${request.count(value)})`
+          `${normalized.message} (${label}, ${formatRequest(method, address, value)})`
         )
       }
     }

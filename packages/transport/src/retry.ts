@@ -25,8 +25,9 @@ export function sleep(ms: number): Promise<void> {
  *
  * @param attempt - The attempt number (1-indexed)
  * @param error - The error that caused the retry
+ * @param request - Function, address and count, when available
  */
-export type RetryLogger = (attempt: number, error: ModbusError) => void
+export type RetryLogger = (attempt: number, error: ModbusError, request?: string) => void
 
 /**
  * Retry a function with fixed delay between attempts
