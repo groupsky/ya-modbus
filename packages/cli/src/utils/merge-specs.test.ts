@@ -79,6 +79,7 @@ describe('mergeSpecs', () => {
     test('handles parser returning ranges', () => {
       const parseRange = (spec: string): number[] => {
         const [start, end] = spec.split('-').map((s) => parseInt(s, 10))
+        if (start === undefined || end === undefined) throw new Error('Expected a range')
         return Array.from({ length: end - start + 1 }, (_, i) => start + i)
       }
       expect(mergeSpecs(['1-3', '5-7'], parseRange, sortAscending)).toEqual([1, 2, 3, 5, 6, 7])
@@ -87,6 +88,7 @@ describe('mergeSpecs', () => {
     test('handles overlapping ranges', () => {
       const parseRange = (spec: string): number[] => {
         const [start, end] = spec.split('-').map((s) => parseInt(s, 10))
+        if (start === undefined || end === undefined) throw new Error('Expected a range')
         return Array.from({ length: end - start + 1 }, (_, i) => start + i)
       }
       expect(mergeSpecs(['1-5', '3-7'], parseRange, sortAscending)).toEqual([1, 2, 3, 4, 5, 6, 7])
@@ -112,6 +114,7 @@ describe('mergeSpecs', () => {
       const parseItems = (spec: string): Item[] => {
         return spec.split(',').map((s) => {
           const [id, name] = s.split(':')
+          if (id === undefined || name === undefined) throw new Error('Expected an item')
           return { id: parseInt(id, 10), name }
         })
       }
