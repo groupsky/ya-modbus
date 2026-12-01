@@ -93,9 +93,12 @@ async function main(): Promise<void> {
         process.exit(1)
       }
 
+      const { port } = options
       config = {
         transport: options.transport as 'tcp' | 'rtu' | 'memory',
-        ...(options.port !== undefined && { port: options.port }),
+        ...(port !== undefined && {
+          port: options.transport === 'tcp' && /^\d+$/.test(port) ? Number(port) : port,
+        }),
         ...(options.host !== undefined && { host: options.host }),
         ...(options.baudRate !== undefined && { baudRate: options.baudRate }),
         ...(options.parity !== undefined && {
@@ -122,7 +125,7 @@ async function main(): Promise<void> {
     if (options.quiet !== true) {
       console.log('[INFO] Starting Modbus emulator...')
       console.log(
-        `[INFO] Transport: ${config.transport.toUpperCase()} on ${config.port ?? 'memory'}`
+        `[INFO] Transport: ${config.transport.toUpperCase()} on ${emulator.getTcpPort() ?? config.port ?? 'memory'}`
       )
       console.log(`[INFO] Devices: ${devices.length}`)
       devices.forEach((device) => {

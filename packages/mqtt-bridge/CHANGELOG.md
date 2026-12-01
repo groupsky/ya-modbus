@@ -7,17 +7,17 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Bug Fixes
 
-* **mqtt-bridge:** honor zero values for CLI options ([#830](https://github.com/groupsky/ya-modbus/issues/830)) ([89c0f62](https://github.com/groupsky/ya-modbus/commit/89c0f626ede427fbcfaaed62a65aa2b28d316376)), closes [#766](https://github.com/groupsky/ya-modbus/issues/766)
+- **mqtt-bridge:** honor zero values for CLI options ([#830](https://github.com/groupsky/ya-modbus/issues/830)) ([89c0f62](https://github.com/groupsky/ya-modbus/commit/89c0f626ede427fbcfaaed62a65aa2b28d316376)), closes [#766](https://github.com/groupsky/ya-modbus/issues/766)
 
 # [0.37.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.36.11...@ya-modbus/mqtt-bridge@0.37.0) (2026-12-01)
 
 ### Bug Fixes
 
-* **release:** link breaking changelog entries to commits ([#827](https://github.com/groupsky/ya-modbus/issues/827)) ([7b6b698](https://github.com/groupsky/ya-modbus/commit/7b6b69860ec25f4a9b0a1c66754ee01f1f0923b6)), closes [#761](https://github.com/groupsky/ya-modbus/issues/761)
+- **release:** link breaking changelog entries to commits ([#827](https://github.com/groupsky/ya-modbus/issues/827)) ([7b6b698](https://github.com/groupsky/ya-modbus/commit/7b6b69860ec25f4a9b0a1c66754ee01f1f0923b6)), closes [#761](https://github.com/groupsky/ya-modbus/issues/761)
 
 ### Features
 
-* **mqtt-bridge:** add the seven new drivers to the container image ([#816](https://github.com/groupsky/ya-modbus/issues/816)) ([d7069bc](https://github.com/groupsky/ya-modbus/commit/d7069bcb793d54d55250ecbcd29229476b3c9840))
+- **mqtt-bridge:** add the seven new drivers to the container image ([#816](https://github.com/groupsky/ya-modbus/issues/816)) ([d7069bc](https://github.com/groupsky/ya-modbus/commit/d7069bcb793d54d55250ecbcd29229476b3c9840))
 
 ## [0.36.11](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.36.10...@ya-modbus/mqtt-bridge@0.36.11) (2026-11-28)
 
