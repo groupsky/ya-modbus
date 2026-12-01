@@ -145,7 +145,7 @@ describe('Table Formatter', () => {
 
     const result = formatTable(dataPoints, values)
 
-    expect(result).toContain('Auto')
+    expect(result).toContain('1 (Auto)')
   })
 
   test('should handle missing unit gracefully', () => {

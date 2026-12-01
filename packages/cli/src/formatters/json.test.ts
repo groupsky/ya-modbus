@@ -74,6 +74,23 @@ describe('JSON Formatter', () => {
     expect(new Date(parsed.timestamp).getTime()).toBeGreaterThan(0)
   })
 
+  test.each([
+    { value: 0, enumValues: { 0: 'off', 1: 'heating' }, label: 'off' },
+    { value: 1, enumValues: { 1: 'heating' }, label: 'heating' },
+    { value: 99, enumValues: { 1: 'heating' }, label: undefined },
+    { value: 1, enumValues: undefined, label: undefined },
+  ])('should format enum value $value with label $label', ({ value, enumValues, label }) => {
+    const dataPoints: DataPoint[] = [
+      { id: 'mode', type: 'enum', ...(enumValues && { enumValues }) },
+    ]
+
+    const parsed = JSON.parse(formatJSON(dataPoints, { mode: value }, {}))
+
+    expect(parsed.dataPoints).toEqual([
+      { id: 'mode', type: 'enum', value, ...(label !== undefined && { label }) },
+    ])
+  })
+
   test('should include performance metrics if provided', () => {
     const dataPoints: DataPoint[] = [{ id: 'test', type: 'integer', access: 'r' }]
 

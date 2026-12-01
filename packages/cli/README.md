@@ -115,6 +115,16 @@ ya-modbus read \
   --format json
 ```
 
+When the driver lists a label for an enum value, the JSON data point includes
+a `label` field and keeps the numeric `value`:
+
+```json
+{ "id": "mode", "type": "enum", "value": 1, "label": "heating" }
+```
+
+The table shows the same value as `1 (heating)`. If there is no matching
+label, both formats show the value alone.
+
 ### Write Data Points
 
 **Write with confirmation:**
