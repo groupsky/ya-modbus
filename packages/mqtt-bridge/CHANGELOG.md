@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.37.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.37.0...@ya-modbus/mqtt-bridge@0.37.1) (2026-12-01)
+
+### Bug Fixes
+
+* **mqtt-bridge:** honor zero values for CLI options ([#830](https://github.com/groupsky/ya-modbus/issues/830)) ([89c0f62](https://github.com/groupsky/ya-modbus/commit/89c0f626ede427fbcfaaed62a65aa2b28d316376)), closes [#766](https://github.com/groupsky/ya-modbus/issues/766)
+
 # [0.37.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.36.11...@ya-modbus/mqtt-bridge@0.37.0) (2026-12-01)
 
 ### Bug Fixes
