@@ -5,6 +5,7 @@
  * and transport pooling with mutex-based RTU bus serialization
  */
 
+export { DEFAULT_TIMEOUT_MS } from './client-config.js'
 export { createTransport, type TransportConfig } from './factory.js'
 export { createRTUTransport, type RTUConfig } from './rtu-transport.js'
 export { createTCPTransport, type TCPConfig } from './tcp-transport.js'

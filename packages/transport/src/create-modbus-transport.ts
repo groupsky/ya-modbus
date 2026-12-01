@@ -3,6 +3,7 @@ import type ModbusRTU from 'modbus-serial'
 
 import { checkLength } from './answer-length.js'
 import { toConnection, type ModbusConnection } from './connection.js'
+import { formatRequest } from './request-context.js'
 import { withRetry, type RetryLogger } from './retry.js'
 
 /**
@@ -26,113 +27,76 @@ export function createModbusTransport(
 ): Transport {
   const connection = toConnection(client)
 
+  function request<T>(
+    method: Exclude<keyof Transport, 'close'>,
+    address: number,
+    value: number | boolean | Buffer,
+    send: (modbus: ModbusRTU) => Promise<T>
+  ): Promise<T> {
+    const logRetry: RetryLogger | undefined =
+      logger && ((attempt, error) => logger(attempt, error, formatRequest(method, address, value)))
+    return withRetry(() => connection.run(send), maxRetries, logRetry, retryDelay)
+  }
+
   return {
     async readHoldingRegisters(address: number, count: number): Promise<Buffer> {
-      return withRetry(
-        () =>
-          connection.run(async (modbus) => {
-            const result = await modbus.readHoldingRegisters(address, count)
-            return checkLength(result.buffer, count * 2)
-          }),
-        maxRetries,
-        logger,
-        retryDelay
-      )
+      return request('readHoldingRegisters', address, count, async (modbus) => {
+        const result = await modbus.readHoldingRegisters(address, count)
+        return checkLength(result.buffer, count * 2)
+      })
     },
 
     async readInputRegisters(address: number, count: number): Promise<Buffer> {
-      return withRetry(
-        () =>
-          connection.run(async (modbus) => {
-            const result = await modbus.readInputRegisters(address, count)
-            return checkLength(result.buffer, count * 2)
-          }),
-        maxRetries,
-        logger,
-        retryDelay
-      )
+      return request('readInputRegisters', address, count, async (modbus) => {
+        const result = await modbus.readInputRegisters(address, count)
+        return checkLength(result.buffer, count * 2)
+      })
     },
 
     async readCoils(address: number, count: number): Promise<Buffer> {
-      return withRetry(
-        () =>
-          connection.run(async (modbus) => {
-            const result = await modbus.readCoils(address, count)
-            return checkLength(result.buffer, Math.ceil(count / 8))
-          }),
-        maxRetries,
-        logger,
-        retryDelay
-      )
+      return request('readCoils', address, count, async (modbus) => {
+        const result = await modbus.readCoils(address, count)
+        return checkLength(result.buffer, Math.ceil(count / 8))
+      })
     },
 
     async readDiscreteInputs(address: number, count: number): Promise<Buffer> {
-      return withRetry(
-        () =>
-          connection.run(async (modbus) => {
-            const result = await modbus.readDiscreteInputs(address, count)
-            return checkLength(result.buffer, Math.ceil(count / 8))
-          }),
-        maxRetries,
-        logger,
-        retryDelay
-      )
+      return request('readDiscreteInputs', address, count, async (modbus) => {
+        const result = await modbus.readDiscreteInputs(address, count)
+        return checkLength(result.buffer, Math.ceil(count / 8))
+      })
     },
 
     async writeSingleRegister(address: number, value: number): Promise<void> {
-      return withRetry(
-        () =>
-          connection.run(async (modbus) => {
-            await modbus.writeRegister(address, value)
-          }),
-        maxRetries,
-        logger,
-        retryDelay
-      )
+      return request('writeSingleRegister', address, value, async (modbus) => {
+        await modbus.writeRegister(address, value)
+      })
     },
 
     async writeMultipleRegisters(address: number, values: Buffer): Promise<void> {
-      return withRetry(
-        () =>
-          connection.run(async (modbus) => {
-            await modbus.writeRegisters(address, values)
-          }),
-        maxRetries,
-        logger,
-        retryDelay
-      )
+      return request('writeMultipleRegisters', address, values, async (modbus) => {
+        await modbus.writeRegisters(address, values)
+      })
     },
 
     async writeSingleCoil(address: number, value: boolean): Promise<void> {
-      return withRetry(
-        () =>
-          connection.run(async (modbus) => {
-            await modbus.writeCoil(address, value)
-          }),
-        maxRetries,
-        logger,
-        retryDelay
-      )
+      return request('writeSingleCoil', address, value, async (modbus) => {
+        await modbus.writeCoil(address, value)
+      })
     },
 
     async writeMultipleCoils(address: number, values: Buffer): Promise<void> {
-      return withRetry(
-        () =>
-          connection.run(async (modbus) => {
-            // Convert Buffer to boolean array
-            const bools: boolean[] = []
-            for (let i = 0; i < values.length * 8; i++) {
-              const byteIndex = Math.floor(i / 8)
-              const bitIndex = i % 8
-              const byte = values[byteIndex] as number // byteIndex < values.length due to loop condition
-              bools.push((byte & (1 << bitIndex)) !== 0)
-            }
-            await modbus.writeCoils(address, bools)
-          }),
-        maxRetries,
-        logger,
-        retryDelay
-      )
+      return request('writeMultipleCoils', address, values, async (modbus) => {
+        // Convert Buffer to boolean array
+        const bools: boolean[] = []
+        for (let i = 0; i < values.length * 8; i++) {
+          const byteIndex = Math.floor(i / 8)
+          const bitIndex = i % 8
+          const byte = values[byteIndex] as number // byteIndex < values.length due to loop condition
+          bools.push((byte & (1 << bitIndex)) !== 0)
+        }
+        await modbus.writeCoils(address, bools)
+      })
     },
 
     async close(): Promise<void> {

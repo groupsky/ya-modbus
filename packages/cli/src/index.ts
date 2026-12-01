@@ -111,6 +111,10 @@ addConnectionOptions(program.command('read').description('Read data points from 
   .option('--all', 'Read all readable data points')
   .optionsGroup('Output Options:')
   .option('-f, --format <type>', 'Output format: table or json (default: table)', 'table')
+  .addHelpText(
+    'after',
+    '\nUse --verbose to show retries. YA_MODBUS_DEBUG is for the MQTT bridge only.'
+  )
   .action(async (options: ReadOptions) => {
     try {
       await readCommand(options)

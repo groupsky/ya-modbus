@@ -19,9 +19,11 @@ import type {
 } from '@ya-modbus/driver-types'
 import {
   createTransport,
+  DEFAULT_TIMEOUT_MS,
   getSerialNodeWarning,
   MAX_RETRIES,
   RETRY_DELAY_MS,
+  type ModbusError,
   type TransportConfig,
 } from '@ya-modbus/transport'
 
@@ -305,11 +307,14 @@ export async function withTransport<T>(
     retryDelay: options.retryDelay,
     logger:
       options.verbose || stats
-        ? (attempt: number, error: Error): void => {
+        ? (attempt: number, error: ModbusError, request?: string): void => {
             if (stats) stats.retries++
             if (options.verbose) {
+              const timeout = options.timeout ?? DEFAULT_TIMEOUT_MS
+              const details = request === undefined ? '' : `, ${request}`
               console.warn(
-                `Attempt ${attempt} of ${options.attempts ?? MAX_RETRIES} failed: ${error.message}. ` +
+                `Attempt ${attempt} of ${options.attempts ?? MAX_RETRIES} failed: ${error.message} ` +
+                  `(slave ${options.slaveId}${details}, timeout ${timeout} ms). ` +
                   `Retrying in ${options.retryDelay ?? RETRY_DELAY_MS} ms`
               )
             }
