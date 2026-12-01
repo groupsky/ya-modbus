@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.37.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.36.11...@ya-modbus/mqtt-bridge@0.37.0) (2026-12-01)
+
+### Bug Fixes
+
+* **release:** link breaking changelog entries to commits ([#827](https://github.com/groupsky/ya-modbus/issues/827)) ([7b6b698](https://github.com/groupsky/ya-modbus/commit/7b6b69860ec25f4a9b0a1c66754ee01f1f0923b6)), closes [#761](https://github.com/groupsky/ya-modbus/issues/761)
+
+### Features
+
+* **mqtt-bridge:** add the seven new drivers to the container image ([#816](https://github.com/groupsky/ya-modbus/issues/816)) ([d7069bc](https://github.com/groupsky/ya-modbus/commit/d7069bcb793d54d55250ecbcd29229476b3c9840))
+
 ## [0.36.11](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.36.10...@ya-modbus/mqtt-bridge@0.36.11) (2026-11-28)
 
 **Note:** Version bump only for package @ya-modbus/mqtt-bridge
