@@ -48,7 +48,7 @@ function createMock(options: { statusBlock?: Buffer; delay?: number } = {}): Moc
 
 async function setup(options?: Parameters<typeof createMock>[0]): Promise<[DeviceDriver, Mock]> {
   const mock = createMock(options)
-  return [await createDriver({ transport: mock.transport }), mock]
+  return [await createDriver({ transport: mock.transport, slaveId: 1 }), mock]
 }
 
 describe('configuration', () => {
@@ -207,7 +207,7 @@ describe('device information', () => {
   it('reads the product number as an unsigned 32 bit number', async () => {
     const mock = createMock()
     mock.readInput.mockResolvedValue(registers(0x8000, 0x0001, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
-    const driver = await createDriver({ transport: mock.transport })
+    const driver = await createDriver({ transport: mock.transport, slaveId: 1 })
 
     expect(await driver.readDataPoint('product_number')).toBe(0x80000001)
   })
@@ -217,7 +217,7 @@ describe('device information', () => {
     const model = Buffer.alloc(20)
     model.write('TF3\0 ', 0, 'latin1')
     mock.readInput.mockResolvedValue(Buffer.concat([registers(0, 0, 1, 2), model]))
-    const driver = await createDriver({ transport: mock.transport })
+    const driver = await createDriver({ transport: mock.transport, slaveId: 1 })
 
     expect(await driver.readDataPoint('model')).toBe('TF3')
   })

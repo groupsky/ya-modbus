@@ -166,7 +166,9 @@ describe('DriverLoader serial settings', () => {
 
     // The fallback must not open the port with settings the driver does not support
     it('should reject a fallback setting that the driver does not support', async () => {
-      useDriver({ ...plainDriver, supportedConfig: oddOnlyDriver.supportedConfig })
+      const { supportedConfig } = oddOnlyDriver
+      if (!supportedConfig) throw new Error('Expected a supported config')
+      useDriver({ ...plainDriver, supportedConfig })
 
       await expect(
         loader.loadDriver('ya-modbus-driver-test', rtu({ baudRate: 9600 }), 'meter')

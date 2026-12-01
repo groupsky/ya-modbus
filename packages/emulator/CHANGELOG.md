@@ -7,7 +7,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Bug Fixes
 
-* **emulator:** accept TCP port numbers from the CLI ([#832](https://github.com/groupsky/ya-modbus/issues/832)) ([b694d34](https://github.com/groupsky/ya-modbus/commit/b694d34a37fa536fae65d6f150b6b6c0fb97e30c)), closes [#772](https://github.com/groupsky/ya-modbus/issues/772)
+- **emulator:** accept TCP port numbers from the CLI ([#832](https://github.com/groupsky/ya-modbus/issues/832)) ([b694d34](https://github.com/groupsky/ya-modbus/commit/b694d34a37fa536fae65d6f150b6b6c0fb97e30c)), closes [#772](https://github.com/groupsky/ya-modbus/issues/772)
 
 ## [0.17.4](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.17.3...@ya-modbus/emulator@0.17.4) (2026-11-28)
 

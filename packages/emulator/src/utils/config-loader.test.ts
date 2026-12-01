@@ -53,8 +53,8 @@ devices:
       expect(config.transport.port).toBe('/dev/ttyUSB0')
       expect(config.transport.baudRate).toBe(9600)
       expect(config.devices).toHaveLength(1)
-      expect(config.devices[0].slaveId).toBe(1)
-      expect(config.devices[0].registers?.holding?.[0]).toBe(230)
+      expect(config.devices[0]?.slaveId).toBe(1)
+      expect(config.devices[0]?.registers?.holding?.[0]).toBe(230)
     })
 
     it('should load YAML file with .yml extension', async () => {
@@ -100,9 +100,9 @@ devices:
       const config = await loadConfig(testFilePath)
 
       expect(config.devices).toHaveLength(3)
-      expect(config.devices[0].slaveId).toBe(1)
-      expect(config.devices[1].slaveId).toBe(2)
-      expect(config.devices[2].slaveId).toBe(3)
+      expect(config.devices[0]?.slaveId).toBe(1)
+      expect(config.devices[1]?.slaveId).toBe(2)
+      expect(config.devices[2]?.slaveId).toBe(3)
     })
 
     it('should load YAML with timing configuration', async () => {
@@ -123,9 +123,9 @@ devices:
 
       const config = await loadConfig(testFilePath)
 
-      expect(config.devices[0].timing?.pollingInterval).toBe(10)
-      expect(config.devices[0].timing?.processingDelay).toBe(5)
-      expect(config.devices[0].timing?.perRegisterDelay).toBe(0.1)
+      expect(config.devices[0]?.timing?.pollingInterval).toBe(10)
+      expect(config.devices[0]?.timing?.processingDelay).toBe(5)
+      expect(config.devices[0]?.timing?.perRegisterDelay).toBe(0.1)
     })
   })
 
@@ -170,8 +170,8 @@ devices:
       const config = await loadConfig(testFilePath)
 
       expect(config.devices).toHaveLength(2)
-      expect(config.devices[0].slaveId).toBe(1)
-      expect(config.devices[1].slaveId).toBe(2)
+      expect(config.devices[0]?.slaveId).toBe(1)
+      expect(config.devices[1]?.slaveId).toBe(2)
     })
   })
 

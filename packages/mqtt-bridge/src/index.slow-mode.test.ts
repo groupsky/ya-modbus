@@ -21,8 +21,8 @@ const MockedPollingScheduler = PollingScheduler as jest.MockedClass<typeof Polli
 describe('createBridge slow mode log', () => {
   let errorCallback: (deviceId: string, error: Error, failureCount: number) => void
   let mockDeviceManager: any
-  let warnSpy: jest.SpyInstance
-  let errorSpy: jest.SpyInstance
+  let warnSpy: jest.SpiedFunction<typeof console.warn>
+  let errorSpy: jest.SpiedFunction<typeof console.error>
 
   beforeEach(async () => {
     jest.clearAllMocks()

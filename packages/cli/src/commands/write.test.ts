@@ -16,7 +16,9 @@ jest.mock('readline/promises')
 
 describe('Write Command', () => {
   let mockTransport: jest.Mocked<Transport>
-  let mockDriver: jest.Mocked<DeviceDriver>
+  let mockDriver: jest.Mocked<Omit<DeviceDriver, 'dataPoints'>> & {
+    dataPoints: DeviceDriver['dataPoints']
+  }
   let mockCreateDriver: jest.MockedFunction<any>
   let consoleLogSpy: jest.SpyInstance
   let consoleWarnSpy: jest.SpyInstance
@@ -86,8 +88,6 @@ describe('Write Command', () => {
     jest.spyOn(transportFactory, 'createTransport').mockResolvedValue(mockTransport)
     jest.spyOn(driverLoader, 'loadDriver').mockResolvedValue({
       createDriver: mockCreateDriver,
-      defaultConfig: undefined,
-      supportedConfig: undefined,
     })
   })
 
@@ -886,7 +886,6 @@ describe('Write Command', () => {
         stopBits: 1,
         defaultAddress: 5,
       },
-      supportedConfig: undefined,
     } as any)
     mockDriver.writeDataPoint.mockResolvedValue(undefined)
 

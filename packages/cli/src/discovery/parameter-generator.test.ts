@@ -1,6 +1,10 @@
 import type { DefaultSerialConfig, SupportedSerialConfig } from '@ya-modbus/driver-types'
 
-import { generateParameterCombinations, type GeneratorOptions } from './parameter-generator.js'
+import {
+  generateParameterCombinations,
+  generateParameterGroups,
+  type GeneratorOptions,
+} from './parameter-generator.js'
 
 describe('generateParameterCombinations', () => {
   describe('quick strategy with driver config', () => {
@@ -273,7 +277,7 @@ describe('generateParameterCombinations', () => {
       const slaveIds = combinations.map((c) => c.slaveId)
 
       // defaultAddress (42) should be first
-      expect(slaveIds[0]).toBe(42)
+      expect(slaveIds?.[0]).toBe(42)
     })
 
     test('orders addresses: defaultAddress, 1, 2, then rest sequentially', () => {
@@ -303,8 +307,8 @@ describe('generateParameterCombinations', () => {
       const slaveIds = combinations.map((c) => c.slaveId)
 
       // Order: 10 (default), 1, 2, then 3, 4, 5... 9, 11, 12, 13, 14, 15
-      expect(slaveIds[0]).toBe(10)
-      expect(slaveIds[1]).toBe(1)
+      expect(slaveIds?.[0]).toBe(10)
+      expect(slaveIds?.[1]).toBe(1)
       expect(slaveIds[2]).toBe(2)
       expect(slaveIds[3]).toBe(3)
     })
@@ -312,9 +316,6 @@ describe('generateParameterCombinations', () => {
 })
 
 describe('generateParameterGroups', () => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { generateParameterGroups } = require('./parameter-generator.js')
-
   describe('basic grouping', () => {
     test('groups combinations by serial parameters', () => {
       const options: GeneratorOptions = {
@@ -340,6 +341,7 @@ describe('generateParameterGroups', () => {
 
       // Verify first group has correct structure
       const firstGroup = groups[0]
+      if (!firstGroup) throw new Error('Expected a parameter group')
       expect(firstGroup).toHaveProperty('serialParams')
       expect(firstGroup.serialParams).toHaveProperty('baudRate')
       expect(firstGroup.serialParams).toHaveProperty('parity')
@@ -385,6 +387,7 @@ describe('generateParameterGroups', () => {
 
       // First group should have default serial params (prioritized)
       const firstGroup = groups[0]
+      if (!firstGroup) throw new Error('Expected a parameter group')
       expect(firstGroup.serialParams).toMatchObject({
         baudRate: 19200, // Default
         parity: 'even', // Default
@@ -395,7 +398,7 @@ describe('generateParameterGroups', () => {
       // With range [1,3], defaultAddress 52 is out of range
       // Order should be: 1, 2, 3 (common addresses)
       const firstCombo = firstGroup.combinations[0]
-      expect(firstCombo.slaveId).toBe(1)
+      expect(firstCombo?.slaveId).toBe(1)
     })
   })
 
@@ -475,7 +478,7 @@ describe('generateParameterGroups', () => {
 
       // 1 baud × 1 parity × 1 data × 1 stop = 1 group
       expect(groups).toHaveLength(1)
-      expect(groups[0].combinations).toHaveLength(5) // 5 slave IDs
+      expect(groups[0]?.combinations).toHaveLength(5) // 5 slave IDs
     })
 
     test('handles single combination', () => {
@@ -493,8 +496,8 @@ describe('generateParameterGroups', () => {
       const groups = Array.from(generateParameterGroups(options))
 
       expect(groups).toHaveLength(1)
-      expect(groups[0].combinations).toHaveLength(1)
-      expect(groups[0].combinations[0]).toMatchObject({
+      expect(groups[0]?.combinations).toHaveLength(1)
+      expect(groups[0]?.combinations[0]).toMatchObject({
         slaveId: 52,
         baudRate: 9600,
         parity: 'none',
@@ -586,9 +589,9 @@ describe('generateParameterGroups', () => {
       expect(groups).toHaveLength(1)
 
       // Group should only have the 3 filtered IDs
-      expect(groups[0].combinations).toHaveLength(3)
+      expect(groups[0]?.combinations).toHaveLength(3)
 
-      const slaveIds = groups[0].combinations.map((c) => c.slaveId)
+      const slaveIds = groups[0]?.combinations.map((c) => c.slaveId)
       expect(slaveIds).toEqual([1, 5, 10])
     })
 
@@ -615,11 +618,11 @@ describe('generateParameterGroups', () => {
       }
 
       const groups = Array.from(generateParameterGroups(options))
-      const slaveIds = groups[0].combinations.map((c) => c.slaveId)
+      const slaveIds = groups[0]?.combinations.map((c) => c.slaveId)
 
       // defaultAddress (10) should be first, then 1, then 5, 15
-      expect(slaveIds[0]).toBe(10)
-      expect(slaveIds[1]).toBe(1)
+      expect(slaveIds?.[0]).toBe(10)
+      expect(slaveIds?.[1]).toBe(1)
       expect(slaveIds).toEqual([10, 1, 5, 15])
     })
 
@@ -646,7 +649,7 @@ describe('generateParameterGroups', () => {
       }
 
       const groups = Array.from(generateParameterGroups(options))
-      const slaveIds = groups[0].combinations.map((c) => c.slaveId)
+      const slaveIds = groups[0]?.combinations.map((c) => c.slaveId)
 
       // Should still use filtered IDs, prioritizing 1 first
       expect(slaveIds).toEqual([1, 5, 10])
@@ -695,7 +698,7 @@ describe('generateParameterGroups', () => {
 
       // Should have 1 group but with no combinations
       expect(groups).toHaveLength(1)
-      expect(groups[0].combinations).toHaveLength(0)
+      expect(groups[0]?.combinations).toHaveLength(0)
     })
 
     test('filters work with generateParameterCombinations', () => {

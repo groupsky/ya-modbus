@@ -2,12 +2,12 @@ import { describe, it, expect, beforeEach, jest, afterEach } from '@jest/globals
 import type { DeviceDriver } from '@ya-modbus/driver-types'
 
 import { PollingScheduler } from './polling-scheduler.js'
-import type { DeviceConfig } from './types.js'
+import type { DataCallback, DeviceConfig, ErrorCallback } from './types.js'
 
 describe('PollingScheduler', () => {
   let scheduler: PollingScheduler
-  let onDataCallback: jest.Mock
-  let onErrorCallback: jest.Mock
+  let onDataCallback: jest.Mock<DataCallback>
+  let onErrorCallback: jest.Mock<ErrorCallback>
 
   beforeEach(() => {
     onDataCallback = jest.fn()
@@ -33,10 +33,10 @@ describe('PollingScheduler', () => {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn().mockResolvedValue({ temp: 25.5 }),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>().mockResolvedValue({ temp: 25.5 }),
       }
 
       scheduler.scheduleDevice('device1', config, driver)
@@ -56,9 +56,9 @@ describe('PollingScheduler', () => {
         manufacturer: 'Test',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
 
       scheduler.scheduleDevice('device1', config, driver)
@@ -73,14 +73,16 @@ describe('PollingScheduler', () => {
         connection: { type: 'rtu', port: '/dev/ttyUSB0', baudRate: 9600, slaveId: 1 },
       }
 
-      const mockReadDataPoints = jest.fn().mockResolvedValue({ temp: 25.5 })
+      const mockReadDataPoints = jest
+        .fn<DeviceDriver['readDataPoints']>()
+        .mockResolvedValue({ temp: 25.5 })
       const driver: DeviceDriver = {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 
@@ -109,9 +111,9 @@ describe('PollingScheduler', () => {
         manufacturer: 'Test',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
 
       expect(() => scheduler.scheduleDevice('device1', config, driver)).toThrow(
@@ -137,9 +139,9 @@ describe('PollingScheduler', () => {
           manufacturer: 'Test',
           model: 'TEST-001',
           dataPoints: [],
-          readDataPoint: jest.fn(),
-          writeDataPoint: jest.fn(),
-          readDataPoints: jest.fn(),
+          readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+          writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+          readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
         }
 
         expect(() => scheduler.scheduleDevice('device1', config, driver)).toThrow(
@@ -162,9 +164,9 @@ describe('PollingScheduler', () => {
         manufacturer: 'Test',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
 
       expect(() => scheduler.scheduleDevice('device1', config, driver)).toThrow(
@@ -182,14 +184,16 @@ describe('PollingScheduler', () => {
         polling: { interval, maxRetries: 1 },
       }
 
-      const readDataPoints = jest.fn().mockRejectedValue(new Error('Read timeout'))
+      const readDataPoints = jest
+        .fn<DeviceDriver['readDataPoints']>()
+        .mockRejectedValue(new Error('Read timeout'))
       const driver: DeviceDriver = {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints,
       }
 
@@ -216,14 +220,16 @@ describe('PollingScheduler', () => {
         polling: { interval: 1000 },
       }
 
-      const mockReadDataPoints = jest.fn().mockResolvedValue({ temp: 25.5 })
+      const mockReadDataPoints = jest
+        .fn<DeviceDriver['readDataPoints']>()
+        .mockResolvedValue({ temp: 25.5 })
       const driver: DeviceDriver = {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 
@@ -242,14 +248,16 @@ describe('PollingScheduler', () => {
         polling: { interval: 1000 },
       }
 
-      const mockReadDataPoints = jest.fn().mockResolvedValue({ temp: 25.5 })
+      const mockReadDataPoints = jest
+        .fn<DeviceDriver['readDataPoints']>()
+        .mockResolvedValue({ temp: 25.5 })
       const driver: DeviceDriver = {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 
@@ -275,7 +283,7 @@ describe('PollingScheduler', () => {
       }
 
       const mockReadDataPoints = jest
-        .fn()
+        .fn<DeviceDriver['readDataPoints']>()
         .mockRejectedValueOnce(new Error('Read timeout'))
         .mockResolvedValueOnce({ temp: 25.5 })
 
@@ -283,9 +291,9 @@ describe('PollingScheduler', () => {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 
@@ -309,15 +317,17 @@ describe('PollingScheduler', () => {
         polling: { interval: 1000, maxRetries: 3, retryBackoff: 2000 },
       }
 
-      const mockReadDataPoints = jest.fn().mockRejectedValue(new Error('Read timeout'))
+      const mockReadDataPoints = jest
+        .fn<DeviceDriver['readDataPoints']>()
+        .mockRejectedValue(new Error('Read timeout'))
 
       const driver: DeviceDriver = {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 
@@ -353,7 +363,7 @@ describe('PollingScheduler', () => {
       }
 
       const mockReadDataPoints = jest
-        .fn()
+        .fn<DeviceDriver['readDataPoints']>()
         .mockRejectedValueOnce(new Error('Read timeout'))
         .mockRejectedValueOnce(new Error('Read timeout'))
         .mockRejectedValueOnce(new Error('Read timeout'))
@@ -364,9 +374,9 @@ describe('PollingScheduler', () => {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 
@@ -415,14 +425,16 @@ describe('PollingScheduler', () => {
           polling: { interval: 1000, mode, maxRetries: 0, retryBackoff: 5000 },
         }
 
-        const mockReadDataPoints = jest.fn().mockResolvedValue({ temp: 25.5 })
+        const mockReadDataPoints = jest
+          .fn<DeviceDriver['readDataPoints']>()
+          .mockResolvedValue({ temp: 25.5 })
         const driver: DeviceDriver = {
           name: 'test',
           manufacturer: 'Test',
           model: 'TEST-001',
-          dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-          readDataPoint: jest.fn(),
-          writeDataPoint: jest.fn(),
+          dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+          readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+          writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
           readDataPoints: mockReadDataPoints,
         }
 
@@ -449,7 +461,7 @@ describe('PollingScheduler', () => {
       }
 
       const mockReadDataPoints = jest
-        .fn()
+        .fn<DeviceDriver['readDataPoints']>()
         .mockRejectedValueOnce(new Error('Read timeout'))
         .mockResolvedValue({ temp: 25.5 })
 
@@ -457,9 +469,9 @@ describe('PollingScheduler', () => {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 
@@ -490,15 +502,17 @@ describe('PollingScheduler', () => {
         polling: { interval: 1000 },
       }
 
-      const mockReadDataPoints = jest.fn().mockRejectedValue('String error')
+      const mockReadDataPoints = jest
+        .fn<DeviceDriver['readDataPoints']>()
+        .mockRejectedValue('String error')
 
       const driver: DeviceDriver = {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 
@@ -507,7 +521,7 @@ describe('PollingScheduler', () => {
 
       await jest.advanceTimersByTimeAsync(1000)
       expect(onErrorCallback).toHaveBeenCalledWith('device1', expect.any(Error), 1)
-      expect(onErrorCallback.mock.calls[0][1].message).toBe('String error')
+      expect(onErrorCallback.mock.calls[0]?.[1].message).toBe('String error')
     })
   })
 
@@ -520,14 +534,16 @@ describe('PollingScheduler', () => {
         polling: { interval: 1000, mode: 'continuous' },
       }
 
-      const mockReadDataPoints = jest.fn().mockResolvedValue({ temp: 25.5 })
+      const mockReadDataPoints = jest
+        .fn<DeviceDriver['readDataPoints']>()
+        .mockResolvedValue({ temp: 25.5 })
       const driver: DeviceDriver = {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 
@@ -556,14 +572,16 @@ describe('PollingScheduler', () => {
         polling: { interval: 1000 },
       }
 
-      const mockReadDataPoints = jest.fn().mockResolvedValue({ temp: 25.5 })
+      const mockReadDataPoints = jest
+        .fn<DeviceDriver['readDataPoints']>()
+        .mockResolvedValue({ temp: 25.5 })
       const driver: DeviceDriver = {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 
@@ -594,7 +612,7 @@ describe('PollingScheduler', () => {
       }
 
       const mockReadDataPoints = jest
-        .fn()
+        .fn<DeviceDriver['readDataPoints']>()
         .mockRejectedValueOnce(new Error('Read timeout'))
         .mockResolvedValue({ temp: 25 })
 
@@ -602,9 +620,9 @@ describe('PollingScheduler', () => {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 
@@ -638,15 +656,17 @@ describe('PollingScheduler', () => {
         polling: { interval: 1000, mode: 'continuous', maxRetries: 2, retryBackoff: 3000 },
       }
 
-      const mockReadDataPoints = jest.fn().mockRejectedValue(new Error('Read timeout'))
+      const mockReadDataPoints = jest
+        .fn<DeviceDriver['readDataPoints']>()
+        .mockRejectedValue(new Error('Read timeout'))
 
       const driver: DeviceDriver = {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 
@@ -687,7 +707,7 @@ describe('PollingScheduler', () => {
       }
 
       const mockReadDataPoints = jest
-        .fn()
+        .fn<DeviceDriver['readDataPoints']>()
         .mockRejectedValueOnce(new Error('Read timeout'))
         .mockRejectedValueOnce(new Error('Read timeout'))
         .mockRejectedValueOnce(new Error('Read timeout'))
@@ -697,9 +717,9 @@ describe('PollingScheduler', () => {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 
@@ -741,14 +761,16 @@ describe('PollingScheduler', () => {
         polling: { interval: 1000 },
       }
 
-      const mockReadDataPoints = jest.fn().mockResolvedValue({ temp: 25.5 })
+      const mockReadDataPoints = jest
+        .fn<DeviceDriver['readDataPoints']>()
+        .mockResolvedValue({ temp: 25.5 })
       const driver: DeviceDriver = {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 
@@ -779,14 +801,16 @@ describe('PollingScheduler', () => {
         polling: { interval: 1000 },
       }
 
-      const mockReadDataPoints = jest.fn().mockResolvedValue({ temp: 25.5 })
+      const mockReadDataPoints = jest
+        .fn<DeviceDriver['readDataPoints']>()
+        .mockResolvedValue({ temp: 25.5 })
       const driver: DeviceDriver = {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 
@@ -805,14 +829,16 @@ describe('PollingScheduler', () => {
         polling: { interval: 1000 },
       }
 
-      const mockReadDataPoints = jest.fn().mockResolvedValue({ temp: 25.5 })
+      const mockReadDataPoints = jest
+        .fn<DeviceDriver['readDataPoints']>()
+        .mockResolvedValue({ temp: 25.5 })
       const driver: DeviceDriver = {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 
@@ -834,9 +860,9 @@ describe('PollingScheduler', () => {
         manufacturer: 'Test',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
 
       for (const deviceId of ['device1', 'device2']) {
@@ -867,14 +893,16 @@ describe('PollingScheduler', () => {
         polling: { interval: 1000 },
       }
 
-      const mockReadDataPoints = jest.fn().mockResolvedValue({ temp: 25.5 })
+      const mockReadDataPoints = jest
+        .fn<DeviceDriver['readDataPoints']>()
+        .mockResolvedValue({ temp: 25.5 })
       const driver: DeviceDriver = {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 
@@ -905,9 +933,9 @@ describe('PollingScheduler', () => {
         manufacturer: 'Test',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
 
       scheduler.scheduleDevice('device1', config, driver)
@@ -933,9 +961,9 @@ describe('PollingScheduler', () => {
         manufacturer: 'Test',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
 
       // Schedule device but don't start scheduler - no timer will be set
@@ -953,14 +981,16 @@ describe('PollingScheduler', () => {
         polling: { interval: 1000 },
       }
 
-      const mockReadDataPoints = jest.fn().mockResolvedValue({ temp: 25.5 })
+      const mockReadDataPoints = jest
+        .fn<DeviceDriver['readDataPoints']>()
+        .mockResolvedValue({ temp: 25.5 })
       const driver: DeviceDriver = {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 
@@ -983,14 +1013,16 @@ describe('PollingScheduler', () => {
         polling: { interval: 1000 },
       }
 
-      const mockReadDataPoints = jest.fn().mockResolvedValue({ temp: 25.5 })
+      const mockReadDataPoints = jest
+        .fn<DeviceDriver['readDataPoints']>()
+        .mockResolvedValue({ temp: 25.5 })
       const driver: DeviceDriver = {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 
@@ -1014,22 +1046,24 @@ describe('PollingScheduler', () => {
       }
 
       let pollCount = 0
-      const mockReadDataPoints = jest.fn().mockImplementation(() => {
-        pollCount++
-        if (pollCount === 1) {
-          // Remove device during first poll
-          scheduler.unscheduleDevice('device1')
-        }
-        return Promise.resolve({ temp: 25.5 })
-      })
+      const mockReadDataPoints = jest
+        .fn<DeviceDriver['readDataPoints']>()
+        .mockImplementation(() => {
+          pollCount++
+          if (pollCount === 1) {
+            // Remove device during first poll
+            scheduler.unscheduleDevice('device1')
+          }
+          return Promise.resolve({ temp: 25.5 })
+        })
 
       const driver: DeviceDriver = {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 
@@ -1053,19 +1087,21 @@ describe('PollingScheduler', () => {
         polling: { interval: 100 },
       }
 
-      const mockReadDataPoints = jest.fn().mockResolvedValue({ temp: 25.5 })
+      const mockReadDataPoints = jest
+        .fn<DeviceDriver['readDataPoints']>()
+        .mockResolvedValue({ temp: 25.5 })
 
       const driver: DeviceDriver = {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 
-      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation()
+      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
 
       // Make onDataCallback throw
       onDataCallback.mockImplementationOnce(() => {
@@ -1099,19 +1135,21 @@ describe('PollingScheduler', () => {
         polling: { interval: 100 },
       }
 
-      const mockReadDataPoints = jest.fn().mockRejectedValue(new Error('Read timeout'))
+      const mockReadDataPoints = jest
+        .fn<DeviceDriver['readDataPoints']>()
+        .mockRejectedValue(new Error('Read timeout'))
 
       const driver: DeviceDriver = {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 
-      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation()
+      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
 
       // Make onErrorCallback throw
       onErrorCallback.mockImplementationOnce(() => {
@@ -1146,7 +1184,7 @@ describe('PollingScheduler', () => {
       }
 
       const mockReadDataPoints = jest
-        .fn()
+        .fn<DeviceDriver['readDataPoints']>()
         .mockRejectedValueOnce(new Error('Read timeout'))
         .mockRejectedValueOnce(new Error('Read timeout'))
         .mockRejectedValueOnce(new Error('Read timeout'))
@@ -1157,13 +1195,13 @@ describe('PollingScheduler', () => {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 
-      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation()
+      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
 
       scheduler.scheduleDevice('device1', config, driver)
       scheduler.start()
@@ -1209,19 +1247,21 @@ describe('PollingScheduler', () => {
         polling: { interval: 1000, maxRetries: 3, retryBackoff: 3000 },
       }
 
-      const mockReadDataPoints = jest.fn().mockRejectedValue(new Error('Read timeout'))
+      const mockReadDataPoints = jest
+        .fn<DeviceDriver['readDataPoints']>()
+        .mockRejectedValue(new Error('Read timeout'))
 
       const driver: DeviceDriver = {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 
-      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation()
+      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
 
       // Make error callback throw every time
       onErrorCallback.mockImplementation(() => {
@@ -1268,23 +1308,25 @@ describe('PollingScheduler', () => {
       }
 
       let pollCount = 0
-      const mockReadDataPoints = jest.fn().mockImplementation(() => {
-        pollCount++
-        if (pollCount === 1) {
-          // Stop scheduler after first poll completes
-          // Next poll is already scheduled but shouldn't execute
-          scheduler.stop()
-        }
-        return Promise.resolve({ temp: 25.5 })
-      })
+      const mockReadDataPoints = jest
+        .fn<DeviceDriver['readDataPoints']>()
+        .mockImplementation(() => {
+          pollCount++
+          if (pollCount === 1) {
+            // Stop scheduler after first poll completes
+            // Next poll is already scheduled but shouldn't execute
+            scheduler.stop()
+          }
+          return Promise.resolve({ temp: 25.5 })
+        })
 
       const driver: DeviceDriver = {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 
@@ -1309,24 +1351,26 @@ describe('PollingScheduler', () => {
       }
 
       let pollCount = 0
-      const mockReadDataPoints = jest.fn().mockImplementation(() => {
-        pollCount++
-        // Schedule removal to happen after first poll completes but before next timer fires
-        if (pollCount === 1) {
-          void Promise.resolve().then(() => {
-            scheduler.unscheduleDevice('device1')
-          })
-        }
-        return Promise.resolve({ temp: 25.5 })
-      })
+      const mockReadDataPoints = jest
+        .fn<DeviceDriver['readDataPoints']>()
+        .mockImplementation(() => {
+          pollCount++
+          // Schedule removal to happen after first poll completes but before next timer fires
+          if (pollCount === 1) {
+            void Promise.resolve().then(() => {
+              scheduler.unscheduleDevice('device1')
+            })
+          }
+          return Promise.resolve({ temp: 25.5 })
+        })
 
       const driver: DeviceDriver = {
         name: 'test',
         manufacturer: 'Test',
         model: 'TEST-001',
-        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: '°C' }],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 
@@ -1350,11 +1394,13 @@ describe('PollingScheduler', () => {
         polling: { interval: 100 },
       }
 
-      const getDataPoints = jest.fn(() => [
-        { id: 'temp', name: 'Temperature', type: 'number' as const, unit: '°C' },
-        { id: 'humidity', name: 'Humidity', type: 'number' as const, unit: '%' },
+      const getDataPoints = jest.fn<() => DeviceDriver['dataPoints']>(() => [
+        { id: 'temp', name: 'Temperature', type: 'float' as const, unit: '°C' },
+        { id: 'humidity', name: 'Humidity', type: 'float' as const, unit: '%' },
       ])
-      const mockReadDataPoints = jest.fn().mockResolvedValue({ temp: 25.5, humidity: 40 })
+      const mockReadDataPoints = jest
+        .fn<DeviceDriver['readDataPoints']>()
+        .mockResolvedValue({ temp: 25.5, humidity: 40 })
 
       const driver: DeviceDriver = {
         name: 'test',
@@ -1363,8 +1409,8 @@ describe('PollingScheduler', () => {
         get dataPoints() {
           return getDataPoints()
         },
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
         readDataPoints: mockReadDataPoints,
       }
 

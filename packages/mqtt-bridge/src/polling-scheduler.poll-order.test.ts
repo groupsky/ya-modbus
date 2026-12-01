@@ -20,9 +20,9 @@ describe('PollingScheduler fixed poll order', () => {
     name: 'test',
     manufacturer: 'Test',
     model: 'TEST-001',
-    dataPoints: [{ id: 'temp', name: 'Temperature', type: 'number', unit: 'C' }],
-    readDataPoint: jest.fn(),
-    writeDataPoint: jest.fn(),
+    dataPoints: [{ id: 'temp', name: 'Temperature', type: 'float', unit: '°C' }],
+    readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+    writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
     readDataPoints: async () => {
       reads.push(deviceId)
       await wait(ms)

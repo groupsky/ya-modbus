@@ -34,6 +34,7 @@ describe('ModbusEmulator over TCP with a real client', () => {
     })
     await emulator.start()
     const port = emulator.getTcpPort()
+    if (port === undefined) throw new Error('Expected a TCP port')
 
     client = new ModbusRTU()
     await client.connectTCP(HOST, { port })

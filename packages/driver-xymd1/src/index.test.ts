@@ -74,6 +74,7 @@ describe('XYMD1 Driver', () => {
       writeMultipleRegisters: jest.fn(),
       writeSingleCoil: jest.fn(),
       writeMultipleCoils: jest.fn(),
+      close: jest.fn(),
     }
   })
 

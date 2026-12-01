@@ -47,8 +47,6 @@ describe('Discover Command', () => {
       jest.spyOn(scanner, 'scanForDevices').mockResolvedValue(mockDevices)
       jest.spyOn(driverLoader, 'loadDriver').mockResolvedValue({
         createDriver: jest.fn(),
-        defaultConfig: undefined,
-        supportedConfig: undefined,
       })
     })
 
@@ -168,8 +166,6 @@ describe('Discover Command', () => {
       jest.spyOn(scanner, 'scanForDevices').mockResolvedValue(mockDevices)
       jest.spyOn(driverLoader, 'loadDriver').mockResolvedValue({
         createDriver: jest.fn(),
-        defaultConfig: undefined,
-        supportedConfig: undefined,
       })
     })
 
@@ -277,8 +273,6 @@ describe('Discover Command', () => {
       jest.spyOn(scanner, 'scanForDevices').mockResolvedValue(mockDevices)
       jest.spyOn(driverLoader, 'loadDriver').mockResolvedValue({
         createDriver: jest.fn(),
-        defaultConfig: undefined,
-        supportedConfig: undefined,
       })
 
       await discoverCommand({
@@ -293,8 +287,6 @@ describe('Discover Command', () => {
       jest.spyOn(scanner, 'scanForDevices').mockResolvedValue(mockDevices)
       jest.spyOn(driverLoader, 'loadDriver').mockResolvedValue({
         createDriver: jest.fn(),
-        defaultConfig: undefined,
-        supportedConfig: undefined,
       })
 
       await discoverCommand({
@@ -317,7 +309,6 @@ describe('Discover Command', () => {
           stopBits: 1,
           defaultAddress: 52,
         },
-        supportedConfig: undefined,
       })
 
       await discoverCommand({
@@ -335,7 +326,6 @@ describe('Discover Command', () => {
       jest.spyOn(scanner, 'scanForDevices').mockResolvedValue(mockDevices)
       jest.spyOn(driverLoader, 'loadDriver').mockResolvedValue({
         createDriver: jest.fn(),
-        defaultConfig: undefined,
         supportedConfig: {
           validBaudRates: [9600, 19200],
           validParity: ['none', 'even'],
@@ -603,7 +593,8 @@ describe('Discover Command', () => {
       })
 
       // Should not have slaveIds property in generator options
-      const generatorOptions = scanSpy.mock.calls[0][0]
+      expect(scanSpy).toHaveBeenCalledTimes(1)
+      const generatorOptions = scanSpy.mock.calls[0]?.[0]
       expect(generatorOptions).not.toHaveProperty('slaveIds')
     })
 
@@ -741,7 +732,8 @@ describe('Discover Command', () => {
         format: 'table',
       })
 
-      const generatorOptions = scanSpy.mock.calls[0][0]
+      expect(scanSpy).toHaveBeenCalledTimes(1)
+      const generatorOptions = scanSpy.mock.calls[0]?.[0]
       expect(generatorOptions).not.toHaveProperty('parities')
     })
 
@@ -884,7 +876,8 @@ describe('Discover Command', () => {
         format: 'table',
       })
 
-      const generatorOptions = scanSpy.mock.calls[0][0]
+      expect(scanSpy).toHaveBeenCalledTimes(1)
+      const generatorOptions = scanSpy.mock.calls[0]?.[0]
       expect(generatorOptions).not.toHaveProperty('baudRates')
     })
 
@@ -924,8 +917,6 @@ describe('Discover Command', () => {
     beforeEach(() => {
       jest.spyOn(driverLoader, 'loadDriver').mockResolvedValue({
         createDriver: jest.fn(),
-        defaultConfig: undefined,
-        supportedConfig: undefined,
       })
     })
 
@@ -1044,8 +1035,6 @@ describe('Discover Command', () => {
     beforeEach(() => {
       jest.spyOn(driverLoader, 'loadDriver').mockResolvedValue({
         createDriver: jest.fn(),
-        defaultConfig: undefined,
-        supportedConfig: undefined,
       })
     })
 
@@ -1105,8 +1094,6 @@ describe('Discover Command', () => {
     beforeEach(() => {
       jest.spyOn(driverLoader, 'loadDriver').mockResolvedValue({
         createDriver: jest.fn(),
-        defaultConfig: undefined,
-        supportedConfig: undefined,
       })
       jest.spyOn(scanner, 'scanForDevices').mockResolvedValue(mockDevices)
     })

@@ -7,6 +7,7 @@ import { EventEmitter } from 'node:events'
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals'
 
 import { RtuTransport } from './rtu.js'
+import type { RequestHandler } from './service-vector.js'
 import { callServiceVector } from './test-helpers.js'
 
 // Store captured service vector for testing
@@ -15,7 +16,7 @@ let capturedServiceVector: any = null
 let mockServerInstance: any
 let eventListeners: Map<string, Set<(...args: unknown[]) => void>>
 // Track removeAllListeners calls across all mock instances
-let allRemoveAllListenersCalls: Array<{ event?: string }> = []
+let allRemoveAllListenersCalls: Array<{ event: string | undefined }> = []
 
 // Mock modbus-serial
 jest.mock('modbus-serial', () => {
@@ -180,7 +181,7 @@ describe('RtuTransport', () => {
       const { ServerSerial } = await import('modbus-serial')
       const startError = new Error('Failed to open port')
 
-      ;(ServerSerial as any).mockImplementationOnce((vector: any, options: any) => {
+      ;(ServerSerial as any).mockImplementationOnce((_vector: any, options: any) => {
         if (options.openCallback) {
           setImmediate(() => options.openCallback(startError))
         }
@@ -259,7 +260,7 @@ describe('RtuTransport', () => {
       const { ServerSerial } = await import('modbus-serial')
       const closeError = new Error('Failed to close port')
       let closeCallback: ((err: Error | null) => void) | undefined
-      ;(ServerSerial as any).mockImplementationOnce((vector: any, options: any) => {
+      ;(ServerSerial as any).mockImplementationOnce((_vector: any, options: any) => {
         if (options.openCallback) {
           setImmediate(() => options.openCallback(null))
         }
@@ -283,11 +284,11 @@ describe('RtuTransport', () => {
     })
 
     it('should handle error event', async () => {
-      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation()
+      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
       let errorHandler: ((err: Error) => void) | undefined
 
       const { ServerSerial } = await import('modbus-serial')
-      ;(ServerSerial as any).mockImplementationOnce((vector: any, options: any) => {
+      ;(ServerSerial as any).mockImplementationOnce((_vector: any, options: any) => {
         if (options.openCallback) {
           setImmediate(() => options.openCallback(null))
         }
@@ -381,7 +382,7 @@ describe('RtuTransport', () => {
     })
 
     it('should log when closing a port that opened after stop() fails', async () => {
-      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation()
+      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
       try {
         const closeError = new Error('Failed to close port')
         const pending = await mockPortStillOpening()
@@ -450,7 +451,7 @@ describe('RtuTransport', () => {
     })
 
     it('should handle getHoldingRegister request', async () => {
-      const mockHandler = jest.fn().mockResolvedValue(
+      const mockHandler = jest.fn<RequestHandler>().mockResolvedValue(
         Buffer.from([0x01, 0x03, 0x02, 0x00, 0xe6]) // Response: 230
       )
       transport.onRequest(mockHandler)
@@ -466,7 +467,7 @@ describe('RtuTransport', () => {
     })
 
     it('should handle getInputRegister request', async () => {
-      const mockHandler = jest.fn().mockResolvedValue(
+      const mockHandler = jest.fn<RequestHandler>().mockResolvedValue(
         Buffer.from([0x01, 0x04, 0x02, 0x00, 0x34]) // Response: 52
       )
       transport.onRequest(mockHandler)
@@ -482,7 +483,7 @@ describe('RtuTransport', () => {
     })
 
     it('should handle getMultipleHoldingRegisters request', async () => {
-      const mockHandler = jest.fn().mockResolvedValue(
+      const mockHandler = jest.fn<RequestHandler>().mockResolvedValue(
         Buffer.from([0x01, 0x03, 0x04, 0x00, 0xe6, 0x00, 0x34]) // Response: [230, 52]
       )
       transport.onRequest(mockHandler)
@@ -499,7 +500,7 @@ describe('RtuTransport', () => {
     })
 
     it('should handle getMultipleInputRegisters request', async () => {
-      const mockHandler = jest.fn().mockResolvedValue(
+      const mockHandler = jest.fn<RequestHandler>().mockResolvedValue(
         Buffer.from([0x01, 0x04, 0x04, 0x00, 0xe6, 0x00, 0x34]) // Response: [230, 52]
       )
       transport.onRequest(mockHandler)
@@ -516,7 +517,7 @@ describe('RtuTransport', () => {
     })
 
     it('should handle setRegister request', async () => {
-      const mockHandler = jest.fn().mockResolvedValue(
+      const mockHandler = jest.fn<RequestHandler>().mockResolvedValue(
         Buffer.from([0x01, 0x06, 0x00, 0x00, 0x00, 0xe6]) // Response
       )
       transport.onRequest(mockHandler)
@@ -524,13 +525,13 @@ describe('RtuTransport', () => {
       await capturedServiceVector.setRegister(0, 230, 1)
 
       expect(mockHandler).toHaveBeenCalledWith(1, expect.any(Buffer))
-      const request = mockHandler.mock.calls[0][1]
-      expect(request[1]).toBe(0x06) // Function code
-      expect(request.readUInt16BE(4)).toBe(230) // Value
+      const request = mockHandler.mock.calls[0]?.[1]
+      expect(request?.[1]).toBe(0x06) // Function code
+      expect(request?.readUInt16BE(4)).toBe(230) // Value
     })
 
     it('should handle setRegisterArray request', async () => {
-      const mockHandler = jest.fn().mockResolvedValue(
+      const mockHandler = jest.fn<RequestHandler>().mockResolvedValue(
         Buffer.from([0x01, 0x10, 0x00, 0x00, 0x00, 0x02]) // Response
       )
       transport.onRequest(mockHandler)
@@ -538,13 +539,13 @@ describe('RtuTransport', () => {
       await capturedServiceVector.setRegisterArray(0, [230, 52], 1)
 
       expect(mockHandler).toHaveBeenCalledWith(1, expect.any(Buffer))
-      const request = mockHandler.mock.calls[0][1]
-      expect(request[1]).toBe(0x10) // Function code
-      expect(request.readUInt16BE(4)).toBe(2) // Register count
+      const request = mockHandler.mock.calls[0]?.[1]
+      expect(request?.[1]).toBe(0x10) // Function code
+      expect(request?.readUInt16BE(4)).toBe(2) // Register count
     })
 
     it('should handle getCoil request', async () => {
-      const mockHandler = jest.fn().mockResolvedValue(
+      const mockHandler = jest.fn<RequestHandler>().mockResolvedValue(
         Buffer.from([0x01, 0x01, 0x01, 0x01]) // Response: true
       )
       transport.onRequest(mockHandler)
@@ -560,7 +561,7 @@ describe('RtuTransport', () => {
     })
 
     it('should handle getCoil request returning false', async () => {
-      const mockHandler = jest.fn().mockResolvedValue(
+      const mockHandler = jest.fn<RequestHandler>().mockResolvedValue(
         Buffer.from([0x01, 0x01, 0x01, 0x00]) // Response: false
       )
       transport.onRequest(mockHandler)
@@ -575,7 +576,7 @@ describe('RtuTransport', () => {
     })
 
     it('should handle getDiscreteInput request', async () => {
-      const mockHandler = jest.fn().mockResolvedValue(
+      const mockHandler = jest.fn<RequestHandler>().mockResolvedValue(
         Buffer.from([0x01, 0x02, 0x01, 0x01]) // Response: true
       )
       transport.onRequest(mockHandler)
@@ -591,7 +592,7 @@ describe('RtuTransport', () => {
     })
 
     it('should handle setCoil request', async () => {
-      const mockHandler = jest.fn().mockResolvedValue(
+      const mockHandler = jest.fn<RequestHandler>().mockResolvedValue(
         Buffer.from([0x01, 0x05, 0x00, 0x00, 0xff, 0x00]) // Response
       )
       transport.onRequest(mockHandler)
@@ -599,21 +600,21 @@ describe('RtuTransport', () => {
       await capturedServiceVector.setCoil(0, true, 1)
 
       expect(mockHandler).toHaveBeenCalledWith(1, expect.any(Buffer))
-      const request = mockHandler.mock.calls[0][1]
-      expect(request[1]).toBe(0x05) // Function code
-      expect(request.readUInt16BE(4)).toBe(0xff00) // True value
+      const request = mockHandler.mock.calls[0]?.[1]
+      expect(request?.[1]).toBe(0x05) // Function code
+      expect(request?.readUInt16BE(4)).toBe(0xff00) // True value
     })
 
     it('should handle setCoil request with false', async () => {
-      const mockHandler = jest.fn().mockResolvedValue(
+      const mockHandler = jest.fn<RequestHandler>().mockResolvedValue(
         Buffer.from([0x01, 0x05, 0x00, 0x00, 0x00, 0x00]) // Response
       )
       transport.onRequest(mockHandler)
 
       await capturedServiceVector.setCoil(0, false, 1)
 
-      const request = mockHandler.mock.calls[0][1]
-      expect(request.readUInt16BE(4)).toBe(0x0000) // False value
+      const request = mockHandler.mock.calls[0]?.[1]
+      expect(request?.readUInt16BE(4)).toBe(0x0000) // False value
     })
 
     it('should throw error when request handler not set', async () => {
@@ -627,7 +628,7 @@ describe('RtuTransport', () => {
     })
 
     it('should throw error on invalid register read response', async () => {
-      const mockHandler = jest.fn().mockResolvedValue(
+      const mockHandler = jest.fn<RequestHandler>().mockResolvedValue(
         Buffer.from([0x01, 0x03, 0x02]) // Invalid: missing data
       )
       transport.onRequest(mockHandler)
@@ -642,7 +643,7 @@ describe('RtuTransport', () => {
     })
 
     it('should throw error on invalid coil read response', async () => {
-      const mockHandler = jest.fn().mockResolvedValue(
+      const mockHandler = jest.fn<RequestHandler>().mockResolvedValue(
         Buffer.from([0x01, 0x01, 0x01]) // Invalid: missing coil byte
       )
       transport.onRequest(mockHandler)
@@ -653,7 +654,7 @@ describe('RtuTransport', () => {
     })
 
     it('should throw error on undefined byte count in register response', async () => {
-      const mockHandler = jest.fn().mockResolvedValue(
+      const mockHandler = jest.fn<RequestHandler>().mockResolvedValue(
         Buffer.from([0x01, 0x03]) // Invalid: undefined byte count
       )
       transport.onRequest(mockHandler)
@@ -668,7 +669,7 @@ describe('RtuTransport', () => {
     })
 
     it('should throw error on undefined coil byte in coil response', async () => {
-      const mockHandler = jest.fn().mockResolvedValue(
+      const mockHandler = jest.fn<RequestHandler>().mockResolvedValue(
         Buffer.from([0x01, 0x01, 0x01]) // Invalid: undefined coil byte at index 3
       )
       transport.onRequest(mockHandler)

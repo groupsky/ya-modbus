@@ -189,7 +189,7 @@ describe('TcpTransport with the real ServerTCP', () => {
       })
 
       it('logs the socket error with the verbose logger and keeps serving', async () => {
-        const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation()
+        const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
         try {
           const { port, resetMidRequest } = await startServing(new VerboseLogger(true))
 

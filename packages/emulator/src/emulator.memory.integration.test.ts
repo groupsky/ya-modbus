@@ -42,7 +42,6 @@ describe('ModbusEmulator Integration', () => {
       const transport = emulator.getTransport() as MemoryTransport
       const request = Buffer.from([0x01, 0x03, 0x00, 0x00, 0x00, 0x02])
 
-      // @ts-expect-error - accessing protected method for testing
       const response = await transport.sendRequest(1, request)
 
       expect(response[0]).toBe(0x01)
@@ -56,7 +55,6 @@ describe('ModbusEmulator Integration', () => {
       const transport = emulator.getTransport() as MemoryTransport
       const request = Buffer.from([0x01, 0x04, 0x00, 0x00, 0x00, 0x02])
 
-      // @ts-expect-error - accessing protected method for testing
       const response = await transport.sendRequest(1, request)
 
       expect(response[1]).toBe(0x04)
@@ -76,14 +74,12 @@ describe('ModbusEmulator Integration', () => {
       const transport = emulator.getTransport() as MemoryTransport
       const request = Buffer.from([0x01, 0x06, 0x00, 0x00, 0x01, 0x2c]) // Write 300 to register 0
 
-      // @ts-expect-error - accessing protected method for testing
       const response = await transport.sendRequest(1, request)
 
       expect(response).toEqual(request)
 
       // Verify by reading back
       const readRequest = Buffer.from([0x01, 0x03, 0x00, 0x00, 0x00, 0x01])
-      // @ts-expect-error - accessing protected method for testing
       const readResponse = await transport.sendRequest(1, readRequest)
 
       expect(readResponse.readUInt16BE(3)).toBe(300)
@@ -107,7 +103,6 @@ describe('ModbusEmulator Integration', () => {
         0xc8, // 200
       ])
 
-      // @ts-expect-error - accessing protected method for testing
       const response = await transport.sendRequest(1, request)
 
       expect(response[1]).toBe(0x10)
@@ -115,7 +110,6 @@ describe('ModbusEmulator Integration', () => {
 
       // Verify by reading back
       const readRequest = Buffer.from([0x01, 0x03, 0x00, 0x00, 0x00, 0x03])
-      // @ts-expect-error - accessing protected method for testing
       const readResponse = await transport.sendRequest(1, readRequest)
 
       expect(readResponse.readUInt16BE(3)).toBe(500)
@@ -150,13 +144,11 @@ describe('ModbusEmulator Integration', () => {
 
       // Read from device 1
       const request1 = Buffer.from([0x01, 0x03, 0x00, 0x00, 0x00, 0x01])
-      // @ts-expect-error - accessing protected method for testing
       const response1 = await transport.sendRequest(1, request1)
       expect(response1.readUInt16BE(3)).toBe(100)
 
       // Read from device 2
       const request2 = Buffer.from([0x02, 0x03, 0x00, 0x00, 0x00, 0x01])
-      // @ts-expect-error - accessing protected method for testing
       const response2 = await transport.sendRequest(2, request2)
       expect(response2.readUInt16BE(3)).toBe(200)
     })
@@ -165,7 +157,6 @@ describe('ModbusEmulator Integration', () => {
       const transport = emulator.getTransport() as MemoryTransport
       const request = Buffer.from([0x03, 0x03, 0x00, 0x00, 0x00, 0x01]) // Slave ID 3 doesn't exist
 
-      // @ts-expect-error - accessing protected method for testing
       const response = await transport.sendRequest(3, request)
 
       expect(response[0]).toBe(0x03) // Slave ID
@@ -185,7 +176,6 @@ describe('ModbusEmulator Integration', () => {
       const transport = emulator.getTransport() as MemoryTransport
       const request = Buffer.from([0x01, 0x99, 0x00, 0x00, 0x00, 0x01])
 
-      // @ts-expect-error - accessing protected method for testing
       const response = await transport.sendRequest(1, request)
 
       expect(response[1]).toBe(0x99 | 0x80) // Function code with error bit

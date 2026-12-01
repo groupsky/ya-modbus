@@ -1,4 +1,4 @@
-import type { DefaultSerialConfig } from '@ya-modbus/driver-types'
+import type { DefaultConfig, DefaultSerialConfig } from '@ya-modbus/driver-types'
 
 import {
   applyDriverDefaults,
@@ -62,7 +62,7 @@ describe('applyDriverDefaults', () => {
 
       const driverMetadata: LoadedDriver = {
         createDriver: jest.fn(),
-        defaultConfig: null as unknown as undefined, // Simulating broken third-party driver
+        defaultConfig: null as unknown as DefaultConfig, // Simulating broken third-party driver
       }
 
       const result = applyDriverDefaults(options, driverMetadata)
@@ -79,7 +79,6 @@ describe('applyDriverDefaults', () => {
 
       const driverMetadata: LoadedDriver = {
         createDriver: jest.fn(),
-        defaultConfig: undefined,
       }
 
       const result = applyDriverDefaults(options, driverMetadata)
@@ -229,7 +228,6 @@ describe('applyDriverDefaults', () => {
     test('should use slaveId from driver default when undefined', () => {
       const options: TransportOptions = {
         port: '/dev/ttyUSB0',
-        slaveId: undefined, // Not specified, will use default
       }
 
       const driverMetadata: LoadedDriver = {

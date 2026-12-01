@@ -108,11 +108,13 @@ describe('Test Utilities', () => {
         topic: 'test/topic',
         payload: Buffer.from('Message 1'),
         qos: 0,
+        retain: false,
       })
       collector.handler({
         topic: 'test/topic',
         payload: Buffer.from('Message 2'),
         qos: 1,
+        retain: false,
       })
 
       expect(collector.messages).toEqual(['Message 1', 'Message 2'])
@@ -125,6 +127,7 @@ describe('Test Utilities', () => {
         topic: 'test/topic',
         payload: Buffer.from([0x48, 0x65, 0x6c, 0x6c, 0x6f]), // "Hello"
         qos: 0,
+        retain: false,
       })
 
       expect(collector.messages).toEqual(['Hello'])
@@ -137,6 +140,7 @@ describe('Test Utilities', () => {
         topic: 'test/topic',
         payload: Buffer.from('Message 1'),
         qos: 0,
+        retain: false,
       })
 
       expect(collector.messages).toHaveLength(1)

@@ -1,6 +1,7 @@
 import type { EventEmitter } from 'events'
 
 import { describe, it, expect, jest, beforeEach } from '@jest/globals'
+import type { DeviceDriver } from '@ya-modbus/driver-types'
 import mqtt from 'mqtt'
 
 import { DeviceManager } from './device-manager.js'
@@ -65,7 +66,7 @@ describe('createBridge', () => {
     MockedDeviceManager.mockImplementation(() => {
       const devices = new Map()
       return {
-        addDevice: jest.fn().mockImplementation((config) => {
+        addDevice: jest.fn<DeviceManager['addDevice']>().mockImplementation((config) => {
           if (devices.has(config.deviceId)) {
             return Promise.reject(new Error(`Device ${config.deviceId} already exists`))
           }
@@ -77,14 +78,18 @@ describe('createBridge', () => {
           })
           return Promise.resolve()
         }),
-        removeDevice: jest.fn().mockImplementation((deviceId: string) => {
-          if (!devices.has(deviceId)) {
-            return Promise.reject(new Error(`Device ${deviceId} not found`))
-          }
-          devices.delete(deviceId)
-          return Promise.resolve()
-        }),
-        getDevice: jest.fn().mockImplementation((deviceId) => devices.get(deviceId)),
+        removeDevice: jest
+          .fn<DeviceManager['removeDevice']>()
+          .mockImplementation((deviceId: string) => {
+            if (!devices.has(deviceId)) {
+              return Promise.reject(new Error(`Device ${deviceId} not found`))
+            }
+            devices.delete(deviceId)
+            return Promise.resolve()
+          }),
+        getDevice: jest
+          .fn<DeviceManager['getDevice']>()
+          .mockImplementation((deviceId) => devices.get(deviceId)),
         listDevices: jest.fn().mockImplementation(() => Array.from(devices.values())),
         getDeviceCount: jest.fn().mockImplementation(() => devices.size),
         updateDeviceState: jest.fn(),
@@ -103,9 +108,9 @@ describe('createBridge', () => {
         manufacturer: 'Test',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
       return {
         loadDriver: jest.fn(),
@@ -139,22 +144,22 @@ describe('createBridge', () => {
         eventHandlers.clear()
         return mockClient
       }),
-      end: jest.fn((force, opts, cb) => {
+      end: jest.fn((_force, _opts, cb) => {
         if (typeof cb === 'function') {
           cb()
         }
       }),
-      publish: jest.fn((topic, payload, opts, cb) => {
+      publish: jest.fn((_topic, _payload, _opts, cb) => {
         if (typeof cb === 'function') {
           cb()
         }
       }),
-      subscribe: jest.fn((topic, opts, cb) => {
+      subscribe: jest.fn((_topic, _opts, cb) => {
         if (typeof cb === 'function') {
           cb()
         }
       }),
-      unsubscribe: jest.fn((topic, cb) => {
+      unsubscribe: jest.fn((_topic, cb) => {
         if (typeof cb === 'function') {
           cb()
         }
@@ -532,7 +537,7 @@ describe('createBridge', () => {
       await startPromise
 
       const publishError = new Error('Publish failed')
-      mockClient.publish.mockImplementationOnce((topic, payload, opts, cb) => {
+      mockClient.publish.mockImplementationOnce((_topic, _payload, _opts, cb) => {
         if (typeof cb === 'function') {
           cb(publishError)
         }
@@ -658,7 +663,7 @@ describe('createBridge', () => {
     })
 
     it('should handle errors in message handlers without crashing bridge', async () => {
-      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation()
+      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
 
       const bridge = createBridge({
         mqtt: {
@@ -692,7 +697,7 @@ describe('createBridge', () => {
     })
 
     it('should accumulate multiple handler errors', async () => {
-      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation()
+      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
 
       const bridge = createBridge({
         mqtt: {
@@ -767,7 +772,7 @@ describe('createBridge', () => {
       await startPromise
 
       const subscribeError = new Error('Subscribe failed')
-      mockClient.subscribe.mockImplementationOnce((topic, opts, cb) => {
+      mockClient.subscribe.mockImplementationOnce((_topic, _opts, cb) => {
         if (typeof cb === 'function') {
           cb(subscribeError)
         }
@@ -862,7 +867,7 @@ describe('createBridge', () => {
       await startPromise
 
       const unsubscribeError = new Error('Unsubscribe failed')
-      mockClient.unsubscribe.mockImplementationOnce((topic, cb) => {
+      mockClient.unsubscribe.mockImplementationOnce((_topic, cb) => {
         if (typeof cb === 'function') {
           cb(unsubscribeError)
         }
@@ -906,7 +911,7 @@ describe('createBridge', () => {
       })
 
       it('warns that device ID "bridge" clashes with the bridge status topic', async () => {
-        const warnSpy = jest.spyOn(console, 'warn').mockImplementation()
+        const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
         try {
           const bridge = createBridge({
             mqtt: { url: 'mqtt://localhost:1883' },
@@ -933,7 +938,7 @@ describe('createBridge', () => {
       })
 
       it('does not warn about the bridge status topic for other device IDs', async () => {
-        const warnSpy = jest.spyOn(console, 'warn').mockImplementation()
+        const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
         try {
           const bridge = createBridge({ mqtt: { url: 'mqtt://localhost:1883' } })
           const startPromise = bridge.start()
@@ -1209,8 +1214,10 @@ describe('createBridge', () => {
           },
         }
 
-        const mockDeviceManager = new MockedDeviceManager()
-        mockDeviceManager.getDeviceConfig = jest.fn().mockReturnValue(deviceConfig)
+        const mockDeviceManager = new MockedDeviceManager(new MockedDriverLoader())
+        mockDeviceManager.getDeviceConfig = jest
+          .fn<DeviceManager['getDeviceConfig']>()
+          .mockReturnValue(deviceConfig)
         MockedDeviceManager.mockReturnValue(mockDeviceManager as any)
 
         const bridge2 = createBridge({
@@ -1248,7 +1255,7 @@ describe('createBridge', () => {
         | ((deviceId: string, data: Record<string, unknown>, info: { readMs: number }) => void)
         | undefined
 
-      const mockDeviceManager = new MockedDeviceManager()
+      const mockDeviceManager = new MockedDeviceManager(new MockedDriverLoader())
       MockedDeviceManager.mockReturnValue(mockDeviceManager as any)
 
       MockedPollingScheduler.mockImplementation((onData) => {
@@ -1310,10 +1317,10 @@ describe('createBridge', () => {
       let errorCallback:
         ((deviceId: string, error: Error, failureCount: number) => void) | undefined
 
-      const mockDeviceManager = new MockedDeviceManager()
+      const mockDeviceManager = new MockedDeviceManager(new MockedDriverLoader())
       MockedDeviceManager.mockReturnValue(mockDeviceManager as any)
 
-      MockedPollingScheduler.mockImplementation((onData, onError) => {
+      MockedPollingScheduler.mockImplementation((_onData, onError) => {
         errorCallback = onError
         return {
           scheduleDevice: jest.fn(),
@@ -1352,13 +1359,13 @@ describe('createBridge', () => {
     describe('polling logs', () => {
       let errorCallback: (deviceId: string, error: Error, failureCount: number) => void
       let mockDeviceManager: any
-      let errorSpy: jest.SpyInstance
+      let errorSpy: jest.SpiedFunction<typeof console.error>
       const originalDebug = process.env['YA_MODBUS_DEBUG']
 
       beforeEach(async () => {
         delete process.env['YA_MODBUS_DEBUG']
         errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
-        mockDeviceManager = new MockedDeviceManager()
+        mockDeviceManager = new MockedDeviceManager(new MockedDriverLoader())
         MockedDeviceManager.mockReturnValue(mockDeviceManager)
         MockedPollingScheduler.mockImplementation((_onData, onError) => {
           errorCallback = onError
@@ -1419,7 +1426,7 @@ describe('createBridge', () => {
       it('should put the same text in the status errors as in the log line', () => {
         errorCallback('device1', new Error('Timed out on /dev/ttyUSB0'), 1)
 
-        expect(errorSpy.mock.calls[0][0]).toContain('Timed out on /dev/ttyUSB0')
+        expect(errorSpy.mock.calls[0]?.[0]).toContain('Timed out on /dev/ttyUSB0')
         expect(mockDeviceManager.updateDeviceState).toHaveBeenCalledWith(
           'device1',
           expect.objectContaining({ errors: ['Timed out on /dev/ttyUSB0'] })
@@ -1454,7 +1461,7 @@ describe('createBridge', () => {
       await startPromise
 
       // Make publish fail
-      mockClient.publish.mockImplementation((topic, payload, opts, cb) => {
+      mockClient.publish.mockImplementation((_topic, _payload, _opts, cb) => {
         if (cb) {
           cb(new Error('Publish failed'))
         }
@@ -1475,16 +1482,16 @@ describe('createBridge', () => {
         manufacturer: 'Test',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
 
       const mockDriverLoader = new MockedDriverLoader()
-      mockDriverLoader.getDriver = jest.fn().mockReturnValue(mockDriver)
+      mockDriverLoader.getDriver = jest.fn<DriverLoader['getDriver']>().mockReturnValue(mockDriver)
       MockedDriverLoader.mockReturnValue(mockDriverLoader as any)
 
-      const mockPollingScheduler = new MockedPollingScheduler()
+      const mockPollingScheduler = new MockedPollingScheduler(jest.fn(), jest.fn())
       MockedPollingScheduler.mockReturnValue(mockPollingScheduler as any)
 
       const bridge = createBridge({
@@ -1520,7 +1527,7 @@ describe('createBridge', () => {
     })
 
     it('should not schedule device when enabled is false', async () => {
-      const mockPollingScheduler = new MockedPollingScheduler()
+      const mockPollingScheduler = new MockedPollingScheduler(jest.fn(), jest.fn())
       MockedPollingScheduler.mockReturnValue(mockPollingScheduler as any)
 
       const bridge = createBridge({
@@ -1590,7 +1597,7 @@ describe('createBridge', () => {
     it('should throw error if driver not found after loading', async () => {
       const mockDriverLoader = new MockedDriverLoader()
       // Simulate race condition: driver is unloaded between addDevice and getDriver
-      mockDriverLoader.getDriver = jest.fn().mockReturnValue(undefined)
+      mockDriverLoader.getDriver = jest.fn<DriverLoader['getDriver']>().mockReturnValue(undefined)
       MockedDriverLoader.mockReturnValue(mockDriverLoader as any)
 
       const bridge = createBridge({

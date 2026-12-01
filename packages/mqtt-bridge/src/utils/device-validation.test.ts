@@ -800,17 +800,18 @@ describe('validateDeviceConfig', () => {
       ['TCP', { type: 'tcp', host: 'localhost', slaveId: 1 }],
     ] as const
 
-    it.each(connections.flatMap(([name, c]) => ['arrival', 'fixed'].map((v) => [v, name, c])))(
-      'should accept %p for a %s connection',
-      (pollOrder, _name, connection) => {
-        const config = { ...device, connection: { ...connection, pollOrder } }
+    it.each(
+      connections.flatMap(([name, c]) => ['arrival', 'fixed'].map((v) => [v, name, c] as const))
+    )('should accept %p for a %s connection', (pollOrder, _name, connection) => {
+      const config = { ...device, connection: { ...connection, pollOrder } }
 
-        expect(() => validateDeviceConfig(config)).not.toThrow()
-      }
-    )
+      expect(() => validateDeviceConfig(config)).not.toThrow()
+    })
 
     it.each(
-      connections.flatMap(([name, c]) => ['Fixed', 'config', 1, null].map((v) => [v, name, c]))
+      connections.flatMap(([name, c]) =>
+        ['Fixed', 'config', 1, null].map((v) => [v, name, c] as const)
+      )
     )('should reject %p for a %s connection', (pollOrder, _name, connection) => {
       const config = { ...device, connection: { ...connection, pollOrder } }
 

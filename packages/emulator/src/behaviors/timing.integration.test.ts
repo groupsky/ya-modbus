@@ -39,7 +39,6 @@ describe('Timing Behavior Integration', () => {
       const request = Buffer.from([0x01, 0x03, 0x00, 0x00, 0x00, 0x01])
 
       let resolved = false
-      // @ts-expect-error - accessing protected method for testing
       const promise = transport.sendRequest(1, request).then(() => {
         resolved = true
       })
@@ -73,7 +72,6 @@ describe('Timing Behavior Integration', () => {
       const request = Buffer.from([0x01, 0x03, 0x00, 0x00, 0x00, 0x01])
 
       let resolved = false
-      // @ts-expect-error - accessing protected method for testing
       const promise = transport.sendRequest(1, request).then(() => {
         resolved = true
       })
@@ -107,7 +105,6 @@ describe('Timing Behavior Integration', () => {
       const request = Buffer.from([0x01, 0x03, 0x00, 0x00, 0x00, 0x01])
 
       let resolved = false
-      // @ts-expect-error - accessing protected method for testing
       const promise = transport.sendRequest(1, request).then(() => {
         resolved = true
       })
@@ -139,7 +136,6 @@ describe('Timing Behavior Integration', () => {
       // Read 1 register - 20ms delay
       const request1 = Buffer.from([0x01, 0x03, 0x00, 0x00, 0x00, 0x01])
       let resolved1 = false
-      // @ts-expect-error - accessing protected method for testing
       const promise1 = transport.sendRequest(1, request1).then(() => {
         resolved1 = true
       })
@@ -154,7 +150,6 @@ describe('Timing Behavior Integration', () => {
       // Read 3 registers - 60ms delay
       const request3 = Buffer.from([0x01, 0x03, 0x00, 0x00, 0x00, 0x03])
       let resolved3 = false
-      // @ts-expect-error - accessing protected method for testing
       const promise3 = transport.sendRequest(1, request3).then(() => {
         resolved3 = true
       })
@@ -186,7 +181,6 @@ describe('Timing Behavior Integration', () => {
       const request = Buffer.from([0x01, 0x03, 0x00, 0x00, 0x00, 0x01])
 
       let resolved = false
-      // @ts-expect-error - accessing protected method for testing
       const promise = transport.sendRequest(1, request).then(() => {
         resolved = true
       })
@@ -221,7 +215,6 @@ describe('Timing Behavior Integration', () => {
       const request = Buffer.from([0x01, 0x03, 0x00, 0x00, 0x00, 0x05])
 
       let resolved = false
-      // @ts-expect-error - accessing protected method for testing
       const promise = transport.sendRequest(1, request).then(() => {
         resolved = true
       })
@@ -255,7 +248,6 @@ describe('Timing Behavior Integration', () => {
       const request = Buffer.from([0x01, 0x03, 0x00, 0x00, 0x00, 0x01])
 
       let resolved = false
-      // @ts-expect-error - accessing protected method for testing
       const promise = transport.sendRequest(1, request).then(() => {
         resolved = true
       })
@@ -287,7 +279,6 @@ describe('Timing Behavior Integration', () => {
       const request = Buffer.from([0x01, 0x03, 0x00, 0x00, 0x00, 0x01])
 
       let resolved = false
-      // @ts-expect-error - accessing protected method for testing
       const promise = transport.sendRequest(1, request).then(() => {
         resolved = true
       })
@@ -328,7 +319,6 @@ describe('Timing Behavior Integration', () => {
       // Test fast device (20ms delay)
       const request1 = Buffer.from([0x01, 0x03, 0x00, 0x00, 0x00, 0x01])
       let resolved1 = false
-      // @ts-expect-error - accessing protected method for testing
       const promise1 = transport.sendRequest(1, request1).then(() => {
         resolved1 = true
       })
@@ -343,7 +333,6 @@ describe('Timing Behavior Integration', () => {
       // Test slow device (100ms delay)
       const request2 = Buffer.from([0x02, 0x03, 0x00, 0x00, 0x00, 0x01])
       let resolved2 = false
-      // @ts-expect-error - accessing protected method for testing
       const promise2 = transport.sendRequest(2, request2).then(() => {
         resolved2 = true
       })
@@ -380,7 +369,6 @@ describe('Timing Behavior Integration', () => {
 
       // Device without timing - should resolve immediately
       const request1 = Buffer.from([0x01, 0x03, 0x00, 0x00, 0x00, 0x01])
-      // @ts-expect-error - accessing protected method for testing
       const promise1 = transport.sendRequest(1, request1)
       await jest.advanceTimersByTimeAsync(0)
       await promise1
@@ -388,7 +376,6 @@ describe('Timing Behavior Integration', () => {
       // Device with timing - should wait 100ms
       const request2 = Buffer.from([0x02, 0x03, 0x00, 0x00, 0x00, 0x01])
       let resolved2 = false
-      // @ts-expect-error - accessing protected method for testing
       const promise2 = transport.sendRequest(2, request2).then(() => {
         resolved2 = true
       })
@@ -431,7 +418,6 @@ describe('Timing Behavior Integration', () => {
       // Read all 3 power registers
       const request = Buffer.from([0x01, 0x03, 0x00, 0x00, 0x00, 0x03])
 
-      // @ts-expect-error - accessing protected method for testing
       const promise = transport.sendRequest(1, request)
 
       // With random=0.5:
@@ -473,7 +459,6 @@ describe('Timing Behavior Integration', () => {
       const transport = emulator.getTransport() as MemoryTransport
       const request = Buffer.from([0x01, 0x04, 0x00, 0x00, 0x00, 0x01])
 
-      // @ts-expect-error - accessing protected method for testing
       const promise = transport.sendRequest(1, request)
 
       // With random=0.5:
@@ -509,7 +494,6 @@ describe('Timing Behavior Integration', () => {
 
       const transport = emulator.getTransport() as MemoryTransport
       let resolved = false
-      // @ts-expect-error - accessing protected method for testing
       const promise = transport.sendRequest(1, request).then(() => {
         resolved = true
       })
@@ -540,7 +524,6 @@ describe('Timing Behavior Integration', () => {
       // Read 1 register - 10ms delay
       const request1 = Buffer.from([0x01, 0x03, 0x00, 0x00, 0x00, 0x01])
       let resolved1 = false
-      // @ts-expect-error - accessing protected method for testing
       const promise1 = transport.sendRequest(1, request1).then(() => {
         resolved1 = true
       })
@@ -554,7 +537,6 @@ describe('Timing Behavior Integration', () => {
       // Read 5 registers - 50ms delay
       const request5 = Buffer.from([0x01, 0x03, 0x00, 0x00, 0x00, 0x05])
       let resolved5 = false
-      // @ts-expect-error - accessing protected method for testing
       const promise5 = transport.sendRequest(1, request5).then(() => {
         resolved5 = true
       })
@@ -581,7 +563,6 @@ describe('Timing Behavior Integration', () => {
 
       const transport = emulator.getTransport() as MemoryTransport
       let resolved = false
-      // @ts-expect-error - accessing protected method for testing
       const promise = transport.sendRequest(1, request).then(() => {
         resolved = true
       })
@@ -607,7 +588,6 @@ describe('Timing Behavior Integration', () => {
     const send = (slaveId: number): { answered: () => boolean; done: Promise<Buffer> } => {
       const transport = emulator.getTransport() as MemoryTransport
       let answered = false
-      // @ts-expect-error - accessing protected method for testing
       const done: Promise<Buffer> = transport.sendRequest(slaveId, readRequest(slaveId))
       void done.then(() => {
         answered = true

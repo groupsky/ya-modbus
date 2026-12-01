@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { jest } from '@jest/globals'
 
 import { program } from './cli.js'
-import { processUtils, triggerSignal } from './utils/process.js'
+import { processUtils } from './utils/process.js'
 import {
   startTestBroker,
   waitForClientReady,
@@ -14,6 +14,9 @@ import {
 } from './utils/test-utils.js'
 
 jest.mock('./utils/process.js')
+
+const { triggerSignal } =
+  jest.requireMock<typeof import('./utils/__mocks__/process.js')>('./utils/process.js')
 
 /**
  * CLI Integration Tests

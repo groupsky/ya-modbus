@@ -64,14 +64,17 @@ describe('Utils', () => {
 
   describe('findDataPoint', () => {
     const mockDriver: DeviceDriver = {
+      name: 'Test Driver',
+      manufacturer: 'Test',
+      model: 'Test',
       dataPoints: [
         { id: 'temperature', type: 'float', access: 'r' },
         { id: 'setpoint', type: 'float', access: 'rw' },
         { id: 'mode', type: 'integer', access: 'w' },
       ],
       readDataPoint: jest.fn(),
-      readDataPoints: jest.fn(),
       writeDataPoint: jest.fn(),
+      readDataPoints: jest.fn(),
     }
 
     test('should find existing data point', () => {
@@ -88,14 +91,17 @@ describe('Utils', () => {
 
   describe('findReadableDataPoint', () => {
     const mockDriver: DeviceDriver = {
+      name: 'Test Driver',
+      manufacturer: 'Test',
+      model: 'Test',
       dataPoints: [
         { id: 'temperature', type: 'float', access: 'r' },
         { id: 'setpoint', type: 'float', access: 'rw' },
         { id: 'mode', type: 'integer', access: 'w' },
       ],
       readDataPoint: jest.fn(),
-      readDataPoints: jest.fn(),
       writeDataPoint: jest.fn(),
+      readDataPoints: jest.fn(),
     }
 
     test('should find read-only data point', () => {
@@ -123,14 +129,17 @@ describe('Utils', () => {
 
   describe('findWritableDataPoint', () => {
     const mockDriver: DeviceDriver = {
+      name: 'Test Driver',
+      manufacturer: 'Test',
+      model: 'Test',
       dataPoints: [
         { id: 'temperature', type: 'float', access: 'r' },
         { id: 'setpoint', type: 'float', access: 'rw' },
         { id: 'mode', type: 'integer', access: 'w' },
       ],
       readDataPoint: jest.fn(),
-      readDataPoints: jest.fn(),
       writeDataPoint: jest.fn(),
+      readDataPoints: jest.fn(),
     }
 
     test('should find write-only data point', () => {
@@ -241,7 +250,7 @@ describe('Utils', () => {
     })
 
     test('should handle unknown types by returning string', () => {
-      const dataPoint = { id: 'test', type: 'custom' } as DataPoint
+      const dataPoint = { id: 'test', type: 'custom' } as unknown as DataPoint
       expect(parseValue('test', dataPoint)).toBe('test')
     })
   })
