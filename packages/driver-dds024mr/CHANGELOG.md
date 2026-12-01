@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.1.21](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-dds024mr@0.1.20...@ya-modbus/driver-dds024mr@0.1.21) (2026-12-01)
+
+**Note:** Version bump only for package @ya-modbus/driver-dds024mr
+
 ## [0.1.20](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-dds024mr@0.1.19...@ya-modbus/driver-dds024mr@0.1.20) (2026-11-30)
 
 **Note:** Version bump only for package @ya-modbus/driver-dds024mr

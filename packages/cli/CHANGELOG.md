@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.20.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.19.0...@ya-modbus/cli@0.20.0) (2026-12-01)
+
+### Bug Fixes
+
+* **release:** link breaking changelog entries to commits ([#827](https://github.com/groupsky/ya-modbus/issues/827)) ([7b6b698](https://github.com/groupsky/ya-modbus/commit/7b6b69860ec25f4a9b0a1c66754ee01f1f0923b6)), closes [#761](https://github.com/groupsky/ya-modbus/issues/761)
+
+### Features
+
+* **cli:** show request details in verbose retry logs ([#838](https://github.com/groupsky/ya-modbus/issues/838)) ([26a49a9](https://github.com/groupsky/ya-modbus/commit/26a49a9362672630f95fa8edaaaf71e18a56ade3)), closes [#791](https://github.com/groupsky/ya-modbus/issues/791)
+
 # [0.19.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.18.7...@ya-modbus/cli@0.19.0) (2026-11-30)
 
 - fix(cli)!: remove deprecated performance.operations from read --format json (#823) ([edcd02f](https://github.com/groupsky/ya-modbus/commit/edcd02f3fef32fa96388801dc7061acbfb310808)), closes [#823](https://github.com/groupsky/ya-modbus/issues/823) [#815](https://github.com/groupsky/ya-modbus/issues/815) [#744](https://github.com/groupsky/ya-modbus/issues/744)

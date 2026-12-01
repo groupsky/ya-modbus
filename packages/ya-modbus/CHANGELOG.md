@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.1.23](https://github.com/groupsky/ya-modbus/compare/ya-modbus@0.1.22...ya-modbus@0.1.23) (2026-12-01)
+
+**Note:** Version bump only for package ya-modbus
+
 ## [0.1.22](https://github.com/groupsky/ya-modbus/compare/ya-modbus@0.1.21...ya-modbus@0.1.22) (2026-11-30)
 
 **Note:** Version bump only for package ya-modbus

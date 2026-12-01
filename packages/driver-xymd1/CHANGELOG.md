@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.7.23](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-xymd1@0.7.22...@ya-modbus/driver-xymd1@0.7.23) (2026-12-01)
+
+### Bug Fixes
+
+* **release:** link breaking changelog entries to commits ([#827](https://github.com/groupsky/ya-modbus/issues/827)) ([7b6b698](https://github.com/groupsky/ya-modbus/commit/7b6b69860ec25f4a9b0a1c66754ee01f1f0923b6)), closes [#761](https://github.com/groupsky/ya-modbus/issues/761)
+
 ## [0.7.22](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-xymd1@0.7.21...@ya-modbus/driver-xymd1@0.7.22) (2026-11-30)
 
 **Note:** Version bump only for package @ya-modbus/driver-xymd1
