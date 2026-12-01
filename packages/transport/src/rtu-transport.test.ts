@@ -373,8 +373,8 @@ describe('RTU Transport', () => {
     mockModbus.connectRTUBuffered.mockResolvedValue(undefined)
 
     let closeCallback: (() => void) | undefined
-    mockModbus.close.mockImplementation((callback?: () => void) => {
-      closeCallback = callback
+    mockModbus.close.mockImplementation((callback) => {
+      closeCallback = callback && (() => callback())
     })
 
     const transport = await createRTUTransport(config)
@@ -481,7 +481,7 @@ describe('RTU Transport', () => {
       maxRetries: 1,
     }
     const events = new EventEmitter()
-    mockModbus.on.mockImplementation((event: string, listener: () => void) => {
+    mockModbus.on.mockImplementation((event, listener) => {
       events.on(event, listener)
       return mockModbus
     })

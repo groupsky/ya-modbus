@@ -158,7 +158,7 @@ test('a device that is added while the port of a released device closes waits fo
   const transport = await manager.getTransport(rtuConfig)
   let finishClosing: () => void = () => undefined
   const close = clients[0]?.close.getMockImplementation()
-  clients[0]?.close.mockImplementationOnce((callback?: () => void) => {
+  clients[0]?.close.mockImplementationOnce((callback) => {
     finishClosing = () => close?.(callback)
   })
 
@@ -232,7 +232,7 @@ test.each([
     expect(opening?.connectRTUBuffered).toHaveBeenCalled()
     let finishClosing: () => void = () => undefined
     const close = opening?.close.getMockImplementation()
-    opening?.close.mockImplementationOnce((callback?: () => void) => {
+    opening?.close.mockImplementationOnce((callback) => {
       finishClosing = () => close?.(callback)
     })
 
@@ -261,7 +261,7 @@ test.each([
 test('closeAll waits for a connection that closes after its last device was released', async () => {
   const transport = await manager.getTransport(rtuConfig)
   let finishClosing: () => void = () => undefined
-  clients[0]?.close.mockImplementationOnce((callback?: () => void) => {
+  clients[0]?.close.mockImplementationOnce((callback) => {
     finishClosing = () => callback?.()
   })
 
@@ -281,7 +281,7 @@ test('closeAll waits for a connection that closes after its last device was rele
 test('releasing a transport while closeAll closes its connection does not close it again', async () => {
   const transport = await manager.getTransport(rtuConfig)
   let finishClosing: () => void = () => undefined
-  clients[0]?.close.mockImplementationOnce((callback?: () => void) => {
+  clients[0]?.close.mockImplementationOnce((callback) => {
     finishClosing = () => callback?.()
   })
 

@@ -57,7 +57,7 @@ describe('withRetry', () => {
     const result = await resultPromise
 
     expect(result).toBeInstanceOf(Error)
-    expect(result.message).toBe('Network unreachable')
+    expect(result).toMatchObject({ message: 'Network unreachable' })
     expect(operation).toHaveBeenCalledTimes(MAX_RETRIES)
     expect(logger).toHaveBeenCalledTimes(MAX_RETRIES - 1)
     expect(logger).toHaveBeenNthCalledWith(1, 1, error)
@@ -91,7 +91,7 @@ describe('withRetry', () => {
     const result = await resultPromise
 
     expect(result).toBeInstanceOf(Error)
-    expect(result.message).toBe('Failed')
+    expect(result).toMatchObject({ message: 'Failed' })
     expect(operation).toHaveBeenCalledTimes(5)
     expect(logger).toHaveBeenCalledTimes(4)
   })
@@ -183,7 +183,7 @@ describe('withRetry', () => {
     const result = await resultPromise
 
     expect(result).toBeInstanceOf(Error)
-    expect(result.message).toBe('Failed')
+    expect(result).toMatchObject({ message: 'Failed' })
     expect(operation).toHaveBeenCalledTimes(1)
     expect(logger).not.toHaveBeenCalled()
   })
@@ -219,7 +219,7 @@ describe('withRetry', () => {
     const result = await resultPromise
 
     expect(result).toBeInstanceOf(Error)
-    expect(result.message).toBe('string error')
+    expect(result).toMatchObject({ message: 'string error' })
     expect(operation).toHaveBeenCalledTimes(MAX_RETRIES)
   })
 })

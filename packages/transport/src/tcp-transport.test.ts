@@ -320,8 +320,8 @@ describe('TCP Transport', () => {
     mockModbus.connectTCP.mockResolvedValue(undefined)
 
     let closeCallback: (() => void) | undefined
-    mockModbus.close.mockImplementation((callback?: () => void) => {
-      closeCallback = callback
+    mockModbus.close.mockImplementation((callback) => {
+      closeCallback = callback && (() => callback())
     })
 
     const transport = await createTCPTransport(config)
