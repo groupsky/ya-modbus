@@ -2,8 +2,22 @@
  * The bin file imports cli.ts and calls main(). Importing cli.ts must not start the
  * emulator by itself, otherwise it starts twice and prints the startup banner twice.
  */
+import { createConnection } from 'node:net'
+
+import { getFreePort } from './transports/test-free-port.js'
+
 const originalArgv = process.argv
 const startBanner = '[INFO] Starting Modbus emulator...'
+const tcpArgs = [
+  'node',
+  'ya-modbus-emulator',
+  '--transport',
+  'tcp',
+  '--host',
+  'localhost',
+  '--slave-id',
+  '1',
+]
 let logSpy: jest.SpyInstance
 let signalListenersBefore: Record<'SIGINT' | 'SIGTERM', NodeJS.SignalsListener[]>
 
@@ -25,8 +39,21 @@ beforeEach(() => {
   }
 })
 
-afterEach(() => {
+afterEach(async () => {
   process.argv = originalArgv
+  const shutdown = process
+    .listeners('SIGTERM')
+    .find((listener) => !signalListenersBefore.SIGTERM.includes(listener))
+  if (shutdown) {
+    await new Promise<void>((resolve) => {
+      jest.mocked(process.exit).mockImplementationOnce(() => {
+        resolve()
+        return undefined as never
+      })
+      shutdown('SIGTERM')
+    })
+  }
+
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     for (const listener of process.listeners(signal)) {
       if (!signalListenersBefore[signal].includes(listener)) {
@@ -51,3 +78,50 @@ test('calling main() after importing the CLI module starts the emulator once', a
 
   expect(countBanners()).toBe(1)
 })
+
+test.each(['a specified port', 'port 0'])(
+  'starts TCP on %s and reports the bound port',
+  async (mode) => {
+    const port = mode === 'port 0' ? 0 : await getFreePort()
+    process.argv = [...tcpArgs, '--port', String(port)]
+
+    const { main } = await import('./cli.js')
+    await main()
+
+    const banner = logSpy.mock.calls.find(
+      (args): args is [string] =>
+        typeof args[0] === 'string' && /^\[INFO\] Transport: TCP on \d+$/.test(args[0])
+    )
+    const boundPort = Number(banner?.[0].split(' ').at(-1))
+    expect(boundPort).toBeGreaterThan(0)
+    const anyPort = expect.any(Number)
+    expect(boundPort).toEqual(port === 0 ? anyPort : port)
+
+    const socket = createConnection({ host: 'localhost', port: boundPort })
+    try {
+      await new Promise<void>((resolve, reject) => {
+        socket.once('connect', resolve)
+        socket.once('error', reject)
+      })
+    } finally {
+      socket.destroy()
+    }
+  }
+)
+
+test.each(['abc', '5020abc', ''])(
+  'rejects invalid TCP port %j with a clear error',
+  async (port) => {
+    process.argv = [...tcpArgs, '--port', port]
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation()
+
+    const { main } = await import('./cli.js')
+    await expect(main()).rejects.toThrow('process.exit called')
+
+    expect(process.exit).toHaveBeenCalledWith(1)
+    expect(errorSpy).toHaveBeenCalledWith(
+      '[ERROR]',
+      `TCP port must be a whole number from 0 to 65535 (0 picks a free port), got ${JSON.stringify(port)}`
+    )
+  }
+)
