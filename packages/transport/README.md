@@ -45,7 +45,9 @@ await rtuTransport.readHoldingRegisters(0, 10)
 ```
 
 A failed request is sent again: up to `maxRetries` times in total (default: 3, `1` for no retry),
-with `retryDelay` ms between the tries (default: 100). `logger` is called for each retry:
+with `retryDelay` ms between the tries (default: 100). `logger` is called for each retry. Its
+optional third argument describes the request, for example
+`FC03 read holding registers, address 0 (0x0000), count 10`:
 
 ```typescript
 const transport = await createTransport({
@@ -53,7 +55,8 @@ const transport = await createTransport({
   slaveId: 1,
   maxRetries: 2,
   retryDelay: 500,
-  logger: (attempt, error) => console.warn(`Try ${attempt} failed: ${error.message}`),
+  logger: (attempt, error, request) =>
+    console.warn(`Try ${attempt} failed: ${error.message} (${request ?? 'unknown request'})`),
 })
 ```
 

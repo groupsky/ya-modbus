@@ -302,6 +302,25 @@ describe('Read Command', () => {
     }
   )
 
+  test('should show the retry line with --verbose when the request is not known', async () => {
+    mockDriver.readDataPoint.mockResolvedValue(24.5)
+
+    await readCommand({
+      host: 'localhost',
+      slaveId: 7,
+      retryDelay: 250,
+      verbose: true,
+      dataPoint: ['temperature'],
+      format: 'table',
+    })
+
+    const config = jest.mocked(transportFactory.createTransport).mock.calls[0]?.[0]
+    config?.logger?.(1, new Error('Timed out'))
+    expect(consoleWarnSpy).toHaveBeenCalledWith(
+      'Attempt 1 of 3 failed: Timed out (slave 7, timeout 1000 ms). Retrying in 250 ms'
+    )
+  })
+
   // On Node.js 26.4+ serial requests time out (#507), so the user sees why reads fail
   test('should warn on stderr when serial requests time out on this Node.js version', async () => {
     jest.mocked(transportFactory.getSerialNodeWarning).mockReturnValue('serial warning')
