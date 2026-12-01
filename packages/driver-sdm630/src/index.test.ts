@@ -226,7 +226,7 @@ describe('createDriver', () => {
         [0x14e, 48],
         [0xc8, 8],
       ])
-      expect(result.active_energy_total).toBe(valueOf(IDS.indexOf('active_energy_total')))
+      expect(result['active_energy_total']).toBe(valueOf(IDS.indexOf('active_energy_total')))
     })
 
     it('should make one request for several data points in one block', async () => {

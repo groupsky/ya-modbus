@@ -162,7 +162,7 @@ describe('createDriver', () => {
         [0x100, 2],
         [0x400, 2],
       ])
-      expect(result.active_energy_total).toBeCloseTo(12345.67, 2)
+      expect(result['active_energy_total']).toBeCloseTo(12345.67, 2)
     })
 
     it('should make one request for several realtime data points', async () => {

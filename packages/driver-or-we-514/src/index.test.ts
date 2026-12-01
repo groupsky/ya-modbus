@@ -170,9 +170,9 @@ describe('createDriver', () => {
         [0xa000, 2],
         [0x130, 2],
       ])
-      expect(result.total_active_energy).toBeCloseTo(1234.56, 2)
-      expect(result.voltage).toBeCloseTo(229.74, 2)
-      expect(result.frequency).toBeCloseTo(50, 2)
+      expect(result['total_active_energy']).toBeCloseTo(1234.56, 2)
+      expect(result['voltage']).toBeCloseTo(229.74, 2)
+      expect(result['frequency']).toBeCloseTo(50, 2)
     })
 
     it('should make no request for an empty list', async () => {

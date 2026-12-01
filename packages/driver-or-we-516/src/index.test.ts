@@ -554,8 +554,8 @@ describe('OR-WE-516 Driver', () => {
           expect.any(Buffer)
         )
 
-        const writtenBuffer = mockTransport.writeMultipleRegisters.mock.calls[0][1]
-        expect(writtenBuffer.readFloatBE(0)).toBeCloseTo(1000.0, 1)
+        const writtenBuffer = mockTransport.writeMultipleRegisters.mock.calls[0]?.[1]
+        expect(writtenBuffer?.readFloatBE(0)).toBeCloseTo(1000.0, 1)
       })
 
       it.each([NaN, Infinity, -Infinity, 'invalid'])(

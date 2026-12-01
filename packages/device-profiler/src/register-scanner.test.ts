@@ -128,7 +128,7 @@ describe('scanRegisters', () => {
       })
 
       expect(results).toHaveLength(1)
-      expect(results[0].address).toBe(100)
+      expect(results[0]?.address).toBe(100)
     })
   })
 
@@ -184,7 +184,7 @@ describe('scanRegisters', () => {
       })
 
       expect(results).toHaveLength(1)
-      expect(results[0].address).toBe(42)
+      expect(results[0]?.address).toBe(42)
     })
 
     it('should work without onResult callback', async () => {
@@ -234,7 +234,7 @@ describe('scanRegisters', () => {
         onResult: (result) => results.push(result),
       })
 
-      expect(results[0].address).toBe(0)
+      expect(results[0]?.address).toBe(0)
       expect(mockTransport.readHoldingRegisters).toHaveBeenCalledWith(0, 1)
     })
   })

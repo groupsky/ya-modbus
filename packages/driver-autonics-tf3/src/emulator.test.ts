@@ -98,7 +98,7 @@ describe('driver with an emulated TF3', () => {
     await emulator.start()
 
     const transport = await createTCPTransport({ host: HOST, port, slaveId: 1, timeout: 2000 })
-    driver = await createDriver({ transport })
+    driver = await createDriver({ transport, slaveId: 1 })
     close = () => transport.close()
   })
 
