@@ -77,6 +77,7 @@ describe('JSON Formatter', () => {
   test.each([
     { value: 0, enumValues: { 0: 'off', 1: 'heating' }, label: 'off' },
     { value: 1, enumValues: { 1: 'heating' }, label: 'heating' },
+    { value: 'heating', enumValues: { heating: 'Heating' }, label: 'Heating' },
     { value: 99, enumValues: { 1: 'heating' }, label: undefined },
     { value: 1, enumValues: undefined, label: undefined },
   ])('should format enum value $value with label $label', ({ value, enumValues, label }) => {
