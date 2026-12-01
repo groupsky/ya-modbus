@@ -67,4 +67,4 @@ The Package Compatibility job in CI runs these steps in order:
 6. Run consumer examples (`examples/run-all.sh`)
 
 This provides layered verification: static analysis → type checking → runtime testing.
-The examples link the packages from the monorepo, so they cannot catch an undeclared dependency. Step 4 does.
+The examples link the packages from the monorepo, so they cannot catch an undeclared dependency. Step 5 does.
