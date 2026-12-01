@@ -1,15 +1,25 @@
+import type { DefaultSerialConfig, DriverConfig } from '@ya-modbus/driver-types'
+
 import type { LoadedDriver } from './loader.js'
 import { createMockDriver, mockSystemDeps } from './testing.js'
+
+const defaultConfig = {
+  baudRate: 9600,
+  dataBits: 8,
+  parity: 'even',
+  stopBits: 1,
+  defaultAddress: 1,
+} satisfies DefaultSerialConfig
 
 describe('Test Utilities', () => {
   describe('createMockDriver', () => {
     test('should create mock driver with default config', () => {
       const mockDriver = createMockDriver({
-        defaultConfig: { baudRate: 9600 },
+        defaultConfig,
       })
 
       expect(typeof mockDriver.createDriver).toBe('function')
-      expect(mockDriver.defaultConfig).toEqual({ baudRate: 9600 })
+      expect(mockDriver.defaultConfig).toEqual(defaultConfig)
     })
 
     test('should create mock driver with devices', () => {
@@ -44,7 +54,7 @@ describe('Test Utilities', () => {
 
     test('should create mock driver with all properties', () => {
       const mockDriver = createMockDriver({
-        defaultConfig: { baudRate: 9600 },
+        defaultConfig,
         supportedConfig: { validBaudRates: [9600] },
         devices: { test: { manufacturer: 'Test', model: 'Model' } },
       })
@@ -61,9 +71,23 @@ describe('Test Utilities', () => {
         createDriver: customCreateDriver,
       })
 
-      const result = mockDriver.createDriver({})
+      const config: DriverConfig = {
+        slaveId: 1,
+        transport: {
+          readHoldingRegisters: jest.fn(),
+          readInputRegisters: jest.fn(),
+          readCoils: jest.fn(),
+          readDiscreteInputs: jest.fn(),
+          writeSingleRegister: jest.fn(),
+          writeMultipleRegisters: jest.fn(),
+          writeSingleCoil: jest.fn(),
+          writeMultipleCoils: jest.fn(),
+          close: jest.fn(),
+        },
+      }
+      const result = mockDriver.createDriver(config)
       expect(result).toEqual({ type: 'custom' })
-      expect(customCreateDriver).toHaveBeenCalledWith({})
+      expect(customCreateDriver).toHaveBeenCalledWith(config)
     })
   })
 
