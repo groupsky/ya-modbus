@@ -31,6 +31,15 @@ paths: /**/*
 - Example: `feat(cli): add discover command (#123)\n\nCloses #100, #101`
 - REPLACE auto-generated PR description with single cohesive summary before merging
 
+The **PRs up to date** ruleset requires the three Node.js `Test` jobs and
+`Package Compatibility` to pass with the current `main`.
+
+When GitHub reports that a PR branch is behind, use **Update branch** on the
+PR or run `gh pr update-branch PR_NUMBER`. If GitHub cannot update the branch
+because of conflicts, merge `origin/main` into the PR branch locally, resolve
+the conflicts, and push the PR branch. Wait for the new CI run before merging.
+If `main` advances again, repeat the update.
+
 ## Commit Messages
 
 - Use conventional commits format
