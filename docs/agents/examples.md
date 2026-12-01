@@ -59,11 +59,12 @@ See: Research summary from PR for best practices and tooling recommendations
 
 The Package Compatibility job in CI runs these steps in order:
 
-1. Build all packages (`npm run build`)
-2. Validate package exports with publint (`npm run validate:publint`)
-3. Validate TypeScript types with arethetypeswrong (`npm run validate:attw`); for bin-only packages it reports "does not contain types" and still exits 0
-4. Check that built files import only declared packages (`npm run validate:dist-imports`)
-5. Run consumer examples (`examples/run-all.sh`)
+1. Type-check all source and test files (`npm run typecheck:tests`); the package `typecheck` scripts skip `*.test.ts`
+2. Build all packages (`npm run build`)
+3. Validate package exports with publint (`npm run validate:publint`)
+4. Validate TypeScript types with arethetypeswrong (`npm run validate:attw`); for bin-only packages it reports "does not contain types" and still exits 0
+5. Check that built files import only declared packages (`npm run validate:dist-imports`)
+6. Run consumer examples (`examples/run-all.sh`)
 
 This provides layered verification: static analysis → type checking → runtime testing.
 The examples link the packages from the monorepo, so they cannot catch an undeclared dependency. Step 4 does.
