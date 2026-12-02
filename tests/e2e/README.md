@@ -300,6 +300,14 @@ act -j e2e-tests
 
 ## Troubleshooting
 
+### "E2E package build files are missing"
+
+The runner checks the compiled CLI files before it starts any service. Build all packages from the repository root:
+
+```bash
+npm run build
+```
+
 ### "socat: command not found"
 
 Install socat:

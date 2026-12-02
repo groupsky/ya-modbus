@@ -80,6 +80,18 @@ log_step() {
   echo -e "${BLUE}[STEP]${NC} $*"
 }
 
+# Check the compiled entry points invoked by the E2E tests.
+check_build() {
+  local packages_dir="$SCRIPT_DIR/../../packages"
+  if [[ ! -f "$packages_dir/emulator/dist/esm/bin/ya-modbus-emulator.js" ||
+        ! -f "$packages_dir/mqtt-bridge/dist/esm/bin/ya-modbus-bridge.js" ||
+        ! -f "$packages_dir/cli/dist/esm/bin/ya-modbus.js" ||
+        ! -f "$packages_dir/device-profiler/dist/esm/bin/profile.js" ]]; then
+    log_error "E2E package build files are missing. Run npm run build from the repository root."
+    exit 1
+  fi
+}
+
 # Check dependencies
 check_dependencies() {
   local missing=0
@@ -197,6 +209,8 @@ main() {
   log_info "Ya-Modbus E2E Test Runner"
   log_info "=========================="
   echo
+
+  check_build
 
   # Check dependencies
   check_dependencies
