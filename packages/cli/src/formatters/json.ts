@@ -1,5 +1,6 @@
 import type { DataPoint } from '@ya-modbus/driver-types'
 
+import { getEnumLabel } from './enum-label.js'
 import type { PerformanceMetrics } from './performance.js'
 
 /**
@@ -55,6 +56,7 @@ export function formatJSON(
       id: dp.id,
       name: dp.name,
       value: values[dp.id],
+      label: getEnumLabel(dp, values[dp.id]),
       type: dp.type,
       unit: dp.unit,
       access: dp.access,

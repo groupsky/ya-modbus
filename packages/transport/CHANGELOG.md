@@ -7,7 +7,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Features
 
-* **cli:** show request details in verbose retry logs ([#838](https://github.com/groupsky/ya-modbus/issues/838)) ([26a49a9](https://github.com/groupsky/ya-modbus/commit/26a49a9362672630f95fa8edaaaf71e18a56ade3)), closes [#791](https://github.com/groupsky/ya-modbus/issues/791)
+- **cli:** show request details in verbose retry logs ([#838](https://github.com/groupsky/ya-modbus/issues/838)) ([26a49a9](https://github.com/groupsky/ya-modbus/commit/26a49a9362672630f95fa8edaaaf71e18a56ade3)), closes [#791](https://github.com/groupsky/ya-modbus/issues/791)
 
 ## [0.15.4](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.15.3...@ya-modbus/transport@0.15.4) (2026-11-28)
 

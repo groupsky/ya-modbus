@@ -2,6 +2,8 @@ import type { DataPoint } from '@ya-modbus/driver-types'
 import chalk from 'chalk'
 import Table from 'cli-table3'
 
+import { getEnumLabel } from './enum-label.js'
+
 /**
  * Convert unknown value to string representation
  *
@@ -50,11 +52,9 @@ function formatValue(value: unknown, dataPoint: DataPoint): string {
       return value ? chalk.green('true') : chalk.red('false')
 
     case 'enum': {
-      if (dataPoint.enumValues) {
-        const enumKey = stringifyValue(value)
-        return dataPoint.enumValues[enumKey] ?? stringifyValue(value)
-      }
-      return stringifyValue(value)
+      const rawValue = stringifyValue(value)
+      const label = getEnumLabel(dataPoint, value)
+      return label === undefined ? rawValue : `${rawValue} (${label})`
     }
 
     case 'timestamp': {
