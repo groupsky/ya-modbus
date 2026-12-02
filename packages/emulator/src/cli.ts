@@ -34,7 +34,7 @@ program
   .option('-c, --config <file>', 'Configuration file (YAML or JSON)')
   .option('-t, --transport <type>', 'Transport type: tcp|rtu|memory')
   .option('-p, --port <port>', 'TCP port number or serial port path')
-  .option('-H, --host <host>', 'TCP host address (default: 0.0.0.0)')
+  .option('-H, --host <host>', 'TCP bind host (required with --transport tcp when using flags)')
   .option('-b, --baud-rate <rate>', 'Serial baud rate (default: 9600)', parseInt)
   .option('--parity <type>', 'Serial parity: none|even|odd (default: none)')
   .option('--no-lock', 'Disable serial port locking (enabled by default)')
@@ -90,6 +90,11 @@ async function main(): Promise<void> {
 
       if (options.slaveId === undefined) {
         console.error('Error: --slave-id is required when not using --config')
+        process.exit(1)
+      }
+
+      if (options.transport === 'tcp' && !options.host) {
+        console.error('Error: --host is required with --transport tcp')
         process.exit(1)
       }
 
