@@ -7,7 +7,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Bug Fixes
 
-* **emulator:** explain the required TCP bind host ([#846](https://github.com/groupsky/ya-modbus/issues/846)) ([0756b4d](https://github.com/groupsky/ya-modbus/commit/0756b4d2cd6db1997680ce18edaa3f62cdf112cd)), closes [#833](https://github.com/groupsky/ya-modbus/issues/833)
+- **emulator:** explain the required TCP bind host ([#846](https://github.com/groupsky/ya-modbus/issues/846)) ([0756b4d](https://github.com/groupsky/ya-modbus/commit/0756b4d2cd6db1997680ce18edaa3f62cdf112cd)), closes [#833](https://github.com/groupsky/ya-modbus/issues/833)
 
 ## [0.17.5](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.17.4...@ya-modbus/emulator@0.17.5) (2026-12-01)
 
