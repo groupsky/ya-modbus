@@ -162,7 +162,7 @@ Options:
   -c, --config <file>      Configuration file (YAML or JSON)
   -t, --transport <type>   Transport type: tcp|rtu|memory
   -p, --port <port>        TCP port number or serial port path
-  -H, --host <host>        TCP host address (default: 0.0.0.0)
+  -H, --host <host>        TCP bind host (required with --transport tcp when using flags)
   -b, --baud-rate <rate>   Serial baud rate (default: 9600)
   --parity <type>          Serial parity: none|even|odd (default: none)
   --no-lock                Disable serial port locking (enabled by default)
