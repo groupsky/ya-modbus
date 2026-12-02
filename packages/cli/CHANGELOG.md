@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.21.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.20.0...@ya-modbus/cli@0.21.0) (2026-12-02)
+
+### Features
+
+* **cli:** show enum labels in read output ([#841](https://github.com/groupsky/ya-modbus/issues/841)) ([82d271c](https://github.com/groupsky/ya-modbus/commit/82d271cb2787eeefc061eb9745524c229d284e25)), closes [#792](https://github.com/groupsky/ya-modbus/issues/792) [#815](https://github.com/groupsky/ya-modbus/issues/815) [#792](https://github.com/groupsky/ya-modbus/issues/792)
+
 # [0.20.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.19.0...@ya-modbus/cli@0.20.0) (2026-12-01)
 
 ### Bug Fixes

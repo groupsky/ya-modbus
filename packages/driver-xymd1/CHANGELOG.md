@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.8.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-xymd1@0.7.23...@ya-modbus/driver-xymd1@0.8.0) (2026-12-02)
+
+### Features
+
+* **cli:** show enum labels in read output ([#841](https://github.com/groupsky/ya-modbus/issues/841)) ([82d271c](https://github.com/groupsky/ya-modbus/commit/82d271cb2787eeefc061eb9745524c229d284e25)), closes [#792](https://github.com/groupsky/ya-modbus/issues/792) [#815](https://github.com/groupsky/ya-modbus/issues/815) [#792](https://github.com/groupsky/ya-modbus/issues/792)
+
 ## [0.7.23](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-xymd1@0.7.22...@ya-modbus/driver-xymd1@0.7.23) (2026-12-01)
 
 ### Bug Fixes

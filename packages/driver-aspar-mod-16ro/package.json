@@ -1,6 +1,6 @@
 {
   "name": "@ya-modbus/driver-aspar-mod-16ro",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Aspar MOD-16RO 16-relay output module driver for ya-modbus",
   "keywords": [
     "modbus",
@@ -48,7 +48,7 @@
     "@ya-modbus/driver-types": "^0.10.1"
   },
   "devDependencies": {
-    "@ya-modbus/cli": "^0.20.0",
+    "@ya-modbus/cli": "^0.21.0",
     "@ya-modbus/emulator": "^0.17.5",
     "@ya-modbus/transport": "^0.16.0"
   },
