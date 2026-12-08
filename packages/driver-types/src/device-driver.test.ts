@@ -336,17 +336,17 @@ describe('DeviceInfo', () => {
   })
 
   it('should accept device info with supportedConfig', () => {
-    const deviceInfo: DeviceInfo = {
+    const deviceInfo = {
       manufacturer: 'ORNO',
       model: 'OR-WE-514',
       supportedConfig: {
         validBaudRates: [9600, 19200],
         validParity: ['even', 'none'],
       },
-    }
+    } satisfies DeviceInfo
 
     expect(deviceInfo.supportedConfig).toBeDefined()
-    expect(deviceInfo.supportedConfig!.validBaudRates).toEqual([9600, 19200])
+    expect(deviceInfo.supportedConfig.validBaudRates).toEqual([9600, 19200])
   })
 
   it('should accept complete device info', () => {
@@ -385,19 +385,19 @@ describe('DeviceRegistry', () => {
   })
 
   it('should accept registry with single device', () => {
-    const registry: DeviceRegistry = {
+    const registry = {
       'or-we-514': {
         manufacturer: 'ORNO',
         model: 'OR-WE-514',
       },
-    }
+    } satisfies DeviceRegistry
 
     expect(registry['or-we-514'].manufacturer).toBe('ORNO')
     expect(registry['or-we-514'].model).toBe('OR-WE-514')
   })
 
   it('should accept registry with multiple devices', () => {
-    const registry: DeviceRegistry = {
+    const registry = {
       'or-we-514': {
         manufacturer: 'ORNO',
         model: 'OR-WE-514',
@@ -408,7 +408,7 @@ describe('DeviceRegistry', () => {
         model: 'OR-WE-516',
         description: 'Three-phase meter',
       },
-    }
+    } satisfies DeviceRegistry
 
     expect(Object.keys(registry)).toHaveLength(2)
     expect(registry['or-we-514'].description).toBe('Single-phase meter')
@@ -437,7 +437,7 @@ describe('DeviceRegistry', () => {
   })
 
   it('should accept devices with device-specific configs', () => {
-    const registry: DeviceRegistry = {
+    const registry = {
       'serial-device': {
         manufacturer: 'Acme',
         model: 'S1',
@@ -457,9 +457,9 @@ describe('DeviceRegistry', () => {
           defaultAddress: 1,
         },
       },
-    }
+    } satisfies DeviceRegistry
 
-    expect('baudRate' in registry['serial-device'].defaultConfig!).toBe(true)
-    expect('defaultPort' in registry['tcp-device'].defaultConfig!).toBe(true)
+    expect('baudRate' in registry['serial-device'].defaultConfig).toBe(true)
+    expect('defaultPort' in registry['tcp-device'].defaultConfig).toBe(true)
   })
 })

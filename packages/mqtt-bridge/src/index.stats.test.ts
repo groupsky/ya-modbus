@@ -29,7 +29,9 @@ const deviceConfig = (deviceId: string): any =>
 describe('createBridge device stats', () => {
   let read: (deviceId: string, ms: number, ok: boolean) => void
   let onData: (deviceId: string, data: Record<string, unknown>, info: object) => void
-  let publish: jest.Mock
+  let publish: jest.Mock<
+    (topic: unknown, payload: unknown, options: unknown, cb?: () => void) => void
+  >
   let connected: boolean
   let connectHandler: () => void
   let start: (config?: Partial<MqttBridgeConfig>) => Promise<MqttBridge>

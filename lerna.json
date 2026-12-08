@@ -5,7 +5,7 @@
   "command": {
     "version": {
       "conventionalCommits": true,
-      "changelogPreset": "angular",
+      "changelogPreset": "./scripts/changelog-preset.mjs",
       "createRelease": "github",
       "message": "chore(release): publish packages",
       "describeTag": "*@*",

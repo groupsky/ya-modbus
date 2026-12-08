@@ -44,18 +44,18 @@ describe('scanForDevices', () => {
         // Get the slave ID from the last setID call
         const slaveId = (client.setID as jest.Mock).mock.lastCall?.[0]
         if (slaveId === 52) {
-          return {
+          return Promise.resolve({
             present: true,
             responseTimeMs: 45.67,
             supportsFC43: true,
             vendorName: 'Test Vendor',
-          }
+          })
         }
-        return {
+        return Promise.resolve({
           present: false,
           responseTimeMs: 10,
           timeout: true,
-        }
+        })
       })
 
       const generatorOptions: GeneratorOptions = {
@@ -370,9 +370,9 @@ describe('scanForDevices', () => {
       mockIdentify.mockImplementation((client) => {
         const slaveId = (client.setID as jest.Mock).mock.lastCall?.[0]
         if (slaveId === 2) {
-          return { present: true, responseTimeMs: 45.67 }
+          return Promise.resolve({ present: true, responseTimeMs: 45.67 })
         }
-        return { present: false, responseTimeMs: 10, timeout: true }
+        return Promise.resolve({ present: false, responseTimeMs: 10, timeout: true })
       })
 
       const onDeviceFound = jest.fn()
@@ -414,9 +414,9 @@ describe('scanForDevices', () => {
       mockIdentify.mockImplementation((client) => {
         const slaveId = (client.setID as jest.Mock).mock.lastCall?.[0]
         if (slaveId === 2) {
-          return { present: true, responseTimeMs: 45.67 }
+          return Promise.resolve({ present: true, responseTimeMs: 45.67 })
         }
-        return { present: false, responseTimeMs: 10, timeout: true }
+        return Promise.resolve({ present: false, responseTimeMs: 10, timeout: true })
       })
 
       const onTestAttempt = jest.fn()
@@ -513,7 +513,7 @@ describe('scanForDevices', () => {
         if (slaveId === 2) {
           throw new Error('Network error')
         }
-        return { present: false, responseTimeMs: 10, timeout: true }
+        return Promise.resolve({ present: false, responseTimeMs: 10, timeout: true })
       })
 
       const onTestAttempt = jest.fn()
@@ -685,9 +685,9 @@ describe('scanForDevices', () => {
       mockIdentify.mockImplementation((client) => {
         const slaveId = (client.setID as jest.Mock).mock.lastCall?.[0]
         if (slaveId === 1) {
-          return { present: true, responseTimeMs: 45.67 }
+          return Promise.resolve({ present: true, responseTimeMs: 45.67 })
         }
-        return { present: false, responseTimeMs: 10, timeout: true }
+        return Promise.resolve({ present: false, responseTimeMs: 10, timeout: true })
       })
 
       const generatorOptions: GeneratorOptions = {

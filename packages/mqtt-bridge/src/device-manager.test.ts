@@ -51,9 +51,9 @@ describe('DeviceManager', () => {
         manufacturer: 'Test',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
 
       mockDriverLoader.loadDriver.mockResolvedValue(mockDriver)
@@ -130,9 +130,9 @@ describe('DeviceManager', () => {
         manufacturer: 'Test',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
 
       mockDriverLoader.loadDriver.mockResolvedValue(mockDriver)
@@ -180,9 +180,9 @@ describe('DeviceManager', () => {
         manufacturer: 'Test',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
 
       // First attempt fails
@@ -219,9 +219,9 @@ describe('DeviceManager', () => {
         manufacturer: 'Test',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
 
       mockDriverLoader.loadDriver.mockResolvedValue(mockDriver)
@@ -259,9 +259,9 @@ describe('DeviceManager', () => {
         manufacturer: 'Test',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
 
       mockDriverLoader.loadDriver.mockResolvedValue(mockDriver)
@@ -313,9 +313,9 @@ describe('DeviceManager', () => {
         manufacturer: 'Test',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
 
       mockDriverLoader.loadDriver.mockResolvedValue(mockDriver)
@@ -352,9 +352,9 @@ describe('DeviceManager', () => {
         manufacturer: 'Test',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
 
       mockDriverLoader.loadDriver.mockResolvedValue(mockDriver)
@@ -453,9 +453,9 @@ describe('DeviceManager', () => {
         manufacturer: 'Test',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
 
       mockDriverLoader.loadDriver.mockResolvedValue(mockDriver)
@@ -487,9 +487,9 @@ describe('DeviceManager', () => {
         manufacturer: 'Test',
         model: 'TEST-001',
         dataPoints: [],
-        readDataPoint: jest.fn(),
-        writeDataPoint: jest.fn(),
-        readDataPoints: jest.fn(),
+        readDataPoint: jest.fn<DeviceDriver['readDataPoint']>(),
+        writeDataPoint: jest.fn<DeviceDriver['writeDataPoint']>(),
+        readDataPoints: jest.fn<DeviceDriver['readDataPoints']>(),
       }
 
       mockDriverLoader.loadDriver.mockResolvedValue(mockDriver)

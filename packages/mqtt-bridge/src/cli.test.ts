@@ -3,13 +3,17 @@ import { jest, describe, it, expect, beforeEach, afterEach } from '@jest/globals
 import packageJson from '../package.json'
 
 import { main, program } from './cli.js'
+import type { MqttBridge, MqttBridgeConfig } from './types.js'
 import * as configModule from './utils/config.js'
-import { processUtils, signalHandlers } from './utils/process.js'
+import { processUtils } from './utils/process.js'
 
 import * as indexModule from './index.js'
 
 jest.mock('./utils/config.js')
 jest.mock('./utils/process.js')
+
+const { signalHandlers } =
+  jest.requireMock<typeof import('./utils/__mocks__/process.js')>('./utils/process.js')
 jest.mock('./index.js')
 
 /**
@@ -23,19 +27,19 @@ jest.mock('./index.js')
  */
 
 describe('CLI - ya-modbus-bridge', () => {
-  let consoleLogSpy: jest.SpyInstance
-  let consoleErrorSpy: jest.SpyInstance
+  let consoleLogSpy: jest.SpiedFunction<typeof console.log>
+  let consoleErrorSpy: jest.SpiedFunction<typeof console.error>
   let mockBridge: any
 
   beforeEach(() => {
     jest.clearAllMocks()
-    consoleLogSpy = jest.spyOn(console, 'log').mockImplementation()
-    consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation()
+    consoleLogSpy = jest.spyOn(console, 'log').mockImplementation(() => undefined)
+    consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
 
     // Mock bridge instance
     mockBridge = {
-      start: jest.fn().mockResolvedValue(undefined),
-      stop: jest.fn().mockResolvedValue(undefined),
+      start: jest.fn<MqttBridge['start']>().mockResolvedValue(undefined),
+      stop: jest.fn<MqttBridge['stop']>().mockResolvedValue(undefined),
     }
 
     jest.mocked(indexModule.createBridge).mockReturnValue(mockBridge)
@@ -47,7 +51,7 @@ describe('CLI - ya-modbus-bridge', () => {
   })
 
   describe('Help Output', () => {
-    let stdoutWriteSpy: jest.SpyInstance
+    let stdoutWriteSpy: jest.SpiedFunction<typeof process.stdout.write>
 
     beforeEach(() => {
       stdoutWriteSpy = jest.spyOn(process.stdout, 'write').mockImplementation(() => true)
@@ -117,8 +121,8 @@ describe('CLI - ya-modbus-bridge', () => {
   })
 
   describe('main (bin entry point)', () => {
-    let stdoutWriteSpy: jest.SpyInstance
-    let stderrWriteSpy: jest.SpyInstance
+    let stdoutWriteSpy: jest.SpiedFunction<typeof process.stdout.write>
+    let stderrWriteSpy: jest.SpiedFunction<typeof process.stderr.write>
 
     beforeEach(() => {
       stdoutWriteSpy = jest.spyOn(process.stdout, 'write').mockImplementation(() => true)
@@ -316,6 +320,26 @@ describe('CLI - ya-modbus-bridge', () => {
   })
 
   describe('Run Command - number flags', () => {
+    // Explicit zero disables reconnects or stats, even when the file enables them.
+    it.each<[string, MqttBridgeConfig]>([
+      ['--mqtt-reconnect-period', { mqtt: { url: 'mqtt://b:1883', reconnectPeriod: 0 } }],
+      ['--stats-interval', { mqtt: { url: 'mqtt://b:1883' }, statsInterval: 0 }],
+    ])('should keep %s set to zero with and without a config file', async (flag, expected) => {
+      await program.parseAsync(['node', 'bridge', 'run', '--mqtt-url', 'mqtt://b:1883', flag, '0'])
+      expect(indexModule.createBridge).toHaveBeenLastCalledWith(expected)
+
+      jest.mocked(configModule.loadConfig).mockResolvedValue({
+        mqtt: { url: 'mqtt://b:1883', reconnectPeriod: 5000 },
+        statsInterval: 30,
+      })
+      await program.parseAsync(['node', 'bridge', 'run', '--config', 'config.json', flag, '0'])
+
+      expect(indexModule.createBridge).toHaveBeenLastCalledWith({
+        mqtt: { reconnectPeriod: 5000, ...expected.mqtt },
+        statsInterval: expected.statsInterval ?? 30,
+      })
+    })
+
     it.each([
       ['--mqtt-reconnect-period', '<ms>'],
       ['--stats-interval', '<seconds>'],
@@ -499,7 +523,7 @@ describe('CLI - ya-modbus-bridge', () => {
             deviceId: 'device1',
             driver: '@ya-modbus/driver-ex9em',
             connection: {
-              type: 'rtu',
+              type: 'rtu' as const,
               port: '/dev/ttyUSB0',
               baudRate: 9600,
               slaveId: 1,
@@ -511,7 +535,7 @@ describe('CLI - ya-modbus-bridge', () => {
         ],
       }
 
-      mockBridge.addDevice = jest.fn().mockResolvedValue(undefined)
+      mockBridge.addDevice = jest.fn<MqttBridge['addDevice']>().mockResolvedValue(undefined)
 
       jest.mocked(configModule.loadConfig).mockResolvedValue(mockConfig)
 
@@ -531,7 +555,7 @@ describe('CLI - ya-modbus-bridge', () => {
             deviceId: 'rtu-device',
             driver: '@ya-modbus/driver-ex9em',
             connection: {
-              type: 'rtu',
+              type: 'rtu' as const,
               port: '/dev/ttyUSB0',
               baudRate: 9600,
               slaveId: 1,
@@ -541,7 +565,7 @@ describe('CLI - ya-modbus-bridge', () => {
             deviceId: 'tcp-device',
             driver: '@ya-modbus/driver-xymd1',
             connection: {
-              type: 'tcp',
+              type: 'tcp' as const,
               host: 'localhost',
               port: 502,
               slaveId: 2,
@@ -550,7 +574,7 @@ describe('CLI - ya-modbus-bridge', () => {
         ],
       }
 
-      mockBridge.addDevice = jest.fn().mockResolvedValue(undefined)
+      mockBridge.addDevice = jest.fn<MqttBridge['addDevice']>().mockResolvedValue(undefined)
 
       jest.mocked(configModule.loadConfig).mockResolvedValue(mockConfig)
 
@@ -569,7 +593,7 @@ describe('CLI - ya-modbus-bridge', () => {
         },
       }
 
-      mockBridge.addDevice = jest.fn().mockResolvedValue(undefined)
+      mockBridge.addDevice = jest.fn<MqttBridge['addDevice']>().mockResolvedValue(undefined)
 
       jest.mocked(configModule.loadConfig).mockResolvedValue(mockConfig)
 
@@ -587,7 +611,7 @@ describe('CLI - ya-modbus-bridge', () => {
         devices: [],
       }
 
-      mockBridge.addDevice = jest.fn().mockResolvedValue(undefined)
+      mockBridge.addDevice = jest.fn<MqttBridge['addDevice']>().mockResolvedValue(undefined)
 
       jest.mocked(configModule.loadConfig).mockResolvedValue(mockConfig)
 
@@ -608,7 +632,7 @@ describe('CLI - ya-modbus-bridge', () => {
             deviceId: 'device1',
             driver: '@ya-modbus/driver-ex9em',
             connection: {
-              type: 'rtu',
+              type: 'rtu' as const,
               port: '/dev/ttyUSB0',
               baudRate: 9600,
               slaveId: 1,
@@ -617,7 +641,9 @@ describe('CLI - ya-modbus-bridge', () => {
         ],
       }
 
-      mockBridge.addDevice = jest.fn().mockRejectedValue(new Error('Failed to load driver'))
+      mockBridge.addDevice = jest
+        .fn<MqttBridge['addDevice']>()
+        .mockRejectedValue(new Error('Failed to load driver'))
 
       jest.mocked(configModule.loadConfig).mockResolvedValue(mockConfig)
 
@@ -638,7 +664,7 @@ describe('CLI - ya-modbus-bridge', () => {
     ): { deviceId: string; driver: string; connection: object } => ({
       deviceId,
       driver: '@ya-modbus/driver-ex9em',
-      connection: { type: 'rtu', port: '/dev/ttyUSB0', baudRate: 9600, slaveId },
+      connection: { type: 'rtu' as const, port: '/dev/ttyUSB0', baudRate: 9600, slaveId },
     })
 
     const loadingMessages = (): string[] =>
@@ -670,7 +696,7 @@ describe('CLI - ya-modbus-bridge', () => {
     })
 
     it('should report the number of devices and each loaded device', async () => {
-      mockBridge.addDevice = jest.fn().mockResolvedValue(undefined)
+      mockBridge.addDevice = jest.fn<MqttBridge['addDevice']>().mockResolvedValue(undefined)
       jest.mocked(configModule.loadConfig).mockResolvedValue({
         mqtt: { url: 'mqtt://localhost:1883' },
         devices: [rtuDevice('device1'), rtuDevice('device2', 2)],
@@ -687,7 +713,7 @@ describe('CLI - ya-modbus-bridge', () => {
     })
 
     it('should print the success message after all devices are loaded', async () => {
-      mockBridge.addDevice = jest.fn().mockResolvedValue(undefined)
+      mockBridge.addDevice = jest.fn<MqttBridge['addDevice']>().mockResolvedValue(undefined)
       jest.mocked(configModule.loadConfig).mockResolvedValue({
         mqtt: { url: 'mqtt://localhost:1883' },
         devices: [rtuDevice('device1'), rtuDevice('device2', 2)],
@@ -715,12 +741,15 @@ describe('CLI - ya-modbus-bridge', () => {
           ...(!enabled && { enabled }),
         }
       }
-      mockBridge.addDevice = jest.fn().mockResolvedValue(undefined)
+      mockBridge.addDevice = jest.fn<MqttBridge['addDevice']>().mockResolvedValue(undefined)
       jest.mocked(configModule.loadConfig).mockResolvedValue({
         mqtt: { url: 'mqtt://localhost:1883' },
         devices: [
           fixed('meter3', 3),
-          { ...rtuDevice('other'), connection: { type: 'tcp', host: 'meter', slaveId: 1 } },
+          {
+            ...rtuDevice('other'),
+            connection: { type: 'tcp' as const, host: 'meter', slaveId: 1 },
+          },
           fixed('meter1', 1),
           fixed('off', 4, false),
           fixed('meter2', 2),
@@ -738,7 +767,9 @@ describe('CLI - ya-modbus-bridge', () => {
     })
 
     it('should not print the success message when a device fails to load', async () => {
-      mockBridge.addDevice = jest.fn().mockRejectedValue(new Error('Failed to load driver'))
+      mockBridge.addDevice = jest
+        .fn<MqttBridge['addDevice']>()
+        .mockRejectedValue(new Error('Failed to load driver'))
       jest.mocked(configModule.loadConfig).mockResolvedValue({
         mqtt: { url: 'mqtt://localhost:1883' },
         devices: [rtuDevice('device1')],
@@ -782,7 +813,7 @@ describe('CLI - ya-modbus-bridge', () => {
 
     it('should stop loading at the first device that fails and exit with 1', async () => {
       mockBridge.addDevice = jest
-        .fn()
+        .fn<MqttBridge['addDevice']>()
         .mockResolvedValueOnce(undefined)
         .mockRejectedValueOnce(new Error('Failed to load driver'))
       jest.mocked(configModule.loadConfig).mockResolvedValue({
@@ -809,7 +840,9 @@ describe('CLI - ya-modbus-bridge', () => {
     // bridge stops, so the bridge has to stop before the process exits
     it('should stop the bridge before exiting when a device fails to load', async () => {
       const events: string[] = []
-      mockBridge.addDevice = jest.fn().mockRejectedValue(new Error('Failed to load driver'))
+      mockBridge.addDevice = jest
+        .fn<MqttBridge['addDevice']>()
+        .mockRejectedValue(new Error('Failed to load driver'))
       mockBridge.stop.mockImplementation(async () => {
         await new Promise((resolve) => setImmediate(resolve))
         events.push('stopped')
@@ -832,7 +865,9 @@ describe('CLI - ya-modbus-bridge', () => {
     })
 
     it('should report the device error and exit with 1 when stopping the bridge fails too', async () => {
-      mockBridge.addDevice = jest.fn().mockRejectedValue(new Error('Failed to load driver'))
+      mockBridge.addDevice = jest
+        .fn<MqttBridge['addDevice']>()
+        .mockRejectedValue(new Error('Failed to load driver'))
       mockBridge.stop.mockRejectedValue(new Error('Failed to close port'))
       jest.mocked(configModule.loadConfig).mockResolvedValue({
         mqtt: { url: 'mqtt://localhost:1883' },
@@ -855,7 +890,7 @@ describe('CLI - ya-modbus-bridge', () => {
 
     it('should not load devices when the bridge fails to start', async () => {
       mockBridge.start.mockRejectedValue(new Error('Connection refused'))
-      mockBridge.addDevice = jest.fn().mockResolvedValue(undefined)
+      mockBridge.addDevice = jest.fn<MqttBridge['addDevice']>().mockResolvedValue(undefined)
       jest.mocked(configModule.loadConfig).mockResolvedValue({
         mqtt: { url: 'mqtt://localhost:1883' },
         devices: [rtuDevice('device1'), rtuDevice('device2', 2)],
@@ -875,7 +910,7 @@ describe('CLI - ya-modbus-bridge', () => {
     // The config is validated before the bridge connects, so no device loads when one of them
     // is invalid. The error names the position of the invalid device.
     it('should reject an invalid device before the bridge starts', async () => {
-      mockBridge.addDevice = jest.fn().mockResolvedValue(undefined)
+      mockBridge.addDevice = jest.fn<MqttBridge['addDevice']>().mockResolvedValue(undefined)
       jest.mocked(configModule.loadConfig).mockResolvedValue({
         mqtt: { url: 'mqtt://localhost:1883' },
         devices: [rtuDevice('device1'), rtuDevice(''), rtuDevice('device3', 3)],
@@ -914,7 +949,7 @@ describe('CLI - ya-modbus-bridge', () => {
           mqtt: { url: 'mqtt://localhost:1883' },
           ...config,
         })
-        const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation()
+        const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
 
         try {
           const configArgs = config ? ['--config', 'config.json'] : []
@@ -934,7 +969,7 @@ describe('CLI - ya-modbus-bridge', () => {
       jest.mocked(configModule.loadConfig).mockResolvedValue({
         mqtt: { url: 'mqtt://localhost:1883' },
       })
-      const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation()
+      const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
 
       try {
         await program.parseAsync(['node', 'ya-modbus-bridge', 'run', '--config', 'config.json'])
@@ -959,7 +994,7 @@ describe('CLI - ya-modbus-bridge', () => {
           {
             deviceId: 'device1',
             driver: '@ya-modbus/driver-ex9em',
-            connection: { type: 'tcp', host: 'localhost', slaveId: 1 },
+            connection: { type: 'tcp' as const, host: 'localhost', slaveId: 1 },
           },
         ],
         warnings: [],
@@ -967,12 +1002,12 @@ describe('CLI - ya-modbus-bridge', () => {
     ])(
       'should warn about Node.js 26.4+ on stderr at startup as needed with $devices',
       async ({ config, warnings }) => {
-        mockBridge.addDevice = jest.fn().mockResolvedValue(undefined)
+        mockBridge.addDevice = jest.fn<MqttBridge['addDevice']>().mockResolvedValue(undefined)
         jest.mocked(configModule.loadConfig).mockResolvedValue({
           mqtt: { url: 'mqtt://localhost:1883' },
           devices: config,
         } as any)
-        const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation()
+        const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
         const realVersion = process.version
         Object.defineProperty(process, 'version', { value: 'v26.4.0' })
 

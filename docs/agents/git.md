@@ -30,6 +30,9 @@ paths: /**/*
 - Squash commit description MUST reference closed issues
 - Example: `feat(cli): add discover command (#123)\n\nCloses #100, #101`
 - REPLACE auto-generated PR description with single cohesive summary before merging
+- `main` REQUIRES the `Test` jobs and `Package Compatibility` to pass on the current `main`
+- Branch behind `main` → update it (merge `origin/main`, fix conflicts), wait for new CI, then merge
+- `Test` job names come from `engines.node` and `.nvmrc` → when they change, UPDATE the required checks in the ruleset
 
 ## Commit Messages
 

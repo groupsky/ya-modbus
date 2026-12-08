@@ -47,6 +47,8 @@ End-to-end integration tests for ya-modbus using real services and BATS testing 
   sudo apt-get install netcat-openbsd
   ```
 
+- **flock** - Prevents overlapping local runs. It is usually provided by util-linux on Linux. On macOS, install it with `brew install flock`.
+
 ### Build Packages
 
 Packages must be built before running tests:
@@ -70,6 +72,8 @@ npm run build
 cd tests/e2e
 bats tests/01-environment.bats
 ```
+
+The local runner uses a shared lock across checkouts. If another run is active, wait for it to finish cleanup before trying again.
 
 ### Manual Setup
 
@@ -299,6 +303,14 @@ act -j e2e-tests
 ```
 
 ## Troubleshooting
+
+### "E2E package build files are missing"
+
+The runner checks the compiled CLI files before it starts any service. Build all packages from the repository root:
+
+```bash
+npm run build
+```
 
 ### "socat: command not found"
 

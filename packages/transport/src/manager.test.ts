@@ -7,13 +7,15 @@ import { TransportManager } from './manager.js'
 
 jest.mock('modbus-serial')
 
+type MockClient = jest.Mocked<ModbusRTU> & EventEmitter
+
 describe('TransportManager', () => {
   let manager: TransportManager
-  let mockClient1: jest.Mocked<ModbusRTU>
-  let mockClient2: jest.Mocked<ModbusRTU>
+  let mockClient1: MockClient
+  let mockClient2: MockClient
 
   // modbus-serial clients are event emitters ('error' and 'close' when the port fails)
-  const createMockClient = (): jest.Mocked<ModbusRTU> => {
+  const createMockClient = (): MockClient => {
     return Object.assign(new EventEmitter(), {
       isOpen: true,
       connectRTUBuffered: jest.fn().mockResolvedValue(undefined),
@@ -34,7 +36,7 @@ describe('TransportManager', () => {
       writeRegisters: jest.fn(),
       writeCoil: jest.fn(),
       writeCoils: jest.fn(),
-    }) as unknown as jest.Mocked<ModbusRTU>
+    }) as unknown as MockClient
   }
 
   beforeEach(() => {
@@ -483,7 +485,7 @@ describe('TransportManager', () => {
       const executionOrder: string[] = []
 
       mockClient1.readHoldingRegisters.mockImplementation(async () => {
-        const slaveId = mockClient1.setID.mock.calls[mockClient1.setID.mock.calls.length - 1][0]
+        const slaveId = mockClient1.setID.mock.calls.at(-1)?.[0]
         executionOrder.push(`start-slave${slaveId}`)
         await new Promise((resolve) => setTimeout(resolve, 50))
         executionOrder.push(`end-slave${slaveId}`)
@@ -722,7 +724,7 @@ describe('TransportManager', () => {
       }
       await manager.getTransport(config)
       let finishClosing: () => void = () => undefined
-      mockClient1.close.mockImplementation((callback?: () => void) => {
+      mockClient1.close.mockImplementation((callback) => {
         finishClosing = () => callback?.()
       })
 

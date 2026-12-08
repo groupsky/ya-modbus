@@ -320,8 +320,8 @@ describe('TCP Transport', () => {
     mockModbus.connectTCP.mockResolvedValue(undefined)
 
     let closeCallback: (() => void) | undefined
-    mockModbus.close.mockImplementation((callback?: () => void) => {
-      closeCallback = callback
+    mockModbus.close.mockImplementation((callback) => {
+      closeCallback = callback && (() => callback())
     })
 
     const transport = await createTCPTransport(config)
@@ -354,7 +354,7 @@ describe('TCP Transport', () => {
     expect(mockModbus.readHoldingRegisters).toHaveBeenCalledTimes(5)
   })
 
-  test('should call logger on retry attempts', async () => {
+  test('should pass the request to the logger on each retry', async () => {
     const logger = jest.fn()
     const config = {
       host: '192.168.1.100',
@@ -373,13 +373,23 @@ describe('TCP Transport', () => {
       })
 
     const transport = await createTCPTransport(config)
-    const result = await transport.readHoldingRegisters(0, 1)
+    const result = await transport.readHoldingRegisters(16, 1)
 
     expect(result).toBeInstanceOf(Buffer)
     expect(mockModbus.readHoldingRegisters).toHaveBeenCalledTimes(3)
     expect(logger).toHaveBeenCalledTimes(2)
-    expect(logger).toHaveBeenNthCalledWith(1, 1, expect.objectContaining({ message: 'Error 1' }))
-    expect(logger).toHaveBeenNthCalledWith(2, 2, expect.objectContaining({ message: 'Error 2' }))
+    expect(logger).toHaveBeenNthCalledWith(
+      1,
+      1,
+      expect.objectContaining({ message: 'Error 1' }),
+      'FC03 read holding registers, address 16 (0x0010), count 1'
+    )
+    expect(logger).toHaveBeenNthCalledWith(
+      2,
+      2,
+      expect.objectContaining({ message: 'Error 2' }),
+      'FC03 read holding registers, address 16 (0x0010), count 1'
+    )
   })
 
   test('names host, slave and registers in the error of a failed request', async () => {

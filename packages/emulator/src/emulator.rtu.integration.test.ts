@@ -246,8 +246,6 @@ describe('ModbusEmulator RTU Integration', () => {
       expect(() => {
         emulator = new ModbusEmulator({
           transport: 'rtu',
-          // @ts-expect-error - testing missing port
-          port: undefined,
         })
       }).toThrow('RTU transport requires port')
     })

@@ -321,7 +321,7 @@ function matchTopic(topic: string, pattern: string): boolean {
  */
 export function createTestBridgeConfig(
   broker: TestBroker,
-  overrides?: Partial<MqttBridgeConfig>
+  overrides?: Omit<Partial<MqttBridgeConfig>, 'mqtt'> & { mqtt?: Partial<MqttBridgeConfig['mqtt']> }
 ): MqttBridgeConfig {
   const { mqtt, ...otherOverrides } = overrides ?? {}
   return {

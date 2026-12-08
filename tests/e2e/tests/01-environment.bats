@@ -187,3 +187,25 @@ load helpers
   assert_success
   assert_output_contains "ok"
 }
+
+@test "runner reports a missing build before environment setup" {
+  local runner_dir="$BATS_TEST_TMPDIR/tests/e2e"
+  mkdir -p "$runner_dir/vendor" "$BATS_TEST_TMPDIR/bin"
+  cp "$(get_project_root)/tests/e2e/run-tests.sh" "$runner_dir/"
+  ln -s "$(get_project_root)/tests/e2e/vendor/bats-core" "$runner_dir/vendor/bats-core"
+
+  cat > "$BATS_TEST_TMPDIR/bin/docker" <<'DOCKER'
+#!/usr/bin/env bash
+if [[ "$*" != "compose version" ]]; then
+  echo "Unexpected Docker call: $*" >&2
+  exit 1
+fi
+DOCKER
+  chmod +x "$BATS_TEST_TMPDIR/bin/docker"
+
+  run env PATH="$BATS_TEST_TMPDIR/bin:$PATH" "$runner_dir/run-tests.sh"
+  assert_failure
+  assert_output_contains 'Run npm run build from the repository root'
+  assert_output_not_contains 'Unexpected Docker call|Setting up test environment|Cleaning up test environment'
+  [ "$(printf '%s\n' "$output" | grep -c '\[ERROR\]')" -eq 1 ]
+}

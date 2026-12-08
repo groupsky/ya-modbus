@@ -104,7 +104,6 @@ describe('Validation', () => {
       const metadata: LoadedDriver = {
         createDriver: jest.fn(),
         defaultConfig: xymd1DefaultConfig,
-        supportedConfig: undefined,
       }
 
       expect(() => {

@@ -117,7 +117,7 @@ describe('SlaveTransport', () => {
       const executionOrder: string[] = []
 
       mockClient.readHoldingRegisters.mockImplementation(async () => {
-        const slaveId = mockClient.setID.mock.calls[mockClient.setID.mock.calls.length - 1][0]
+        const slaveId = mockClient.setID.mock.calls.at(-1)?.[0]
         executionOrder.push(`start-slave${slaveId}`)
         await new Promise((resolve) => setTimeout(resolve, 50))
         executionOrder.push(`end-slave${slaveId}`)
@@ -269,8 +269,8 @@ describe('SlaveTransport', () => {
       const transport = new SlaveTransport(1, mockClient, mutex, 3)
 
       let closeCallback: (() => void) | undefined
-      mockClient.close.mockImplementation((callback?: () => void) => {
-        closeCallback = callback
+      mockClient.close.mockImplementation((callback) => {
+        closeCallback = callback && (() => callback())
       })
 
       // Acquire mutex to verify close doesn't wait for it

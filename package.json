@@ -35,6 +35,7 @@
   "scripts": {
     "build": "lerna run build",
     "typecheck": "lerna run typecheck",
+    "typecheck:tests": "tsc -p tsconfig.test.json",
     "clean": "npm run clean --workspaces --if-present && rm -f tsconfig.tsbuildinfo && find packages -name 'tsconfig.tsbuildinfo' -delete && rm -rf dist coverage",
     "dev": "npm run dev --workspaces --if-present",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
@@ -44,7 +45,7 @@
     "lint:fix": "npm run format && eslint . --fix",
     "test": "jest --coverage",
     "test:watch": "jest --watch",
-    "test:ci": "jest --ci --coverage --maxWorkers=2",
+    "test:ci": "node --test scripts/changelog.test.mjs scripts/format.test.mjs scripts/e2e-runner.test.mjs && jest --ci --coverage --maxWorkers=2",
     "test:e2e": "cd tests/e2e && ./run-tests.sh",
     "prepare": "husky",
     "validate:publint": "./scripts/validate-publint.sh",

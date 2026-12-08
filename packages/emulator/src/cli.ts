@@ -34,7 +34,7 @@ program
   .option('-c, --config <file>', 'Configuration file (YAML or JSON)')
   .option('-t, --transport <type>', 'Transport type: tcp|rtu|memory')
   .option('-p, --port <port>', 'TCP port number or serial port path')
-  .option('-H, --host <host>', 'TCP host address (default: 0.0.0.0)')
+  .option('-H, --host <host>', 'TCP bind host (required with --transport tcp when using flags)')
   .option('-b, --baud-rate <rate>', 'Serial baud rate (default: 9600)', parseInt)
   .option('--parity <type>', 'Serial parity: none|even|odd (default: none)')
   .option('--no-lock', 'Disable serial port locking (enabled by default)')
@@ -93,9 +93,17 @@ async function main(): Promise<void> {
         process.exit(1)
       }
 
+      if (options.transport === 'tcp' && !options.host) {
+        console.error('Error: --host is required with --transport tcp')
+        process.exit(1)
+      }
+
+      const { port } = options
       config = {
         transport: options.transport as 'tcp' | 'rtu' | 'memory',
-        ...(options.port !== undefined && { port: options.port }),
+        ...(port !== undefined && {
+          port: options.transport === 'tcp' && /^\d+$/.test(port) ? Number(port) : port,
+        }),
         ...(options.host !== undefined && { host: options.host }),
         ...(options.baudRate !== undefined && { baudRate: options.baudRate }),
         ...(options.parity !== undefined && {
@@ -122,7 +130,7 @@ async function main(): Promise<void> {
     if (options.quiet !== true) {
       console.log('[INFO] Starting Modbus emulator...')
       console.log(
-        `[INFO] Transport: ${config.transport.toUpperCase()} on ${config.port ?? 'memory'}`
+        `[INFO] Transport: ${config.transport.toUpperCase()} on ${emulator.getTcpPort() ?? config.port ?? 'memory'}`
       )
       console.log(`[INFO] Devices: ${devices.length}`)
       devices.forEach((device) => {

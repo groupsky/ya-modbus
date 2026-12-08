@@ -3,3 +3,5 @@ dist
 coverage
 *.log
 .github/copilot-instructions.md
+
+/tests/e2e/vendor/bats-core/

@@ -187,6 +187,8 @@ describe('CLI Entry Point - Integration Tests', () => {
 
         Options:
           -h, --help              display help for command
+
+        Use --verbose to show retries. YA_MODBUS_DEBUG is for the MQTT bridge only.
         "
       `)
     })
@@ -1130,26 +1132,18 @@ describe('CLI Entry Point - Integration Tests', () => {
       jest.mocked(writeModule.writeCommand).mockReset()
     })
 
-    // The rejection comes from the real command, so these tests run it as a user would
-    async function expectBothTransportsRejected(args: string[]): Promise<void> {
-      await expect(
-        program.parseAsync([
-          'node',
-          'ya-modbus',
-          ...args,
-          '--port',
-          '/dev/ttyUSB0',
-          '--host',
-          '192.168.1.100',
-          '-s',
-          '1',
-        ])
-      ).rejects.toThrow('process.exit called')
-
-      expect(consoleErrorSpy).toHaveBeenCalledWith(
-        'Error: Use either --port (RTU) or --host (TCP), not both'
-      )
-      expect(processExitSpy).toHaveBeenCalledWith(1)
+    function parseWithBothTransports(args: string[]): Promise<typeof program> {
+      return program.parseAsync([
+        'node',
+        'ya-modbus',
+        ...args,
+        '--port',
+        '/dev/ttyUSB0',
+        '--host',
+        'localhost',
+        '-s',
+        '1',
+      ])
     }
 
     it('should reject both --port and --host for read', async () => {
@@ -1159,7 +1153,13 @@ describe('CLI Entry Point - Integration Tests', () => {
           jest.requireActual<typeof readModule>('./commands/read.js').readCommand
         )
 
-      await expectBothTransportsRejected(['read', '--all'])
+      await expect(parseWithBothTransports(['read', '--all'])).rejects.toThrow(
+        'process.exit called'
+      )
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        'Error: Use either --port (RTU) or --host (TCP), not both'
+      )
+      expect(processExitSpy).toHaveBeenCalledWith(1)
     })
 
     it('should reject both --port and --host for write', async () => {
@@ -1169,7 +1169,13 @@ describe('CLI Entry Point - Integration Tests', () => {
           jest.requireActual<typeof writeModule>('./commands/write.js').writeCommand
         )
 
-      await expectBothTransportsRejected(['write', '--data-point', 'setpoint', '--value', '25.5'])
+      await expect(
+        parseWithBothTransports(['write', '--data-point', 'setpoint', '--value', '25.5'])
+      ).rejects.toThrow('process.exit called')
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        'Error: Use either --port (RTU) or --host (TCP), not both'
+      )
+      expect(processExitSpy).toHaveBeenCalledWith(1)
     })
 
     it('should reject --host because discover works on a serial port only', async () => {

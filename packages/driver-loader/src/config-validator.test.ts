@@ -1,3 +1,5 @@
+import type { DefaultSerialConfig } from '@ya-modbus/driver-types'
+
 import {
   crossValidateConfigs,
   validateDefaultConfig,
@@ -621,7 +623,7 @@ describe('crossValidateConfigs', () => {
         validBaudRates: [9600, 19200],
       }
 
-      const warnings = crossValidateConfigs(defaultConfig, supportedConfig)
+      const warnings = crossValidateConfigs(validateDefaultConfig(defaultConfig), supportedConfig)
       expect(warnings).toEqual([])
     })
   })
@@ -659,11 +661,11 @@ describe('crossValidateConfigs', () => {
     ])(
       'should warn when $field is not in $constraint',
       ({ field, value, constraint, validValues, expectedWarning }) => {
-        const defaultConfig = {
+        const defaultConfig: DefaultSerialConfig = {
           baudRate: field === 'baudRate' ? value : 9600,
-          parity: (field === 'parity' ? value : 'even') as const,
-          dataBits: (field === 'dataBits' ? value : 8) as const,
-          stopBits: (field === 'stopBits' ? value : 1) as const,
+          parity: field === 'parity' ? value : 'even',
+          dataBits: field === 'dataBits' ? value : 8,
+          stopBits: field === 'stopBits' ? value : 1,
           defaultAddress: 1,
         }
         const supportedConfig = {

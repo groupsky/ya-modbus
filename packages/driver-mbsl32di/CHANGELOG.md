@@ -3,6 +3,28 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.2.4](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-mbsl32di@0.2.3...@ya-modbus/driver-mbsl32di@0.2.4) (2026-12-02)
+
+**Note:** Version bump only for package @ya-modbus/driver-mbsl32di
+
+## [0.2.3](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-mbsl32di@0.2.2...@ya-modbus/driver-mbsl32di@0.2.3) (2026-12-02)
+
+**Note:** Version bump only for package @ya-modbus/driver-mbsl32di
+
+## [0.2.2](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-mbsl32di@0.2.1...@ya-modbus/driver-mbsl32di@0.2.2) (2026-12-01)
+
+**Note:** Version bump only for package @ya-modbus/driver-mbsl32di
+
+## [0.2.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-mbsl32di@0.2.0...@ya-modbus/driver-mbsl32di@0.2.1) (2026-12-01)
+
+**Note:** Version bump only for package @ya-modbus/driver-mbsl32di
+
+# [0.2.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-mbsl32di@0.1.0...@ya-modbus/driver-mbsl32di@0.2.0) (2026-11-30)
+
+### Features
+
+- **driver-sun2000:** add a driver for the Huawei SUN2000 inverter ([#718](https://github.com/groupsky/ya-modbus/issues/718)) ([8e0010c](https://github.com/groupsky/ya-modbus/commit/8e0010c0e81401f4540c44430f597c8a3118e23a)), closes [#702](https://github.com/groupsky/ya-modbus/issues/702) [#719](https://github.com/groupsky/ya-modbus/issues/719)
+
 # 0.1.0 (2026-11-28)
 
 ### Features

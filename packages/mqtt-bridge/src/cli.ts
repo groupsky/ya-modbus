@@ -141,10 +141,11 @@ async function runCommand(options: RunCommandOptions): Promise<void> {
     if (options.mqttClientId) config.mqtt.clientId = options.mqttClientId
     if (options.mqttUsername) config.mqtt.username = options.mqttUsername
     if (options.mqttPassword) config.mqtt.password = options.mqttPassword
-    if (options.mqttReconnectPeriod) config.mqtt.reconnectPeriod = options.mqttReconnectPeriod
+    if (options.mqttReconnectPeriod !== undefined)
+      config.mqtt.reconnectPeriod = options.mqttReconnectPeriod
     if (options.topicPrefix) config.topicPrefix = options.topicPrefix
     if (options.stateDir) config.stateDir = options.stateDir
-    if (options.statsInterval) config.statsInterval = options.statsInterval
+    if (options.statsInterval !== undefined) config.statsInterval = options.statsInterval
     if (options.statsLog) config.statsLog = true
   } else {
     // Build from CLI options only
@@ -157,11 +158,13 @@ async function runCommand(options: RunCommandOptions): Promise<void> {
         ...(options.mqttClientId && { clientId: options.mqttClientId }),
         ...(options.mqttUsername && { username: options.mqttUsername }),
         ...(options.mqttPassword && { password: options.mqttPassword }),
-        ...(options.mqttReconnectPeriod && { reconnectPeriod: options.mqttReconnectPeriod }),
+        ...(options.mqttReconnectPeriod !== undefined && {
+          reconnectPeriod: options.mqttReconnectPeriod,
+        }),
       },
       ...(options.topicPrefix && { topicPrefix: options.topicPrefix }),
       ...(options.stateDir && { stateDir: options.stateDir }),
-      ...(options.statsInterval && { statsInterval: options.statsInterval }),
+      ...(options.statsInterval !== undefined && { statsInterval: options.statsInterval }),
       ...(options.statsLog && { statsLog: true }),
     }
   }

@@ -3,8 +3,8 @@ import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals
 import { processUtils } from './process.js'
 
 describe('processUtils', () => {
-  let processExitSpy: jest.SpyInstance
-  let processOnSpy: jest.SpyInstance
+  let processExitSpy: jest.SpiedFunction<typeof process.exit>
+  let processOnSpy: jest.SpiedFunction<typeof process.on>
 
   beforeEach(() => {
     processExitSpy = jest.spyOn(process, 'exit').mockImplementation((() => {

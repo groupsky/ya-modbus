@@ -80,6 +80,33 @@ log_step() {
   echo -e "${BLUE}[STEP]${NC} $*"
 }
 
+# Check the compiled entry points invoked by the E2E tests.
+check_build() {
+  local packages_dir="$SCRIPT_DIR/../../packages"
+  if [[ ! -f "$packages_dir/emulator/dist/esm/bin/ya-modbus-emulator.js" ||
+        ! -f "$packages_dir/mqtt-bridge/dist/esm/bin/ya-modbus-bridge.js" ||
+        ! -f "$packages_dir/cli/dist/esm/bin/ya-modbus.js" ||
+        ! -f "$packages_dir/device-profiler/dist/esm/bin/profile.js" ]]; then
+    log_error "E2E package build files are missing. Run npm run build from the repository root."
+    exit 1
+  fi
+}
+
+# Use one lock across checkouts because the test resources are shared.
+# Keep the lock file in place so every run locks the same file.
+lock_run() {
+  if ! command -v flock &> /dev/null; then
+    log_error "flock is required for local E2E runs. Install flock and try again."
+    exit 1
+  fi
+
+  exec 9>>/tmp/ya-modbus-e2e.lock
+  if ! flock -n 9; then
+    log_error "Another local E2E run is still active. Wait for it to finish and try again."
+    exit 1
+  fi
+}
+
 # Check dependencies
 check_dependencies() {
   local missing=0
@@ -198,19 +225,25 @@ main() {
   log_info "=========================="
   echo
 
+  check_build
+  lock_run
+
   # Check dependencies
-  check_dependencies
+  check_dependencies 9>&-
   echo
 
-  # Trap cleanup on exit
-  trap cleanup EXIT INT TERM
+  # Keep the lock in the runner while setup, tests and cleanup run.
+  # Close it in child processes so background services cannot retain it.
+  trap 'cleanup 9>&-' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
 
   # Setup environment
-  setup
+  setup 9>&-
   echo
 
   # Run tests
-  run_tests
+  run_tests 9>&-
   local exit_code=$?
 
   echo

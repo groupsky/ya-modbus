@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.17.6](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.17.5...@ya-modbus/emulator@0.17.6) (2026-12-02)
+
+### Bug Fixes
+
+- **emulator:** explain the required TCP bind host ([#846](https://github.com/groupsky/ya-modbus/issues/846)) ([0756b4d](https://github.com/groupsky/ya-modbus/commit/0756b4d2cd6db1997680ce18edaa3f62cdf112cd)), closes [#833](https://github.com/groupsky/ya-modbus/issues/833)
+
+## [0.17.5](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.17.4...@ya-modbus/emulator@0.17.5) (2026-12-01)
+
+### Bug Fixes
+
+- **emulator:** accept TCP port numbers from the CLI ([#832](https://github.com/groupsky/ya-modbus/issues/832)) ([b694d34](https://github.com/groupsky/ya-modbus/commit/b694d34a37fa536fae65d6f150b6b6c0fb97e30c)), closes [#772](https://github.com/groupsky/ya-modbus/issues/772)
+
 ## [0.17.4](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.17.3...@ya-modbus/emulator@0.17.4) (2026-11-28)
 
 **Note:** Version bump only for package @ya-modbus/emulator

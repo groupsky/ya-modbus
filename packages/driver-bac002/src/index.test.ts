@@ -66,7 +66,7 @@ describe('BAC-002 driver with an emulated device', () => {
       timeout: 2000,
       maxRetries: 1,
     })
-    driver = await createDriver({ transport })
+    driver = await createDriver({ transport, slaveId: 1 })
   })
 
   afterEach(async () => {
@@ -282,7 +282,7 @@ describe('BAC-002 driver with an emulated device', () => {
         ...transport,
         readHoldingRegisters: () => Promise.resolve(Buffer.alloc(10)),
       } as Transport
-      const shortDriver = await createDriver({ transport: short })
+      const shortDriver = await createDriver({ transport: short, slaveId: 1 })
       await expect(shortDriver.readDataPoint('power')).rejects.toThrow(
         'Buffer too short: expected at least 22 bytes, got 10'
       )
@@ -409,7 +409,7 @@ describe('BAC-002 driver with an emulated device', () => {
     })
 
     it('rejects an unknown data point', async () => {
-      await expect(driver.writeDataPoint('humidity')).rejects.toThrow(
+      await expect(driver.writeDataPoint('humidity', 0)).rejects.toThrow(
         'Unknown data point: humidity'
       )
     })
@@ -417,7 +417,7 @@ describe('BAC-002 driver with an emulated device', () => {
     it.each(['current_temperature', 'valve', 'valve_status', 'fan', 'fan_status'])(
       'rejects a write to the read only data point %s',
       async (id) => {
-        await expect(driver.writeDataPoint(id)).rejects.toThrow(`Data point ${id} is read-only`)
+        await expect(driver.writeDataPoint(id, 0)).rejects.toThrow(`Data point ${id} is read-only`)
       }
     )
   })

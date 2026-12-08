@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.8.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-xymd1@0.7.23...@ya-modbus/driver-xymd1@0.8.0) (2026-12-02)
+
+### Features
+
+- **cli:** show enum labels in read output ([#841](https://github.com/groupsky/ya-modbus/issues/841)) ([82d271c](https://github.com/groupsky/ya-modbus/commit/82d271cb2787eeefc061eb9745524c229d284e25)), closes [#792](https://github.com/groupsky/ya-modbus/issues/792) [#815](https://github.com/groupsky/ya-modbus/issues/815) [#792](https://github.com/groupsky/ya-modbus/issues/792)
+
+## [0.7.23](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-xymd1@0.7.22...@ya-modbus/driver-xymd1@0.7.23) (2026-12-01)
+
+### Bug Fixes
+
+- **release:** link breaking changelog entries to commits ([#827](https://github.com/groupsky/ya-modbus/issues/827)) ([7b6b698](https://github.com/groupsky/ya-modbus/commit/7b6b69860ec25f4a9b0a1c66754ee01f1f0923b6)), closes [#761](https://github.com/groupsky/ya-modbus/issues/761)
+
+## [0.7.22](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-xymd1@0.7.21...@ya-modbus/driver-xymd1@0.7.22) (2026-11-30)
+
+**Note:** Version bump only for package @ya-modbus/driver-xymd1
+
 ## [0.7.21](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-xymd1@0.7.20...@ya-modbus/driver-xymd1@0.7.21) (2026-11-28)
 
 **Note:** Version bump only for package @ya-modbus/driver-xymd1
@@ -95,7 +111,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Bug Fixes
 
-- **driver-xymd1:** read temperature as signed and default to 8N1 ([#635](https://github.com/groupsky/ya-modbus/issues/635)) ([](https://github.com/groupsky/ya-modbus/commit/)), closes [#609](https://github.com/groupsky/ya-modbus/issues/609) [#628](https://github.com/groupsky/ya-modbus/issues/628)
+- **driver-xymd1:** read temperature as signed and default to 8N1 ([#635](https://github.com/groupsky/ya-modbus/issues/635)) ([b0c2641](https://github.com/groupsky/ya-modbus/commit/b0c2641edc1bcb38e572fb95abcd3faca3ba1da0)), closes [#609](https://github.com/groupsky/ya-modbus/issues/609) [#628](https://github.com/groupsky/ya-modbus/issues/628)
 
 ### BREAKING CHANGES
 

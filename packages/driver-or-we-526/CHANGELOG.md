@@ -3,6 +3,28 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.3.4](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-526@0.3.3...@ya-modbus/driver-or-we-526@0.3.4) (2026-12-02)
+
+**Note:** Version bump only for package @ya-modbus/driver-or-we-526
+
+## [0.3.3](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-526@0.3.2...@ya-modbus/driver-or-we-526@0.3.3) (2026-12-02)
+
+**Note:** Version bump only for package @ya-modbus/driver-or-we-526
+
+## [0.3.2](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-526@0.3.1...@ya-modbus/driver-or-we-526@0.3.2) (2026-12-01)
+
+**Note:** Version bump only for package @ya-modbus/driver-or-we-526
+
+## [0.3.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-526@0.3.0...@ya-modbus/driver-or-we-526@0.3.1) (2026-12-01)
+
+**Note:** Version bump only for package @ya-modbus/driver-or-we-526
+
+# [0.3.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-526@0.2.0...@ya-modbus/driver-or-we-526@0.3.0) (2026-11-30)
+
+### Features
+
+- **driver-mbsl32di:** add a driver for the MBSL32DI digital input module ([#717](https://github.com/groupsky/ya-modbus/issues/717)) ([33a006d](https://github.com/groupsky/ya-modbus/commit/33a006dd4a7fa3785caa2a7089aacfc424670e48)), closes [#701](https://github.com/groupsky/ya-modbus/issues/701)
+
 # [0.2.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-526@0.1.0...@ya-modbus/driver-or-we-526@0.2.0) (2026-11-28)
 
 ### Features

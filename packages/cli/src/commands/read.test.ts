@@ -2,7 +2,7 @@ import * as driverLoader from '@ya-modbus/driver-loader'
 import type { DeviceDriver, Transport } from '@ya-modbus/driver-types'
 import * as transportFactory from '@ya-modbus/transport'
 
-import { readCommand } from './read.js'
+import { readCommand, type ReadOptions } from './read.js'
 
 jest.mock('@ya-modbus/transport')
 // Only loading a driver package is mocked; the option validation and driver defaults are real
@@ -13,7 +13,9 @@ jest.mock('@ya-modbus/driver-loader', () => ({
 
 describe('Read Command', () => {
   let mockTransport: jest.Mocked<Transport>
-  let mockDriver: jest.Mocked<DeviceDriver>
+  let mockDriver: jest.Mocked<Omit<DeviceDriver, 'dataPoints'>> & {
+    dataPoints: DeviceDriver['dataPoints']
+  }
   let mockCreateDriver: jest.MockedFunction<any>
   let consoleLogSpy: jest.SpyInstance
   let consoleWarnSpy: jest.SpyInstance
@@ -73,8 +75,6 @@ describe('Read Command', () => {
     jest.spyOn(transportFactory, 'getSerialNodeWarning').mockReturnValue(undefined)
     jest.spyOn(driverLoader, 'loadDriver').mockResolvedValue({
       createDriver: mockCreateDriver,
-      defaultConfig: undefined,
-      supportedConfig: undefined,
     })
   })
 
@@ -84,7 +84,7 @@ describe('Read Command', () => {
   })
 
   test('should read single data point with RTU connection', async () => {
-    const options = {
+    const options: ReadOptions = {
       port: '/dev/ttyUSB0',
       slaveId: 1,
       baudRate: 9600,
@@ -131,7 +131,7 @@ describe('Read Command', () => {
   })
 
   test('should read multiple data points', async () => {
-    const options = {
+    const options: ReadOptions = {
       port: '/dev/ttyUSB0',
       slaveId: 1,
       baudRate: 9600,
@@ -155,7 +155,7 @@ describe('Read Command', () => {
   })
 
   test('should read all data points when --all flag is used', async () => {
-    const options = {
+    const options: ReadOptions = {
       port: '/dev/ttyUSB0',
       slaveId: 1,
       baudRate: 9600,
@@ -184,7 +184,7 @@ describe('Read Command', () => {
       { id: 'mode', type: 'integer', access: 'rw' },
     ]
 
-    const options = {
+    const options: ReadOptions = {
       port: '/dev/ttyUSB0',
       slaveId: 1,
       baudRate: 9600,
@@ -207,7 +207,7 @@ describe('Read Command', () => {
   })
 
   test('should use JSON format when specified', async () => {
-    const options = {
+    const options: ReadOptions = {
       port: '/dev/ttyUSB0',
       slaveId: 1,
       baudRate: 9600,
@@ -236,7 +236,7 @@ describe('Read Command', () => {
 
   test('should use TCP connection with the --tcp-port number when host is provided', async () => {
     // The TCP port comes from tcpPort (--tcp-port), not from the serial port option
-    const options = {
+    const options: ReadOptions = {
       host: '192.168.1.100',
       tcpPort: 5020,
       slaveId: 1,
@@ -274,13 +274,40 @@ describe('Read Command', () => {
     )
   })
 
-  test('should print each retry with --verbose', async () => {
+  test.each([
+    { timeout: 350, expectedTimeout: 350 },
+    { timeout: undefined, expectedTimeout: 1000 },
+  ])(
+    'should show the request and $expectedTimeout ms timeout with --verbose',
+    async ({ timeout, expectedTimeout }) => {
+      mockDriver.readDataPoint.mockResolvedValue(24.5)
+
+      await readCommand({
+        host: 'localhost',
+        slaveId: 7,
+        ...(timeout === undefined ? {} : { timeout }),
+        attempts: 2,
+        retryDelay: 250,
+        verbose: true,
+        dataPoint: ['temperature'],
+        format: 'table',
+      })
+
+      const config = jest.mocked(transportFactory.createTransport).mock.calls[0]?.[0]
+      const request = 'FC04 read input registers, address 16 (0x0010), count 2'
+      config?.logger?.(1, new Error('Timed out'), request)
+      expect(consoleWarnSpy).toHaveBeenCalledWith(
+        `Attempt 1 of 2 failed: Timed out (slave 7, ${request}, timeout ${expectedTimeout} ms). Retrying in 250 ms`
+      )
+    }
+  )
+
+  test('should show the retry line with --verbose when the request is not known', async () => {
     mockDriver.readDataPoint.mockResolvedValue(24.5)
 
     await readCommand({
-      host: '192.168.1.100',
-      slaveId: 1,
-      attempts: 2,
+      host: 'localhost',
+      slaveId: 7,
       retryDelay: 250,
       verbose: true,
       dataPoint: ['temperature'],
@@ -290,7 +317,7 @@ describe('Read Command', () => {
     const config = jest.mocked(transportFactory.createTransport).mock.calls[0]?.[0]
     config?.logger?.(1, new Error('Timed out'))
     expect(consoleWarnSpy).toHaveBeenCalledWith(
-      'Attempt 1 of 2 failed: Timed out. Retrying in 250 ms'
+      'Attempt 1 of 3 failed: Timed out (slave 7, timeout 1000 ms). Retrying in 250 ms'
     )
   })
 
@@ -326,7 +353,7 @@ describe('Read Command', () => {
   })
 
   test('should load driver from explicit package', async () => {
-    const options = {
+    const options: ReadOptions = {
       driver: '@ya-modbus/driver-xymd1',
       port: '/dev/ttyUSB0',
       slaveId: 1,
@@ -349,7 +376,7 @@ describe('Read Command', () => {
   })
 
   test('should auto-detect local driver package', async () => {
-    const options = {
+    const options: ReadOptions = {
       port: '/dev/ttyUSB0',
       slaveId: 1,
       baudRate: 9600,
@@ -399,12 +426,11 @@ describe('Read Command', () => {
       expect(output).toContain('Requests: 1')
       expect(output).toContain('Retries: 1')
       expect(output).toContain('Data points: 2')
-      expect(output).not.toContain('Operations')
       expect(output).not.toContain('Errors')
       expect(consoleWarnSpy).not.toHaveBeenCalledWith(expect.stringContaining('Attempt 1'))
     })
 
-    test('should give the counts in JSON and keep the old operations key', async () => {
+    test('should give the counts in JSON', async () => {
       const output = await readAllWithOneRetry('json')
 
       expect(JSON.parse(output).performance).toEqual({
@@ -413,7 +439,6 @@ describe('Read Command', () => {
         retries: 1,
         dataPoints: 2,
         errors: 0,
-        operations: 2,
       })
     })
   })
@@ -520,7 +545,7 @@ describe('Read Command', () => {
   })
 
   test('should handle errors gracefully', async () => {
-    const options = {
+    const options: ReadOptions = {
       port: '/dev/ttyUSB0',
       slaveId: 1,
       baudRate: 9600,
@@ -537,7 +562,7 @@ describe('Read Command', () => {
   })
 
   test('should throw error if data point does not exist', async () => {
-    const options = {
+    const options: ReadOptions = {
       port: '/dev/ttyUSB0',
       slaveId: 1,
       baudRate: 9600,
@@ -554,7 +579,7 @@ describe('Read Command', () => {
   test('should throw error if data point is write-only', async () => {
     mockDriver.dataPoints = [{ id: 'setpoint', type: 'float', access: 'w' }]
 
-    const options = {
+    const options: ReadOptions = {
       port: '/dev/ttyUSB0',
       slaveId: 1,
       baudRate: 9600,
@@ -569,7 +594,7 @@ describe('Read Command', () => {
   })
 
   test('should use default baud rate and parity if not specified', async () => {
-    const options = {
+    const options: ReadOptions = {
       port: '/dev/ttyUSB0',
       slaveId: 1,
       dataPoint: ['temperature'],
@@ -592,7 +617,7 @@ describe('Read Command', () => {
   })
 
   test('should close transport connection after command completes', async () => {
-    const options = {
+    const options: ReadOptions = {
       port: '/dev/ttyUSB0',
       slaveId: 1,
       baudRate: 9600,
@@ -612,7 +637,7 @@ describe('Read Command', () => {
   })
 
   test('should close transport even if command fails', async () => {
-    const options = {
+    const options: ReadOptions = {
       port: '/dev/ttyUSB0',
       slaveId: 1,
       baudRate: 9600,
@@ -632,7 +657,7 @@ describe('Read Command', () => {
   })
 
   test('should throw error if neither --all nor --data-point is specified', async () => {
-    const options = {
+    const options: ReadOptions = {
       port: '/dev/ttyUSB0',
       slaveId: 1,
       baudRate: 9600,
@@ -648,7 +673,7 @@ describe('Read Command', () => {
   })
 
   test('should throw error if dataPoint array is empty', async () => {
-    const options = {
+    const options: ReadOptions = {
       port: '/dev/ttyUSB0',
       slaveId: 1,
       baudRate: 9600,
@@ -665,7 +690,7 @@ describe('Read Command', () => {
   })
 
   test('should use default TCP port 502 when not specified', async () => {
-    const options = {
+    const options: ReadOptions = {
       host: '192.168.1.100',
       slaveId: 1,
       dataPoint: ['temperature'],
@@ -686,7 +711,7 @@ describe('Read Command', () => {
   })
 
   test('should use default RTU port when not specified', async () => {
-    const options = {
+    const options: ReadOptions = {
       slaveId: 1,
       baudRate: 9600,
       parity: 'even',
@@ -713,7 +738,7 @@ describe('Read Command', () => {
   })
 
   test('should format JSON with undefined connection when neither host nor port specified', async () => {
-    const options = {
+    const options: ReadOptions = {
       slaveId: 1,
       baudRate: 9600,
       parity: 'even',
@@ -738,7 +763,7 @@ describe('Read Command', () => {
   })
 
   test('should reject both --port and --host before loading the driver or connecting', async () => {
-    const options = {
+    const options: ReadOptions = {
       port: '/dev/ttyUSB0',
       host: '192.168.1.100',
       slaveId: 1,
@@ -771,7 +796,6 @@ describe('Read Command', () => {
       jest.spyOn(driverLoader, 'loadDriver').mockResolvedValue({
         createDriver: mockCreateDriver,
         defaultConfig: { ...serialDefaults, defaultAddress: 5 },
-        supportedConfig: undefined,
       } as any)
       mockDriver.readDataPoint.mockResolvedValue(24.5)
 
@@ -785,7 +809,6 @@ describe('Read Command', () => {
       jest.spyOn(driverLoader, 'loadDriver').mockResolvedValue({
         createDriver: mockCreateDriver,
         defaultConfig: { ...serialDefaults, defaultAddress: 5 },
-        supportedConfig: undefined,
       } as any)
       mockDriver.readDataPoint.mockResolvedValue(24.5)
 
@@ -804,7 +827,6 @@ describe('Read Command', () => {
       jest.spyOn(driverLoader, 'loadDriver').mockResolvedValue({
         createDriver: mockCreateDriver,
         defaultConfig,
-        supportedConfig: undefined,
       } as any)
 
       await expect(readCommand(rtuOptions)).rejects.toThrow(

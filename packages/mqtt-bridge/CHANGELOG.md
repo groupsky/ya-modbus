@@ -3,6 +3,40 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.37.5](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.37.4...@ya-modbus/mqtt-bridge@0.37.5) (2026-12-02)
+
+**Note:** Version bump only for package @ya-modbus/mqtt-bridge
+
+## [0.37.4](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.37.3...@ya-modbus/mqtt-bridge@0.37.4) (2026-12-01)
+
+**Note:** Version bump only for package @ya-modbus/mqtt-bridge
+
+## [0.37.3](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.37.2...@ya-modbus/mqtt-bridge@0.37.3) (2026-12-01)
+
+**Note:** Version bump only for package @ya-modbus/mqtt-bridge
+
+## [0.37.2](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.37.1...@ya-modbus/mqtt-bridge@0.37.2) (2026-12-01)
+
+### Bug Fixes
+
+- **emulator:** accept TCP port numbers from the CLI ([#832](https://github.com/groupsky/ya-modbus/issues/832)) ([b694d34](https://github.com/groupsky/ya-modbus/commit/b694d34a37fa536fae65d6f150b6b6c0fb97e30c)), closes [#772](https://github.com/groupsky/ya-modbus/issues/772)
+
+## [0.37.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.37.0...@ya-modbus/mqtt-bridge@0.37.1) (2026-12-01)
+
+### Bug Fixes
+
+- **mqtt-bridge:** honor zero values for CLI options ([#830](https://github.com/groupsky/ya-modbus/issues/830)) ([89c0f62](https://github.com/groupsky/ya-modbus/commit/89c0f626ede427fbcfaaed62a65aa2b28d316376)), closes [#766](https://github.com/groupsky/ya-modbus/issues/766)
+
+# [0.37.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.36.11...@ya-modbus/mqtt-bridge@0.37.0) (2026-12-01)
+
+### Bug Fixes
+
+- **release:** link breaking changelog entries to commits ([#827](https://github.com/groupsky/ya-modbus/issues/827)) ([7b6b698](https://github.com/groupsky/ya-modbus/commit/7b6b69860ec25f4a9b0a1c66754ee01f1f0923b6)), closes [#761](https://github.com/groupsky/ya-modbus/issues/761)
+
+### Features
+
+- **mqtt-bridge:** add the seven new drivers to the container image ([#816](https://github.com/groupsky/ya-modbus/issues/816)) ([d7069bc](https://github.com/groupsky/ya-modbus/commit/d7069bcb793d54d55250ecbcd29229476b3c9840))
+
 ## [0.36.11](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.36.10...@ya-modbus/mqtt-bridge@0.36.11) (2026-11-28)
 
 **Note:** Version bump only for package @ya-modbus/mqtt-bridge
@@ -225,7 +259,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Bug Fixes
 
-- **mqtt-bridge:** reject unknown keys in the config file ([#639](https://github.com/groupsky/ya-modbus/issues/639)) ([](https://github.com/groupsky/ya-modbus/commit/)), closes [#612](https://github.com/groupsky/ya-modbus/issues/612)
+- **mqtt-bridge:** reject unknown keys in the config file ([#639](https://github.com/groupsky/ya-modbus/issues/639)) ([b1511eb](https://github.com/groupsky/ya-modbus/commit/b1511eb6ad973acdf96dfb085a8201961fe86e95)), closes [#612](https://github.com/groupsky/ya-modbus/issues/612)
 
 ### BREAKING CHANGES
 
@@ -241,7 +275,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Bug Fixes
 
-- **mqtt-bridge:** use the driver's default serial settings and reject unsupported ones ([#627](https://github.com/groupsky/ya-modbus/issues/627)) ([](https://github.com/groupsky/ya-modbus/commit/)), closes [#609](https://github.com/groupsky/ya-modbus/issues/609)
+- **mqtt-bridge:** use the driver's default serial settings and reject unsupported ones ([#627](https://github.com/groupsky/ya-modbus/issues/627)) ([334a908](https://github.com/groupsky/ya-modbus/commit/334a9081cc4fbd85a0efced82d4e632eb2c7a524)), closes [#609](https://github.com/groupsky/ya-modbus/issues/609)
 
 ### BREAKING CHANGES
 

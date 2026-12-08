@@ -102,7 +102,7 @@ describe('formatJSON', () => {
         success: false,
         timing: 1000,
         error: 'Timeout waiting for response',
-        errorType: 'timeout',
+        errorType: ErrorType.Timeout,
       },
       {
         address: 1,
@@ -110,7 +110,7 @@ describe('formatJSON', () => {
         success: false,
         timing: 5,
         error: 'CRC check failed',
-        errorType: 'crc',
+        errorType: ErrorType.CRC,
       },
     ]
     const options: JSONFormatterOptions = {
@@ -168,7 +168,7 @@ describe('formatJSON', () => {
         success: false,
         timing: 1000,
         error: 'Device timeout',
-        errorType: 'timeout',
+        errorType: ErrorType.Timeout,
       },
       {
         address: 2,

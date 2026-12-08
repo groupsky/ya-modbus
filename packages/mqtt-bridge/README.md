@@ -100,7 +100,7 @@ The `ya-modbus-bridge` command-line tool provides the following commands:
 - `--mqtt-client-id <id>` - MQTT client identifier
 - `--mqtt-username <username>` - MQTT authentication username
 - `--mqtt-password <password>` - MQTT authentication password
-- `--mqtt-reconnect-period <ms>` - Reconnection interval in milliseconds
+- `--mqtt-reconnect-period <ms>` - Reconnection interval in milliseconds. Use `0` to disable automatic reconnects.
 - `--topic-prefix <prefix>` - Topic prefix for all MQTT topics (default: modbus)
 - `--state-dir <path>` - Not used yet: the bridge keeps no state on disk, and it warns at startup when this is set
 - `--stats-interval <seconds>` - Publish device stats every N seconds (default: off). See [Device Stats](#device-stats)
@@ -254,7 +254,7 @@ Each key must be one of the options below. A key that is not an option there is 
 - `mqtt.clientId` (optional) - MQTT client identifier. Default: the MQTT client creates a random one
 - `mqtt.username` (optional) - Authentication username. Default: none
 - `mqtt.password` (optional) - Authentication password. Default: none
-- `mqtt.reconnectPeriod` (optional) - Time between reconnect attempts in milliseconds (1-86400000, default: 5000)
+- `mqtt.reconnectPeriod` (optional) - Time between reconnect attempts in milliseconds (0-86400000, default: 5000). Use `0` to disable automatic reconnects.
 - `topicPrefix` (optional) - Topic prefix for all MQTT topics (default: `modbus`). It can have more than one level, for example `home/modbus`: the data of device `meter1` then goes to `home/modbus/meter1/data`. It must not be empty. It must not start or end with `/`, and must not contain `//`. It must not contain `+`, `#`, `$` or the null character.
 - `stateDir` (optional) - Not used yet: the bridge keeps no state on disk, and it warns at startup when this is set.
 - `statsInterval` (optional) - Seconds between the messages on `{topicPrefix}/{deviceId}/stats` (0-86400, default: not set). Without it, or with `0`, the bridge publishes no stats. See [Device Stats](#device-stats).
