@@ -7,7 +7,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Bug Fixes
 
-* **dev:** keep staged TypeScript formatted after ESLint fixes ([#848](https://github.com/groupsky/ya-modbus/issues/848)) ([cf4f95e](https://github.com/groupsky/ya-modbus/commit/cf4f95ecb8a6e6704fab90f39ce9f8e86fb721e6)), closes [#835](https://github.com/groupsky/ya-modbus/issues/835)
+- **dev:** keep staged TypeScript formatted after ESLint fixes ([#848](https://github.com/groupsky/ya-modbus/issues/848)) ([cf4f95e](https://github.com/groupsky/ya-modbus/commit/cf4f95ecb8a6e6704fab90f39ce9f8e86fb721e6)), closes [#835](https://github.com/groupsky/ya-modbus/issues/835)
 
 ## [0.17.6](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.17.5...@ya-modbus/emulator@0.17.6) (2026-12-02)
 
