@@ -113,7 +113,7 @@ describe('TCP Transport', () => {
     }
 
     mockModbus.connectTCP.mockResolvedValue(undefined)
-    mockModbus.writeRegisters.mockResolvedValue({} as never)
+    mockModbus.writeRegisters.mockResolvedValue({ address: 200, length: 2 })
 
     const transport = await createTCPTransport(config)
     const values = Buffer.from([0xaa, 0xbb, 0xcc, 0xdd])
@@ -231,12 +231,12 @@ describe('TCP Transport', () => {
     }
 
     mockModbus.connectTCP.mockResolvedValue(undefined)
-    mockModbus.writeRegister.mockResolvedValue({} as never)
+    mockModbus.writeRegister.mockResolvedValue({ address: 100, value: 0xffff })
 
     const transport = await createTCPTransport(config)
-    await transport.writeSingleRegister(100, 0x1234)
+    await transport.writeSingleRegister(100, 0xffff)
 
-    expect(mockModbus.writeRegister).toHaveBeenCalledWith(100, 0x1234)
+    expect(mockModbus.writeRegister).toHaveBeenCalledWith(100, 0xffff)
   })
 
   test('should write single coil', async () => {
@@ -247,7 +247,7 @@ describe('TCP Transport', () => {
     }
 
     mockModbus.connectTCP.mockResolvedValue(undefined)
-    mockModbus.writeCoil.mockResolvedValue({} as never)
+    mockModbus.writeCoil.mockResolvedValue({ address: 5, state: true })
 
     const transport = await createTCPTransport(config)
     await transport.writeSingleCoil(5, true)
@@ -263,7 +263,7 @@ describe('TCP Transport', () => {
     }
 
     mockModbus.connectTCP.mockResolvedValue(undefined)
-    mockModbus.writeCoils.mockResolvedValue({} as never)
+    mockModbus.writeCoils.mockResolvedValue({ address: 10, length: 16 })
 
     const transport = await createTCPTransport(config)
     // Create buffer representing 16 coils: bit pattern 0b00000101, 0b00001010

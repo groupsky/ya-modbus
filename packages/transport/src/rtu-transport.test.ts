@@ -188,12 +188,12 @@ describe('RTU Transport', () => {
     }
 
     mockModbus.connectRTUBuffered.mockResolvedValue(undefined)
-    mockModbus.writeRegister.mockResolvedValue({} as never)
+    mockModbus.writeRegister.mockResolvedValue({ address: 100, value: 0xffff })
 
     const transport = await createRTUTransport(config)
-    await transport.writeSingleRegister(100, 0x1234)
+    await transport.writeSingleRegister(100, 0xffff)
 
-    expect(mockModbus.writeRegister).toHaveBeenCalledWith(100, 0x1234)
+    expect(mockModbus.writeRegister).toHaveBeenCalledWith(100, 0xffff)
   })
 
   test('should write multiple registers', async () => {
@@ -207,7 +207,7 @@ describe('RTU Transport', () => {
     }
 
     mockModbus.connectRTUBuffered.mockResolvedValue(undefined)
-    mockModbus.writeRegisters.mockResolvedValue({} as never)
+    mockModbus.writeRegisters.mockResolvedValue({ address: 50, length: 2 })
 
     const transport = await createRTUTransport(config)
     const values = Buffer.from([0x12, 0x34, 0x56, 0x78])
@@ -227,7 +227,7 @@ describe('RTU Transport', () => {
     }
 
     mockModbus.connectRTUBuffered.mockResolvedValue(undefined)
-    mockModbus.writeCoil.mockResolvedValue({} as never)
+    mockModbus.writeCoil.mockResolvedValue({ address: 10, state: true })
 
     const transport = await createRTUTransport(config)
     await transport.writeSingleCoil(10, true)
@@ -246,7 +246,7 @@ describe('RTU Transport', () => {
     }
 
     mockModbus.connectRTUBuffered.mockResolvedValue(undefined)
-    mockModbus.writeCoils.mockResolvedValue({} as never)
+    mockModbus.writeCoils.mockResolvedValue({ address: 20, length: 16 })
 
     const transport = await createRTUTransport(config)
     const values = Buffer.from([0xff, 0x00])
