@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.17.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.17.0...@ya-modbus/transport@0.17.1) (2026-12-22)
+
+### Bug Fixes
+
+* **transport:** reject write replies that do not match the request ([#898](https://github.com/groupsky/ya-modbus/issues/898)) ([7f1717a](https://github.com/groupsky/ya-modbus/commit/7f1717a45406a39b89c19890a161ce02d8ab956d)), closes [#884](https://github.com/groupsky/ya-modbus/issues/884)
+
 # [0.17.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.16.0...@ya-modbus/transport@0.17.0) (2026-12-22)
 
 ### Bug Fixes
