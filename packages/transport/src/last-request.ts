@@ -1,9 +1,17 @@
 /**
- * Pause between requests to different slaves on one connection
+ * Pauses between requests on one connection
  */
 
+import { Mutex } from 'async-mutex'
+
 import { normalizeModbusError } from './normalize-error.js'
-import { sleep, withRetry, type RetryLogger } from './retry.js'
+import { sleep } from './retry.js'
+
+/** Requests to one slave: they run in order, and wait while a late reply can still come */
+interface SlaveQueue {
+  mutex: Mutex
+  quietUntil: number
+}
 
 /**
  * The last request on a connection: the slave it went to and when it ended.
@@ -11,51 +19,66 @@ import { sleep, withRetry, type RetryLogger } from './retry.js'
  * The SlaveTransports on one connection share one LastRequest, so a transport knows when the
  * previous request went to another slave. Some meters do not answer a request that comes too
  * soon after another meter's reply.
+ *
+ * With an `rtuTimeout`, it also keeps late RTU replies out of later requests (see run).
  */
 export class LastRequest {
   private slaveId: number | undefined
   private endedAt = 0
+  private readonly queues = new Map<number, SlaveQueue>()
 
-  private readonly quietUntil = new Map<number, number>()
-
+  /**
+   * @param rtuTimeout - Response timeout of a serial connection in milliseconds (default: 0,
+   *   for TCP: no wait after a timeout)
+   */
   constructor(private readonly rtuTimeout = 0) {}
 
-  /** RTU replies lack a transaction ID. A late reply can satisfy a retry,
-   * leaving the retry's own reply in flight even after success. */
+  /**
+   * Run a request, with its retries, when no late reply of the slave can complete it
+   *
+   * An RTU reply does not say which request it answers. After a timeout, the late reply can
+   * complete the retry, and the reply to the retry is then still on its way, also when the
+   * request succeeded. So the next request to this slave waits until the timeout has passed
+   * once more. The wait is before `request` runs, so `request` can take the lock of the bus
+   * without blocking the other slaves during the wait.
+   *
+   * @param slaveId - Slave of the request
+   * @param send - Sends the request once
+   * @param request - Runs the request with the `send` that it gets
+   * @returns Result of `request`
+   */
   async run<T>(
     slaveId: number,
     send: () => Promise<T>,
-    maxRetries: number,
-    logger?: RetryLogger,
-    retryDelay?: number
+    request: (send: () => Promise<T>) => Promise<T>
   ): Promise<T> {
-    if (!this.rtuTimeout) return withRetry(send, maxRetries, logger, retryDelay)
+    if (this.rtuTimeout === 0) return request(send)
 
-    const wait = (this.quietUntil.get(slaveId) ?? 0) - performance.now()
-    if (wait > 0) await sleep(Math.ceil(wait))
-    this.quietUntil.delete(slaveId)
+    let queue = this.queues.get(slaveId)
+    if (queue === undefined) {
+      queue = { mutex: new Mutex(), quietUntil: 0 }
+      this.queues.set(slaveId, queue)
+    }
+    const slave = queue
 
-    let timedOut = false
-    try {
-      return await withRetry(
-        async () => {
+    return slave.mutex.runExclusive(async () => {
+      const wait = slave.quietUntil - performance.now()
+      if (wait > 0) await sleep(Math.ceil(wait))
+
+      let timedOut = false
+      try {
+        return await request(async () => {
           try {
             return await send()
           } catch (error) {
-            const failure = normalizeModbusError(error)
-            if (failure.errno === 'ETIMEDOUT' || failure.code === 'ETIMEDOUT') timedOut = true
-            throw failure
+            if (normalizeModbusError(error).errno === 'ETIMEDOUT') timedOut = true
+            throw error
           }
-        },
-        maxRetries,
-        logger,
-        retryDelay
-      )
-    } finally {
-      if (timedOut) {
-        this.quietUntil.set(slaveId, performance.now() + this.rtuTimeout)
+        })
+      } finally {
+        if (timedOut) slave.quietUntil = performance.now() + this.rtuTimeout
       }
-    }
+    })
   }
 
   /**

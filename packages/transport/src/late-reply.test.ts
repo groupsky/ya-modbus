@@ -94,6 +94,25 @@ test('a final timeout only delays the affected slave, even across transport hand
   expect(sends).toEqual([0, 100, 200])
 })
 
+test('other slaves do not wait behind a request that waits for late replies', async () => {
+  const slave1 = await manager.getTransport({ ...serial, maxRetries: 1 })
+  const slave2 = await manager.getTransport({ ...serial, slaveId: 2 })
+  const order: string[] = []
+  const done = slave1
+    .readHoldingRegisters(10, 1)
+    .catch(() =>
+      Promise.all([
+        slave1.readHoldingRegisters(11, 1).then(() => order.push('slave 1, first')),
+        slave1.readHoldingRegisters(12, 1).then(() => order.push('slave 1, second')),
+        slave2.readHoldingRegisters(13, 1).then(() => order.push('slave 2')),
+      ])
+    )
+  await jest.runAllTimersAsync()
+  await done
+  expect(order).toEqual(['slave 2', 'slave 1, first', 'slave 1, second'])
+  expect(sends).toEqual([0, 100, 200, 230])
+})
+
 test.each([
   ['manager', () => manager.getTransport(tcp)],
   ['standalone', () => createTCPTransport(tcp)],

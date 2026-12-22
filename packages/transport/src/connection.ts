@@ -42,6 +42,18 @@ function closeClient(client: ModbusRTU, callback: () => void): void {
   client.close(callback)
 }
 
+/**
+ * Drop the bytes that a serial port got before this request
+ *
+ * modbus-serial keeps a late reply of one slave in the buffer of its serial port while another
+ * slave is read. The next request to the first slave would then get that old reply. TCP ports
+ * have no such buffer.
+ */
+function dropOldBytes(client: ModbusRTU): void {
+  const port: unknown = Reflect.get(client, '_port')
+  if (port instanceof EventEmitter && '_buffer' in port) port._buffer = Buffer.alloc(0)
+}
+
 /** Marks ModbusConnection objects, the same for all copies of this package */
 const CONNECTION = Symbol.for('@ya-modbus/transport/ModbusConnection')
 
@@ -162,6 +174,7 @@ export class ModbusConnection {
     lost.catch(() => undefined)
     this.inFlight.add(rejectOnLoss)
     try {
+      dropOldBytes(client)
       const value = await Promise.race([request(client), lost])
       // The port works, so the next loss starts again with the shortest delay
       this.reopenDelay = REOPEN_DELAY_MS

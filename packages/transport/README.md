@@ -60,6 +60,18 @@ const transport = await createTransport({
 })
 ```
 
+### After a timeout on a serial port
+
+A Modbus RTU reply does not say which request it answers, so a late reply could complete the next
+request with the wrong values. When a try of a request timed out, the next request to the same
+slave waits until `timeout` ms have passed since that request ended (also when a retry
+succeeded). Requests to other slaves and TCP requests do not wait. A reply that is later than that
+can still give wrong values: set `timeout` higher than the slowest reply of the device.
+
+`createRTUTransport()` and `TransportManager` do this. With `SlaveTransport`, share a
+`new LastRequest(timeout)` between the transports on the port. With `createModbusTransport()`, give
+the timeout as the last argument.
+
 ## Several devices on one connection
 
 `TransportManager` shares one connection between the devices on a serial port with the same
