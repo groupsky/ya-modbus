@@ -6,6 +6,7 @@ import { checkLength } from './answer-length.js'
 import { toConnection, type ModbusConnection } from './connection.js'
 import { LastRequest } from './last-request.js'
 import { withRetry, type RetryLogger } from './retry.js'
+import { checkWriteEcho } from './write-echo.js'
 
 /**
  * SlaveTransport wraps a shared ModbusRTU client with slave-specific addressing.
@@ -96,19 +97,22 @@ export class SlaveTransport implements Transport {
 
   async writeSingleRegister(address: number, value: number): Promise<void> {
     return this.request(async (client) => {
-      await client.writeRegister(address, value)
+      const echo = await client.writeRegister(address, value)
+      checkWriteEcho(address, value, echo.address, echo.value)
     })
   }
 
   async writeMultipleRegisters(address: number, values: Buffer): Promise<void> {
     return this.request(async (client) => {
-      await client.writeRegisters(address, values)
+      const echo = await client.writeRegisters(address, values)
+      checkWriteEcho(address, values.length / 2, echo.address, echo.length)
     })
   }
 
   async writeSingleCoil(address: number, value: boolean): Promise<void> {
     return this.request(async (client) => {
-      await client.writeCoil(address, value)
+      const echo = await client.writeCoil(address, value)
+      checkWriteEcho(address, value, echo.address, echo.state)
     })
   }
 
@@ -122,7 +126,8 @@ export class SlaveTransport implements Transport {
         const byte = values[byteIndex] as number
         bools.push((byte & (1 << bitIndex)) !== 0)
       }
-      await client.writeCoils(address, bools)
+      const echo = await client.writeCoils(address, bools)
+      checkWriteEcho(address, bools.length, echo.address, echo.length)
     })
   }
 
