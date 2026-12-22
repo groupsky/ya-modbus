@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.21.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.0...@ya-modbus/cli@0.21.1) (2026-12-22)
+
+### Bug Fixes
+
+* exclude vendored Bats from formatting ([#842](https://github.com/groupsky/ya-modbus/issues/842)) ([14054ea](https://github.com/groupsky/ya-modbus/commit/14054eae53fd047e68e48e95d7fe5ef037df7feb)), closes [#824](https://github.com/groupsky/ya-modbus/issues/824)
+* **transport:** keep late RTU replies out of later reads ([#894](https://github.com/groupsky/ya-modbus/issues/894)) ([894770e](https://github.com/groupsky/ya-modbus/commit/894770efff7092218bcf2a490b674f2c80a99c7e)), closes [#883](https://github.com/groupsky/ya-modbus/issues/883)
+
 # [0.21.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.20.0...@ya-modbus/cli@0.21.0) (2026-12-02)
 
 ### Features

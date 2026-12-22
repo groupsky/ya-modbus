@@ -1,6 +1,6 @@
 {
   "name": "@ya-modbus/driver-microsyst-sr04",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "description": "Microsyst SR04 solar heating controller driver for ya-modbus",
   "keywords": [
     "modbus",
@@ -49,9 +49,9 @@
     "@ya-modbus/driver-types": "^0.10.1"
   },
   "devDependencies": {
-    "@ya-modbus/cli": "^0.21.0",
+    "@ya-modbus/cli": "^0.21.1",
     "@ya-modbus/emulator": "^0.17.7",
-    "@ya-modbus/transport": "^0.16.0"
+    "@ya-modbus/transport": "^0.17.0"
   },
   "engines": {
     "node": ">=22.12.0 <26.4.0"

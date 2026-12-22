@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.17.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.16.0...@ya-modbus/transport@0.17.0) (2026-12-22)
+
+### Bug Fixes
+
+* **transport:** keep late RTU replies out of later reads ([#894](https://github.com/groupsky/ya-modbus/issues/894)) ([894770e](https://github.com/groupsky/ya-modbus/commit/894770efff7092218bcf2a490b674f2c80a99c7e)), closes [#883](https://github.com/groupsky/ya-modbus/issues/883)
+
+### Features
+
+* **cli:** show enum labels in read output ([#841](https://github.com/groupsky/ya-modbus/issues/841)) ([82d271c](https://github.com/groupsky/ya-modbus/commit/82d271cb2787eeefc061eb9745524c229d284e25)), closes [#792](https://github.com/groupsky/ya-modbus/issues/792) [#815](https://github.com/groupsky/ya-modbus/issues/815) [#792](https://github.com/groupsky/ya-modbus/issues/792)
+
 # [0.16.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.15.4...@ya-modbus/transport@0.16.0) (2026-12-01)
 
 ### Features

@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.8.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-xymd1@0.8.0...@ya-modbus/driver-xymd1@0.8.1) (2026-12-22)
+
+### Bug Fixes
+
+* exclude vendored Bats from formatting ([#842](https://github.com/groupsky/ya-modbus/issues/842)) ([14054ea](https://github.com/groupsky/ya-modbus/commit/14054eae53fd047e68e48e95d7fe5ef037df7feb)), closes [#824](https://github.com/groupsky/ya-modbus/issues/824)
+
 # [0.8.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-xymd1@0.7.23...@ya-modbus/driver-xymd1@0.8.0) (2026-12-02)
 
 ### Features
