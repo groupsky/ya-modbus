@@ -5,3 +5,6 @@ coverage
 .github/copilot-instructions.md
 
 /tests/e2e/vendor/bats-core/
+
+# lerna writes these files during a release
+CHANGELOG.md
