@@ -59,7 +59,7 @@ describe('SlaveTransport', () => {
 
       mockClient.writeRegister.mockImplementation(() => {
         callOrder.push('writeRegister')
-        return Promise.resolve({} as never)
+        return Promise.resolve({ address: 10, value: 0x5678 } as never)
       })
 
       await transport.writeSingleRegister(10, 0x5678)
@@ -204,18 +204,18 @@ describe('SlaveTransport', () => {
     it('should implement writeSingleRegister', async () => {
       const transport = new SlaveTransport(5, mockClient, mutex, 3)
 
-      mockClient.writeRegister.mockResolvedValue({} as never)
+      mockClient.writeRegister.mockResolvedValue({ address: 100, value: 0xffff })
 
-      await transport.writeSingleRegister(100, 0x1234)
+      await transport.writeSingleRegister(100, 0xffff)
 
       expect(mockClient.setID).toHaveBeenCalledWith(5)
-      expect(mockClient.writeRegister).toHaveBeenCalledWith(100, 0x1234)
+      expect(mockClient.writeRegister).toHaveBeenCalledWith(100, 0xffff)
     })
 
     it('should implement writeMultipleRegisters', async () => {
       const transport = new SlaveTransport(6, mockClient, mutex, 3)
 
-      mockClient.writeRegisters.mockResolvedValue({} as never)
+      mockClient.writeRegisters.mockResolvedValue({ address: 50, length: 2 })
 
       const values = Buffer.from([0x12, 0x34, 0x56, 0x78])
       await transport.writeMultipleRegisters(50, values)
@@ -227,7 +227,7 @@ describe('SlaveTransport', () => {
     it('should implement writeSingleCoil', async () => {
       const transport = new SlaveTransport(7, mockClient, mutex, 3)
 
-      mockClient.writeCoil.mockResolvedValue({} as never)
+      mockClient.writeCoil.mockResolvedValue({ address: 10, state: true })
 
       await transport.writeSingleCoil(10, true)
 
@@ -238,7 +238,7 @@ describe('SlaveTransport', () => {
     it('should implement writeMultipleCoils', async () => {
       const transport = new SlaveTransport(8, mockClient, mutex, 3)
 
-      mockClient.writeCoils.mockResolvedValue({} as never)
+      mockClient.writeCoils.mockResolvedValue({ address: 20, length: 16 })
 
       const values = Buffer.from([0xff, 0x00])
       await transport.writeMultipleCoils(20, values)

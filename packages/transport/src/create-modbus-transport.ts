@@ -6,6 +6,7 @@ import { toConnection, type ModbusConnection } from './connection.js'
 import { LastRequest } from './last-request.js'
 import { formatRequest } from './request-context.js'
 import { withRetry, type RetryLogger } from './retry.js'
+import { checkWriteEcho } from './write-echo.js'
 
 /**
  * Create a Transport implementation from a ModbusRTU client
@@ -80,19 +81,23 @@ export function createModbusTransport(
 
     async writeSingleRegister(address: number, value: number): Promise<void> {
       return request('writeSingleRegister', address, value, async (modbus) => {
-        await modbus.writeRegister(address, value)
+        const echo = await modbus.writeRegister(address, value)
+        // modbus-serial sends only the integer part
+        checkWriteEcho(address, Math.trunc(value), echo.address, echo.value)
       })
     },
 
     async writeMultipleRegisters(address: number, values: Buffer): Promise<void> {
       return request('writeMultipleRegisters', address, values, async (modbus) => {
-        await modbus.writeRegisters(address, values)
+        const echo = await modbus.writeRegisters(address, values)
+        checkWriteEcho(address, values.length / 2, echo.address, echo.length)
       })
     },
 
     async writeSingleCoil(address: number, value: boolean): Promise<void> {
       return request('writeSingleCoil', address, value, async (modbus) => {
-        await modbus.writeCoil(address, value)
+        const echo = await modbus.writeCoil(address, value)
+        checkWriteEcho(address, value, echo.address, echo.state)
       })
     },
 
@@ -106,7 +111,8 @@ export function createModbusTransport(
           const byte = values[byteIndex] as number // byteIndex < values.length due to loop condition
           bools.push((byte & (1 << bitIndex)) !== 0)
         }
-        await modbus.writeCoils(address, bools)
+        const echo = await modbus.writeCoils(address, bools)
+        checkWriteEcho(address, bools.length, echo.address, echo.length)
       })
     },
 
