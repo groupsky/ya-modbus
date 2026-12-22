@@ -60,6 +60,18 @@ const transport = await createTransport({
 })
 ```
 
+### After a timeout on a serial port
+
+A Modbus RTU reply does not say which request it answers, so a late reply could complete the next
+request with the wrong values. When a try of a request timed out, the next request to the same
+slave waits until `timeout` ms have passed since that request ended (also when a retry
+succeeded). Requests to other slaves and TCP requests do not wait. A reply that is later than that
+can still give wrong values: set `timeout` higher than the slowest reply of the device.
+
+`createRTUTransport()` and `TransportManager` do this. With `SlaveTransport`, share a
+`new LastRequest(timeout)` between the transports on the port. With `createModbusTransport()`, give
+the timeout as the last argument.
+
 ## Several devices on one connection
 
 `TransportManager` shares one connection between the devices on a serial port with the same
@@ -241,7 +253,9 @@ const open: OpenClient = async () => {
 }
 
 const connection = new ModbusConnection(await open(), '/dev/ttyUSB0', open)
-const transport = createModbusTransport(connection)
+// 3 tries, no logger, default retry delay. The last argument is the timeout of the client: a
+// serial port needs it to keep late replies out of later requests. Leave it out for TCP.
+const transport = createModbusTransport(connection, 3, undefined, undefined, 1000)
 ```
 
 Without the `open` function, a lost connection works again only when you open the same client

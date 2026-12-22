@@ -3,6 +3,7 @@ import type ModbusRTU from 'modbus-serial'
 
 import { checkLength } from './answer-length.js'
 import { toConnection, type ModbusConnection } from './connection.js'
+import { LastRequest } from './last-request.js'
 import { formatRequest } from './request-context.js'
 import { withRetry, type RetryLogger } from './retry.js'
 
@@ -17,15 +18,20 @@ import { withRetry, type RetryLogger } from './retry.js'
  * @param maxRetries - Maximum retry attempts (default: 3, use 1 for discovery to disable retries)
  * @param logger - Optional callback to log retry attempts for debugging
  * @param retryDelay - Pause between attempts in milliseconds (default: 100)
+ * @param rtuTimeout - Response timeout in milliseconds of a serial connection to one slave.
+ *   With it, requests run one at a time, and wait after a timeout until no late reply can come.
  * @returns Transport implementation
  */
 export function createModbusTransport(
   client: ModbusRTU | ModbusConnection,
   maxRetries: number = 3,
   logger?: RetryLogger,
-  retryDelay?: number
+  retryDelay?: number,
+  rtuTimeout?: number
 ): Transport {
   const connection = toConnection(client)
+
+  const lastRequest = new LastRequest(rtuTimeout)
 
   function request<T>(
     method: Exclude<keyof Transport, 'close'>,
@@ -35,7 +41,12 @@ export function createModbusTransport(
   ): Promise<T> {
     const logRetry: RetryLogger | undefined =
       logger && ((attempt, error) => logger(attempt, error, formatRequest(method, address, value)))
-    return withRetry(() => connection.run(send), maxRetries, logRetry, retryDelay)
+    // The client has one slave, so its ID does not matter here
+    return lastRequest.run(
+      0,
+      () => connection.run(send),
+      (watchedSend) => withRetry(watchedSend, maxRetries, logRetry, retryDelay)
+    )
   }
 
   return {

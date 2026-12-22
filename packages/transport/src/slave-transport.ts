@@ -143,26 +143,27 @@ export class SlaveTransport implements Transport {
   }
 
   /**
-   * Run a request to this slave while no other request uses the bus: wait for the pause after
-   * a request to another slave, then send it with retries
+   * Run a request to this slave: wait until no late reply can come, then, while no other
+   * request uses the bus, wait for the pause after a request to another slave and send it
+   * with retries
    */
   private request<T>(send: (client: ModbusRTU) => Promise<T>): Promise<T> {
-    return this.mutex.runExclusive(async () => {
-      await this.lastRequest.waitBefore(this.slaveId, this.interDeviceDelay)
-      try {
-        return await withRetry(
-          () =>
-            this.connection.run(async (client) => {
-              client.setID(this.slaveId)
-              return send(client)
-            }),
-          this.maxRetries,
-          this.logger,
-          this.retryDelay
-        )
-      } finally {
-        this.lastRequest.ended(this.slaveId)
-      }
-    })
+    return this.lastRequest.run(
+      this.slaveId,
+      () =>
+        this.connection.run(async (client) => {
+          client.setID(this.slaveId)
+          return send(client)
+        }),
+      (watchedSend) =>
+        this.mutex.runExclusive(async () => {
+          await this.lastRequest.waitBefore(this.slaveId, this.interDeviceDelay)
+          try {
+            return await withRetry(watchedSend, this.maxRetries, this.logger, this.retryDelay)
+          } finally {
+            this.lastRequest.ended(this.slaveId)
+          }
+        })
+    )
   }
 }
