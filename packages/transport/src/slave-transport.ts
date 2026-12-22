@@ -98,7 +98,8 @@ export class SlaveTransport implements Transport {
   async writeSingleRegister(address: number, value: number): Promise<void> {
     return this.request(async (client) => {
       const echo = await client.writeRegister(address, value)
-      checkWriteEcho(address, value, echo.address, echo.value)
+      // modbus-serial sends only the integer part
+      checkWriteEcho(address, Math.trunc(value), echo.address, echo.value)
     })
   }
 

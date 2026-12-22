@@ -82,7 +82,8 @@ export function createModbusTransport(
     async writeSingleRegister(address: number, value: number): Promise<void> {
       return request('writeSingleRegister', address, value, async (modbus) => {
         const echo = await modbus.writeRegister(address, value)
-        checkWriteEcho(address, value, echo.address, echo.value)
+        // modbus-serial sends only the integer part
+        checkWriteEcho(address, Math.trunc(value), echo.address, echo.value)
       })
     },
 

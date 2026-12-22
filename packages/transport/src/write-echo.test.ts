@@ -28,9 +28,25 @@ describe.each(['direct', 'shared'])('%s transport', (kind) => {
       () => transport.writeMultipleRegisters(200, Buffer.alloc(4)),
       '200=2, got 200=1',
     ],
+    [
+      'register block address',
+      () => transport.writeMultipleRegisters(100, Buffer.alloc(2)),
+      '100=1, got 200=1',
+    ],
     ['coil state', () => transport.writeSingleCoil(200, true), '200=true, got 200=false'],
+    ['coil address', () => transport.writeSingleCoil(100, false), '100=false, got 200=false'],
     ['coil count', () => transport.writeMultipleCoils(200, Buffer.alloc(1)), '200=8, got 200=7'],
+    [
+      'coil block address',
+      () => transport.writeMultipleCoils(100, Buffer.alloc(1)),
+      '100=8, got 200=7',
+    ],
   ] as const)('rejects a wrong %s', async (_, write, message) => {
     await expect(write()).rejects.toThrow(message)
+  })
+
+  // Scaling can give a value like 9.000000000000002, which goes out as 9
+  test('accepts the echo of a value with a fraction', async () => {
+    await expect(transport.writeSingleRegister(100, 9.000000000000002)).resolves.toBeUndefined()
   })
 })
