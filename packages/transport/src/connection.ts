@@ -51,7 +51,9 @@ function closeClient(client: ModbusRTU, callback: () => void): void {
  */
 function dropOldBytes(client: ModbusRTU): void {
   const port: unknown = Reflect.get(client, '_port')
-  if (port instanceof EventEmitter && '_buffer' in port) port._buffer = Buffer.alloc(0)
+  if (port instanceof EventEmitter && Buffer.isBuffer(Reflect.get(port, '_buffer'))) {
+    Reflect.set(port, '_buffer', Buffer.alloc(0))
+  }
 }
 
 /** Marks ModbusConnection objects, the same for all copies of this package */

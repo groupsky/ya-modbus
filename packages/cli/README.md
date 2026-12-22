@@ -397,7 +397,7 @@ Use either `--port` (RTU) or `--host` (TCP), not both. The command fails with an
 
 - `--slave-id <id>` - Modbus slave ID (1-247). `read` and `write` use the driver's default address (`DEFAULT_CONFIG.defaultAddress`) when it is not given, and print `Using slave ID N (driver default)` on stderr. With `--host` (driver defaults apply only to serial/RTU), or when the driver has no default address, the option is required.
 - `--timeout <ms>` - Response timeout in milliseconds (default: 1000). With `--host`, also the longest time to open the TCP connection
-- `--attempts <n>` - Times each request is sent before it fails (default: 3). `1` sends it once, with no retry. A device that does not answer costs `attempts × timeout + (attempts - 1) × retry-delay` ms per request: 3.2 s with the defaults
+- `--attempts <n>` - Times each request is sent before it fails (default: 3). `1` sends it once, with no retry. A device that does not answer costs `attempts × timeout + (attempts - 1) × retry-delay` ms per request: 3.2 s with the defaults. On a serial port, the next request then waits one more `timeout`, so that a late reply cannot give it wrong values
 - `--retry-delay <ms>` - Pause between the attempts of a request in milliseconds (default: 100)
 - `--verbose` - Print each retry of a failed request on stderr, for example `Attempt 1 of 3 failed: Timed out (slave 1, FC03 read holding registers, address 0 (0x0000), count 2, timeout 1000 ms). Retrying in 100 ms`
 - `--driver <package>` - Driver package name or short name (for example `xymd1`)

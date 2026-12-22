@@ -253,7 +253,9 @@ const open: OpenClient = async () => {
 }
 
 const connection = new ModbusConnection(await open(), '/dev/ttyUSB0', open)
-const transport = createModbusTransport(connection)
+// 3 tries, no logger, default retry delay. The last argument is the timeout of the client: a
+// serial port needs it to keep late replies out of later requests. Leave it out for TCP.
+const transport = createModbusTransport(connection, 3, undefined, undefined, 1000)
 ```
 
 Without the `open` function, a lost connection works again only when you open the same client
