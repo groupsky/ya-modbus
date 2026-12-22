@@ -1,9 +1,11 @@
 import type { BaudRate, DataBits, Parity, StopBits, Transport } from '@ya-modbus/driver-types'
+import { Mutex } from 'async-mutex'
 import ModbusRTU from 'modbus-serial'
 
-import { configureClient, connectRTU } from './client-config.js'
+import { configureClient, connectRTU, DEFAULT_TIMEOUT_MS } from './client-config.js'
 import { ModbusConnection } from './connection.js'
 import { createModbusTransport } from './create-modbus-transport.js'
+import { MutexTransport } from './mutex-transport.js'
 import { formatSerialSettings, withRequestContext } from './request-context.js'
 import type { RetryLogger } from './retry.js'
 
@@ -67,7 +69,13 @@ export async function createRTUTransport(config: RTUConfig): Promise<Transport> 
 
   const connection = new ModbusConnection(await open(), config.port, open)
   return withRequestContext(
-    createModbusTransport(connection, config.maxRetries, config.logger, config.retryDelay),
+    new MutexTransport(
+      createModbusTransport(connection, config.maxRetries, config.logger, config.retryDelay, {
+        slaveId: config.slaveId,
+        timeout: config.timeout ?? DEFAULT_TIMEOUT_MS,
+      }),
+      new Mutex()
+    ),
     `${config.port} ${formatSerialSettings(config)}, slave ${config.slaveId}`
   )
 }

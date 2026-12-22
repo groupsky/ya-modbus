@@ -5,7 +5,7 @@ import type ModbusRTU from 'modbus-serial'
 import { checkLength } from './answer-length.js'
 import { toConnection, type ModbusConnection } from './connection.js'
 import { LastRequest } from './last-request.js'
-import { withRetry, type RetryLogger } from './retry.js'
+import type { RetryLogger } from './retry.js'
 
 /**
  * SlaveTransport wraps a shared ModbusRTU client with slave-specific addressing.
@@ -150,7 +150,8 @@ export class SlaveTransport implements Transport {
     return this.mutex.runExclusive(async () => {
       await this.lastRequest.waitBefore(this.slaveId, this.interDeviceDelay)
       try {
-        return await withRetry(
+        return await this.lastRequest.run(
+          this.slaveId,
           () =>
             this.connection.run(async (client) => {
               client.setID(this.slaveId)

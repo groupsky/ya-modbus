@@ -183,7 +183,7 @@ export class TransportManager {
     const entry = {
       connection,
       mutex: new Mutex(),
-      lastRequest: new LastRequest(),
+      lastRequest: new LastRequest(isRTU ? (config.timeout ?? DEFAULT_TIMEOUT_MS) : 0),
       config,
       isRTU,
       transports: new Set<Transport>(),

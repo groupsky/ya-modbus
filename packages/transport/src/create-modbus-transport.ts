@@ -3,6 +3,7 @@ import type ModbusRTU from 'modbus-serial'
 
 import { checkLength } from './answer-length.js'
 import { toConnection, type ModbusConnection } from './connection.js'
+import { LastRequest } from './last-request.js'
 import { formatRequest } from './request-context.js'
 import { withRetry, type RetryLogger } from './retry.js'
 
@@ -17,15 +18,19 @@ import { withRetry, type RetryLogger } from './retry.js'
  * @param maxRetries - Maximum retry attempts (default: 3, use 1 for discovery to disable retries)
  * @param logger - Optional callback to log retry attempts for debugging
  * @param retryDelay - Pause between attempts in milliseconds (default: 100)
+ * @param rtu - Slave and timeout for a dedicated serial connection
  * @returns Transport implementation
  */
 export function createModbusTransport(
   client: ModbusRTU | ModbusConnection,
   maxRetries: number = 3,
   logger?: RetryLogger,
-  retryDelay?: number
+  retryDelay?: number,
+  rtu?: { slaveId: number; timeout: number }
 ): Transport {
   const connection = toConnection(client)
+
+  const lastRequest = rtu && new LastRequest(rtu.timeout)
 
   function request<T>(
     method: Exclude<keyof Transport, 'close'>,
@@ -35,6 +40,14 @@ export function createModbusTransport(
   ): Promise<T> {
     const logRetry: RetryLogger | undefined =
       logger && ((attempt, error) => logger(attempt, error, formatRequest(method, address, value)))
+    if (rtu && lastRequest)
+      return lastRequest.run(
+        rtu.slaveId,
+        () => connection.run(send),
+        maxRetries,
+        logRetry,
+        retryDelay
+      )
     return withRetry(() => connection.run(send), maxRetries, logRetry, retryDelay)
   }
 
