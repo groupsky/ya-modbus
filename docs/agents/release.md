@@ -20,6 +20,8 @@ Conventional commit types determine version bump. SEE docs/agents/git.md for com
 
 ONLY changed packages (and their dependents) get a new version. Unchanged packages remain at current version.
 
+lerna writes the `CHANGELOG.md` files. Prettier ignores them (`.prettierignore`): NEVER format or edit them by hand.
+
 ## Publishing
 
 `lerna publish from-package` publishes every non-private package whose package.json version is not on npm yet. It runs in every release run, also when nothing was versioned. It is skipped when main moved on during the run; the run for the newer commit publishes.
