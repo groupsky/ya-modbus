@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.3.10](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-microsyst-sr04@0.3.9...@ya-modbus/driver-microsyst-sr04@0.3.10) (2026-12-23)
+
+### Bug Fixes
+
+* **driver-microsyst-sr04:** wait 25 ms before each request ([#907](https://github.com/groupsky/ya-modbus/issues/907)) ([2810c78](https://github.com/groupsky/ya-modbus/commit/2810c78e0c2b0f57a4df227dd8acf48992017247)), closes [#905](https://github.com/groupsky/ya-modbus/issues/905)
+
 ## [0.3.9](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-microsyst-sr04@0.3.8...@ya-modbus/driver-microsyst-sr04@0.3.9) (2026-12-23)
 
 **Note:** Version bump only for package @ya-modbus/driver-microsyst-sr04
