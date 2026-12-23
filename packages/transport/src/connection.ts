@@ -42,8 +42,12 @@ function closeClient(client: ModbusRTU, callback: () => void): void {
   if (port instanceof EventEmitter) port.on('error', () => undefined)
   client.close(callback)
   // TCP close only sends FIN. A silent peer can keep the socket open indefinitely.
+  tcpSocket(port)?.destroy()
+}
+
+function tcpSocket(port: unknown): Socket | undefined {
   const socket: unknown = port instanceof EventEmitter ? Reflect.get(port, '_client') : undefined
-  if (socket instanceof Socket) socket.destroy()
+  return socket instanceof Socket ? socket : undefined
 }
 
 /**
@@ -117,6 +121,7 @@ type ConnectionState =
 export class ModbusConnection {
   readonly [CONNECTION] = true
   private state: ConnectionState
+  private timeouts = 0
   private reopenDelay = REOPEN_DELAY_MS
   private reopenAt = 0
   private reopening: Promise<ModbusRTU> | undefined
@@ -184,11 +189,22 @@ export class ModbusConnection {
       dropOldBytes(client)
       const value = await Promise.race([request(client), lost])
       // The port works, so the next loss starts again with the shortest delay
+      this.timeouts = 0
       this.reopenDelay = REOPEN_DELAY_MS
       return value
     } catch (error) {
       // modbus-serial clears isOpen on some failures without an event (TCP socket errors)
-      if (!client.isOpen) this.lose(client, error)
+      if (!client.isOpen) {
+        this.lose(client, error)
+      } else {
+        const { errno, modbusCode } = normalizeModbusError(error)
+        // An exception from any slave proves that the gateway still answers.
+        if (modbusCode !== undefined) this.timeouts = 0
+        else if (errno === 'ETIMEDOUT' && tcpSocket(Reflect.get(client, '_port'))) {
+          this.timeouts++
+          if (this.timeouts === 10) this.lose(client, error)
+        }
+      }
       throw error
     } finally {
       this.inFlight.delete(rejectOnLoss)
@@ -233,6 +249,7 @@ export class ModbusConnection {
     // Ignore events from clients that were replaced, and repeated events
     if (client !== this.state.client || this.state.lostError !== undefined || this.closed) return
 
+    this.timeouts = 0
     const lostError = connectionLostError(this.target, cause)
     this.state = { client, lostError }
     this.delayReopen()
