@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 
-test('the local E2E runner rejects overlapping setup and cleanup', (t) => {
+test('the local E2E runner rejects overlapping setup and cleanup, and runs from any directory', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'ya-modbus-e2e-runner-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
 
@@ -32,10 +32,16 @@ test('the local E2E runner rejects overlapping setup and cleanup', (t) => {
     'bin/socat',
     'tests/e2e/setup/create-virtual-ports.sh',
     'tests/e2e/setup/cleanup.sh',
-    'tests/e2e/vendor/bats-core/bin/bats',
   ]) {
     fixture(path, '#!/usr/bin/env bash\nexit 0\n', 0o755)
   }
+
+  // The fixture paths in the tests are relative to tests/e2e
+  fixture(
+    'tests/e2e/vendor/bats-core/bin/bats',
+    '#!/usr/bin/env bash\necho "bats runs in $(pwd -P)"\n',
+    0o755
+  )
 
   fixture(
     'bin/docker',
@@ -74,6 +80,8 @@ esac
         PATH: `${join(root, 'bin')}:${process.env.PATH}`,
         PROBE: probe,
         RUNNER: runner,
+        // Shared by the nested runs only, so a real E2E run does not fail this test
+        YA_MODBUS_E2E_LOCK_FILE: join(root, 'e2e.lock'),
       },
       timeout: 5000,
     })
@@ -88,4 +96,5 @@ esac
   const next = run('disabled')
   assert.ifError(next.error)
   assert.equal(next.status, 0, next.stdout + next.stderr)
+  assert.ok(next.stdout.includes(`bats runs in ${realpathSync(join(root, 'tests/e2e'))}\n`))
 })
