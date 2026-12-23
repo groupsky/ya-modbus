@@ -616,7 +616,7 @@ The bridge publishes `online` or `offline` (plain text, not JSON) to `{topicPref
 
 A stop closes the devices first, and then the MQTT connection. It does not wait for the broker without end. When the bridge is not connected, it closes the connection at once. When it is connected but the broker does not answer, it cuts the connection after 2 seconds. The broker then publishes the last-will, unless it already got the clean disconnect. A second `SIGINT` or `SIGTERM` ends the CLI at once with exit code 1, without a clean stop. The same signal again in the first 0.3 seconds counts as the same signal, because under `npx` one Ctrl-C can arrive twice.
 
-The bridge also subscribes to this topic. After a power loss, the broker can publish the last-will of the old connection when the bridge is already running again. When the bridge gets an `offline` while it is running, it publishes `online` again. A broker with access rules must let the bridge read this topic. If it does not, the bridge logs an error and works without the correction.
+The bridge also subscribes to this topic. After a power loss, the broker can publish the last-will of the old connection when the bridge is already running again. When the bridge gets an `offline` while it is running, it publishes `online` again. A broker with access rules must let the bridge read this topic. If it does not, the bridge logs an error and works without the correction, but some brokers close the connection when a client subscribes to a topic that it must not read.
 
 Two bridges must not share one `topicPrefix`. They would write to the same status topic, and it would say `online` while one of them is stopped. Give each bridge its own `topicPrefix`.
 

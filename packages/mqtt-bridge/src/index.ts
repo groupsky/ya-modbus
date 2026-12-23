@@ -504,7 +504,14 @@ export function createBridge(
         const previous = subscriptions.get(fullTopic)
         subscriptions.set(fullTopic, handler)
 
-        client.subscribe(fullTopic, subscribeOptions, (error) => {
+        // The bridge has a subscription of its own on its status topic. Without `resubscribe`
+        // mqtt.js sends no second one, and the broker does not send the retained status.
+        const topics =
+          fullTopic === bridgeStatusTopic
+            ? { [fullTopic]: subscribeOptions, resubscribe: true }
+            : fullTopic
+
+        client.subscribe(topics, subscribeOptions, (error) => {
           if (error) {
             // Not after a stop, which forgot the subscriptions
             if (subscriptions.get(fullTopic) === handler) {
@@ -540,11 +547,13 @@ export function createBridge(
           return
         }
 
+        const handler = subscriptions.get(fullTopic)
         client.unsubscribe(fullTopic, (error) => {
           if (error) {
             reject(error)
           } else {
-            subscriptions.delete(fullTopic)
+            // Not the handler of a subscribe() that came before the answer of the broker
+            if (subscriptions.get(fullTopic) === handler) subscriptions.delete(fullTopic)
             resolve()
           }
         })

@@ -171,6 +171,24 @@ describe('Bridge availability', () => {
     expect(await readRetained(broker.url, 'modbus/bridge/status')).toBe('offline')
   })
 
+  test('a user of the bridge who subscribes to the bridge status gets the retained value', async () => {
+    const bridge = createBridge(createTestBridgeConfig(broker))
+    const subscribed = waitForSubscribe(broker, 'modbus/bridge/status')
+    await bridge.start()
+    try {
+      await subscribed
+      const status = new Promise<string>((resolve) => {
+        void bridge.subscribe('bridge/status', ({ payload, retain }) => {
+          if (retain) resolve(payload.toString())
+        })
+      })
+
+      expect(await withTimeout(status, 1000, 'No retained status')).toBe('online')
+    } finally {
+      await bridge.stop()
+    }
+  })
+
   test('a user of the bridge cannot turn the correction off with unsubscribe', async () => {
     const bridge = createBridge(createTestBridgeConfig(broker))
     const subscribed = waitForSubscribe(broker, 'modbus/bridge/status')
