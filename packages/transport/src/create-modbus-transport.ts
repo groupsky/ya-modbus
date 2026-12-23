@@ -21,6 +21,7 @@ import { checkRegisterValue, checkWriteEcho } from './write-echo.js'
  * @param retryDelay - Pause between attempts in milliseconds (default: 100)
  * @param rtuTimeout - Response timeout in milliseconds of a serial connection to one slave.
  *   With it, requests run one at a time, and wait after a timeout until no late reply can come.
+ * @param onLateReplyWait - Called after each of these waits, with its length in milliseconds
  * @returns Transport implementation
  */
 export function createModbusTransport(
@@ -28,11 +29,12 @@ export function createModbusTransport(
   maxRetries: number = 3,
   logger?: RetryLogger,
   retryDelay?: number,
-  rtuTimeout?: number
+  rtuTimeout?: number,
+  onLateReplyWait?: (ms: number) => void
 ): Transport {
   const connection = toConnection(client)
 
-  const lastRequest = new LastRequest(rtuTimeout)
+  const lastRequest = new LastRequest(rtuTimeout, onLateReplyWait)
 
   function request<T>(
     method: Exclude<keyof Transport, 'close'>,

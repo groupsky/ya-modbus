@@ -38,6 +38,12 @@ export interface RTUConfig {
    * devices that share a port through TransportManager.
    */
   interDeviceDelay?: number | undefined
+  /**
+   * Called when a request waited for a late reply, because an earlier request timed out, with
+   * the length of the wait in milliseconds. Subtract it to get the time of the request itself.
+   * Only for createTransport and createRTUTransport, not for TransportManager.
+   */
+  onLateReplyWait?: ((ms: number) => void) | undefined
 }
 
 /**
@@ -72,7 +78,8 @@ export async function createRTUTransport(config: RTUConfig): Promise<Transport> 
       config.maxRetries,
       config.logger,
       config.retryDelay,
-      config.timeout ?? DEFAULT_TIMEOUT_MS
+      config.timeout ?? DEFAULT_TIMEOUT_MS,
+      config.onLateReplyWait
     ),
     `${config.port} ${formatSerialSettings(config)}, slave ${config.slaveId}`
   )

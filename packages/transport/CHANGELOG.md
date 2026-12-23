@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.17.6](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.17.5...@ya-modbus/transport@0.17.6) (2026-12-23)
+
+### Bug Fixes
+
+* **device-profiler:** leave the wait for late replies out of the read time ([#913](https://github.com/groupsky/ya-modbus/issues/913)) ([6df8ad2](https://github.com/groupsky/ya-modbus/commit/6df8ad201bfae5e323ddaa60096c50be62036938)), closes [#896](https://github.com/groupsky/ya-modbus/issues/896) [#882](https://github.com/groupsky/ya-modbus/issues/882)
+
 ## [0.17.5](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.17.4...@ya-modbus/transport@0.17.5) (2026-12-23)
 
 ### Bug Fixes

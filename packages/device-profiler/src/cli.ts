@@ -36,6 +36,8 @@ export interface ProfileScanOptions {
   outputFile?: string
   /** Connection port (for JSON and YAML metadata) */
   port?: string
+  /** Total time in milliseconds that the transport has waited for late replies (see testRead) */
+  getWaitMs?: () => number
 }
 
 /**
@@ -80,6 +82,7 @@ export async function runProfileScan(options: ProfileScanOptions): Promise<void>
     format = 'table',
     outputFile,
     port,
+    getWaitMs,
   } = options
   const results: ScanResult[] = []
   const isTable = format === 'table'
@@ -97,6 +100,7 @@ export async function runProfileScan(options: ProfileScanOptions): Promise<void>
       startAddress,
       endAddress,
       ...(batchSize !== undefined && { batchSize }),
+      ...(getWaitMs !== undefined && { getWaitMs }),
       onProgress: (current, total) => {
         if (isTable) {
           const now = Date.now()
