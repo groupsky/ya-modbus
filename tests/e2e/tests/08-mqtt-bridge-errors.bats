@@ -67,7 +67,7 @@ JSON
   run timeout -k 5 20 node "$BRIDGE_BIN" run --config "$BATS_TEST_TMPDIR/config.json"
   assert_failure
   assert_output_contains "Error:"
-  assert_output_contains "JSON"
+  assert_output_contains "config file $BATS_TEST_TMPDIR/config.json is not valid JSON: "
   assert_output_not_contains "Bridge started successfully"
 }
 
