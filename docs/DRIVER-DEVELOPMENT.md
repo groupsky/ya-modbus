@@ -689,6 +689,5 @@ Study these for patterns and conventions.
 
 ## Support
 
-- **GitHub Issues**: Bug reports for SDK/tools
-- **GitHub Discussions**: Questions about driver development
+- **GitHub Issues**: Bug reports for SDK/tools, questions about driver development
 - **Examples**: Reference implementations in `packages/driver-*/`
