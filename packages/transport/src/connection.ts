@@ -135,7 +135,8 @@ type ConnectionState =
  * timeouts in a row. The next request then opens a new client without a delay.
  *
  * After close(), requests in flight and later requests reject at once with a
- * ConnectionClosedError. They are not retried.
+ * ConnectionClosedError. They are not retried. A connection that was already lost keeps its
+ * ConnectionLostError.
  *
  * A connection created with the error of a failed open (for example a USB serial
  * adapter that is not plugged in) starts lost in the same way.
@@ -199,8 +200,11 @@ export class ModbusConnection {
     const { state } = this
     // No await while the connection works, so the request starts at once
     const client = state.lostError === undefined ? state.client : await this.reopen(state.lostError)
-    // The owner of the client can open it again after close()
-    if (this.closed && !client.isOpen) throw connectionClosedError(this.target)
+    // A TCP client is still open for a moment while it closes. After that, the owner of the client
+    // can open it again.
+    if (this.closing !== undefined || (this.closed && !client.isOpen)) {
+      throw connectionClosedError(this.target)
+    }
 
     // Assigned at once: the promise executor runs synchronously
     let rejectInFlight!: (error: ModbusError) => void

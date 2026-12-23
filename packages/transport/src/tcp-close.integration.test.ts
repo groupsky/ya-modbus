@@ -38,19 +38,29 @@ test('both closes finish after idle timeout even when the TCP peer never ends it
   }
 })
 
-test('a request to a silent device rejects at once when its transport is closed', async () => {
+test('requests to a silent device reject at once when their transport is closed', async () => {
   const server = createServer()
   server.listen(0, 'localhost')
   await once(server, 'listening')
   const { port, address } = server.address() as AddressInfo
   try {
     const received = once(server, 'connection').then(([socket]) => once(socket as Socket, 'data'))
-    const transport = await createTCPTransport({ host: address, port, slaveId: 1, timeout: 1000 })
+    const transport = await createTCPTransport({
+      host: address,
+      port,
+      slaveId: 1,
+      timeout: 1000,
+      maxRetries: 1, // A retry after a timeout would hide a request that did not reject at once
+    })
     const request = transport.readHoldingRegisters(0, 1)
     const error = request.catch((reason: unknown) => reason)
     await received
-    await transport.close()
+    const closed = transport.close()
+    // The socket is still open here
+    const later = transport.readHoldingRegisters(0, 1).catch((reason: unknown) => reason)
     expect(await error).toMatchObject({ name: 'ConnectionClosedError' })
+    expect(await later).toMatchObject({ name: 'ConnectionClosedError' })
+    await closed
   } finally {
     server.close()
   }
