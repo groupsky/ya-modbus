@@ -264,6 +264,32 @@ describe('Bridge stop while the broker is away or does not answer', () => {
     await bridge.stop()
   })
 
+  test('a start during the stop waits for the stop', async () => {
+    const bridge = createBridge(proxyConfig())
+    await bridge.start()
+
+    const stopped = bridge.stop()
+    await bridge.start()
+    await stopped
+
+    expect(bridge.getStatus()).toMatchObject({ state: 'running', mqttConnected: true })
+    expect(proxy.openSockets()).toBe(1)
+    await bridge.stop()
+    await waitUntil(() => proxy.openSockets() === 0, 'the socket to close')
+  })
+
+  test('a driver that fails to unload does not leave the MQTT client open', async () => {
+    const { bridge, mockDriver } = bridgeWithDriver()
+    await bridge.start()
+    await bridge.addDevice(DEVICE)
+    mockDriver.destroy = jest.fn(() => Promise.reject(new Error('destroy failed')))
+
+    await expect(bridge.stop()).rejects.toThrow('destroy failed')
+
+    expect(bridge.getStatus()).toMatchObject({ state: 'stopped', mqttConnected: false })
+    await waitUntil(() => proxy.openSockets() === 0, 'the socket to close')
+  })
+
   test('a clean stop publishes offline before the disconnect', async () => {
     const bridge = createBridge(proxyConfig())
     const online = waitForPublish(broker, 'modbus/bridge/status')

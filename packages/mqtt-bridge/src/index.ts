@@ -267,29 +267,38 @@ export function createBridge(
     pollingScheduler.stop()
     statsTimer.stop()
 
-    // Cleanup device manager (unloads drivers)
-    await deviceManager.clear()
+    try {
+      // Cleanup device manager (unloads drivers)
+      await deviceManager.clear()
 
-    // Close all transports managed by the transport manager
-    await driverLoader.closeAllTransports()
+      // Close all transports managed by the transport manager
+      await driverLoader.closeAllTransports()
+    } finally {
+      // Also after a failed start, which leaves no client
+      subscriptions.clear()
 
-    // Also after a failed start, which leaves no client
-    subscriptions.clear()
-
-    if (client) {
-      // A clean stop sends no last-will. The broker gets this message before the disconnect.
-      if (client.connected) publishBridgeStatus('offline')
-      await closeMqttClient(client)
-      client = null
-    }
-    status = {
-      state: 'stopped',
-      timestamp: Date.now(),
+      // Also when a driver fails to unload, or the client connects again and again
+      if (client) {
+        // A clean stop sends no last-will. The broker gets this message before the disconnect.
+        if (client.connected) publishBridgeStatus('offline')
+        await closeMqttClient(client)
+        client = null
+      }
+      status = {
+        state: 'stopped',
+        timestamp: Date.now(),
+      }
     }
   }
 
   const bridge: MqttBridge = {
     start() {
+      // A stop that still runs would close the new client instead of its own
+      if (runningStop) {
+        const startNow = (): Promise<void> => bridge.start()
+        return runningStop.then(startNow, startNow)
+      }
+
       return new Promise<void>((resolve, reject) => {
         stopping = false
         status = {
@@ -388,6 +397,8 @@ export function createBridge(
         })
 
         client.on('message', (topic, payload, packet) => {
+          if (!isActive()) return
+
           const handler = subscriptions.get(topic)
           if (handler) {
             const message: MqttMessage = {
