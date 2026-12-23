@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.17.3](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.17.2...@ya-modbus/transport@0.17.3) (2026-12-23)
+
+### Bug Fixes
+
+* **transport:** reopen silent TCP connections after ten timeouts ([#904](https://github.com/groupsky/ya-modbus/issues/904)) ([486687d](https://github.com/groupsky/ya-modbus/commit/486687de4fd2572f3781194a7aeb933ca80d904d)), closes [#887](https://github.com/groupsky/ya-modbus/issues/887)
+
 ## [0.17.2](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.17.1...@ya-modbus/transport@0.17.2) (2026-12-23)
 
 ### Bug Fixes
