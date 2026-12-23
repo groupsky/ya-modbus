@@ -163,6 +163,18 @@ ya-modbus write \
   --verify
 ```
 
+**Accepted values** depend on the type of the data point:
+
+| Type      | Accepted                                                              |
+| --------- | --------------------------------------------------------------------- |
+| `boolean` | `true`, `false`, `1` or `0`, in upper or lower case                   |
+| `integer` | Digits with an optional sign: `42`, `-10`                             |
+| `float`   | A number with a decimal point, optionally an exponent: `21.5`, `1e-3` |
+| `enum`    | A key of the enum, as the driver lists it: `1`, `24h`                 |
+| `string`  | Any text                                                              |
+
+Any other value is an error with exit code 1, and nothing is written.
+
 ### Discover Devices
 
 **Automatic device discovery** scans a serial port to find Modbus RTU devices by testing different slave IDs and connection parameters.

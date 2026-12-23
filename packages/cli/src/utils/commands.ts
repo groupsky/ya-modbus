@@ -148,27 +148,59 @@ export function floatsEqual(
   return relativeError < relativeEpsilon
 }
 
+/** A whole number, for example 42 or -10 */
+const INTEGER = /^[+-]?\d+$/
+
+/** A decimal number with a point, optionally with an exponent, for example -2.5 or 1e-3 */
+const FLOAT = /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i
+
 /**
  * Parse value string based on data point type
+ *
+ * @param valueStr - Text that the user typed
+ * @param dataPoint - Data point to write
+ * @returns Value for the driver
+ * @throws Error if the text is not exactly a value of the type. A guess would write another
+ *   value to the device than the one typed.
  */
 export function parseValue(valueStr: string, dataPoint: DataPoint): unknown {
-  switch (dataPoint.type) {
-    case 'float':
-      return parseFloat(valueStr)
+  const invalid = (hint: string): Error =>
+    new Error(`Invalid value for ${dataPoint.id} (${dataPoint.type}): "${valueStr}". ${hint}`)
 
-    case 'integer':
-      return parseInt(valueStr, 10)
+  switch (dataPoint.type) {
+    case 'float': {
+      const value = FLOAT.test(valueStr) ? Number(valueStr) : NaN
+      if (!Number.isFinite(value)) throw invalid('Use a number with a decimal point, such as 21.5')
+      return value
+    }
+
+    case 'integer': {
+      const value = INTEGER.test(valueStr) ? Number(valueStr) : NaN
+      // A larger number would be rounded
+      if (!Number.isSafeInteger(value)) throw invalid('Use a whole number, such as 42')
+      return value
+    }
 
     case 'boolean':
-      return valueStr.toLowerCase() === 'true' || valueStr === '1'
-
-    case 'string':
-      return valueStr
+      switch (valueStr.toLowerCase()) {
+        case 'true':
+        case '1':
+          return true
+        case 'false':
+        case '0':
+          return false
+        default:
+          throw invalid('Use true, false, 1 or 0')
+      }
 
     case 'enum': {
-      // Try to parse as number first, otherwise use string
-      const num = parseInt(valueStr, 10)
-      return isNaN(num) ? valueStr : num
+      const { enumValues } = dataPoint
+      if (enumValues && !Object.hasOwn(enumValues, valueStr)) {
+        throw invalid(`Valid values: ${Object.keys(enumValues).join(', ')}`)
+      }
+      // Drivers get a whole-number key as a number, and any other key as text
+      const value = Number(valueStr)
+      return Number.isSafeInteger(value) && String(value) === valueStr ? value : valueStr
     }
 
     default:
