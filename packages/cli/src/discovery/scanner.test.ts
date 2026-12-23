@@ -679,6 +679,26 @@ describe('scanForDevices', () => {
   })
 
   describe('delay logic', () => {
+    // Fake timers also control Date.now(), so the measured time is exact
+    beforeEach(() => {
+      jest.useFakeTimers()
+    })
+
+    afterEach(() => {
+      jest.useRealTimers()
+    })
+
+    /** Scan and return how long it took, in milliseconds */
+    const timeScan = async (
+      generatorOptions: GeneratorOptions,
+      scanOptions: ScanOptions
+    ): Promise<number> => {
+      const start = Date.now()
+      const scan = scanForDevices(generatorOptions, scanOptions).then(() => Date.now() - start)
+      await jest.runAllTimersAsync()
+      return scan
+    }
+
     test('waits delay after finding device when continuing scan', async () => {
       const mockIdentify = identifyDevice as jest.MockedFunction<typeof identifyDevice>
 
@@ -708,12 +728,11 @@ describe('scanForDevices', () => {
         maxDevices: 0, // Continue scan after finding device
       }
 
-      const start = Date.now()
-      await scanForDevices(generatorOptions, scanOptions)
-      const elapsed = Date.now() - start
+      const elapsed = await timeScan(generatorOptions, scanOptions)
 
-      // Should have waited at least 50ms after finding device
-      expect(elapsed).toBeGreaterThanOrEqual(50)
+      // 50ms after the device at slave 1. No wait after slaves 2 and 3: the timeout of 1000ms is
+      // longer than the delay.
+      expect(elapsed).toBe(50)
     })
 
     test('does not wait delay after finding device when maxDevices reached', async () => {
@@ -742,12 +761,10 @@ describe('scanForDevices', () => {
         maxDevices: 1, // Stop after first device
       }
 
-      const start = Date.now()
-      await scanForDevices(generatorOptions, scanOptions)
-      const elapsed = Date.now() - start
+      const elapsed = await timeScan(generatorOptions, scanOptions)
 
       // Should NOT have waited the 200ms delay (stopped immediately)
-      expect(elapsed).toBeLessThan(200)
+      expect(elapsed).toBe(0)
     })
 
     test('waits remainder of delay when timeout < delay and no response', async () => {
@@ -776,12 +793,10 @@ describe('scanForDevices', () => {
         delayMs: 50, // Delay > timeout
       }
 
-      const start = Date.now()
-      await scanForDevices(generatorOptions, scanOptions)
-      const elapsed = Date.now() - start
+      const elapsed = await timeScan(generatorOptions, scanOptions)
 
-      // Should have waited at least (50ms - 10ms) × 2 tests = 80ms
-      expect(elapsed).toBeGreaterThanOrEqual(80)
+      // (50ms - 10ms) × 2 tests = 80ms
+      expect(elapsed).toBe(80)
     })
 
     test('waits remainder of delay when identifyDevice throws error and delay > timeout', async () => {
@@ -807,13 +822,11 @@ describe('scanForDevices', () => {
         delayMs: 50, // Delay > timeout
       }
 
-      const start = Date.now()
-      await scanForDevices(generatorOptions, scanOptions)
-      const elapsed = Date.now() - start
+      const elapsed = await timeScan(generatorOptions, scanOptions)
 
-      // Should have waited at least (50ms - 10ms) × 2 tests = 80ms
+      // (50ms - 10ms) × 2 tests = 80ms
       // Even though identifyDevice throws error, we still wait the remainder
-      expect(elapsed).toBeGreaterThanOrEqual(80)
+      expect(elapsed).toBe(80)
     })
   })
 })

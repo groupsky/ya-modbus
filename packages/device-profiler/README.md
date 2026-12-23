@@ -168,7 +168,7 @@ The JSON output includes:
   - `type` (string): Register type (`"holding"` or `"input"`)
   - `success` (boolean): Whether the read succeeded
   - `value` (number | null): 16-bit register value (0-65535) or `null` if failed
-  - `timing` (number): Read operation duration in milliseconds
+  - `timing` (number): Read operation duration in milliseconds, with its retries. On a serial port, the wait for late replies after an earlier timeout is not included
   - `error` (string, optional): Error message (only present when `success=false`)
   - `errorType` (string, optional): Error classification (only present when `success=false`)
     - `"timeout"`: Device did not respond within timeout period
@@ -179,7 +179,7 @@ The JSON output includes:
   - `total` (number): Total registers scanned
   - `successful` (number): Number of successful reads
   - `failed` (number): Number of failed reads
-  - `totalTimeMs` (number): Total scan duration in milliseconds
+  - `totalTimeMs` (number): Sum of the `timing` values in milliseconds
   - `averageTimeMs` (number): Average read time per register in milliseconds
 
 #### JSON Example

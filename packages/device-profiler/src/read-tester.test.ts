@@ -5,7 +5,7 @@ import { testRead, RegisterType } from './read-tester.js'
 
 describe('testRead', () => {
   describe('successful reads', () => {
-    it('should read holding register and measure timing', async () => {
+    it('should read holding register', async () => {
       const mockTransport: Transport = {
         readHoldingRegisters: jest.fn().mockResolvedValue(Buffer.from([0x01, 0x02])),
       } as unknown as Transport
@@ -14,14 +14,12 @@ describe('testRead', () => {
 
       expect(result.success).toBe(true)
       expect(result.data).toEqual(Buffer.from([0x01, 0x02]))
-      expect(result.timing).toBeGreaterThanOrEqual(0)
-      expect(result.timing).toBeLessThan(1000)
       expect(result.error).toBeUndefined()
       expect(result.errorType).toBeUndefined()
       expect(mockTransport.readHoldingRegisters).toHaveBeenCalledWith(100, 1)
     })
 
-    it('should read input register and measure timing', async () => {
+    it('should read input register', async () => {
       const mockTransport: Transport = {
         readInputRegisters: jest.fn().mockResolvedValue(Buffer.from([0xab, 0xcd])),
       } as unknown as Transport
@@ -30,7 +28,6 @@ describe('testRead', () => {
 
       expect(result.success).toBe(true)
       expect(result.data).toEqual(Buffer.from([0xab, 0xcd]))
-      expect(result.timing).toBeGreaterThanOrEqual(0)
       expect(result.error).toBeUndefined()
       expect(result.errorType).toBeUndefined()
       expect(mockTransport.readInputRegisters).toHaveBeenCalledWith(200, 1)
@@ -59,7 +56,6 @@ describe('testRead', () => {
 
       expect(result.success).toBe(false)
       expect(result.data).toBeUndefined()
-      expect(result.timing).toBeGreaterThanOrEqual(0)
       expect(result.error).toBe('Timed out')
       expect(result.errorType).toBe(ErrorType.Timeout)
     })
@@ -106,30 +102,46 @@ describe('testRead', () => {
   })
 
   describe('timing measurement', () => {
-    it('should measure timing even for fast operations', async () => {
-      const mockTransport: Transport = {
-        readHoldingRegisters: jest.fn().mockResolvedValue(Buffer.from([0x00, 0x00])),
-      } as unknown as Transport
-
-      const result = await testRead(mockTransport, RegisterType.Holding, 0, 1)
-
-      expect(result.timing).toBeGreaterThanOrEqual(0)
-      expect(typeof result.timing).toBe('number')
+    // Fake timers also control performance.now(), so the measured time is exact
+    beforeEach(() => {
+      jest.useFakeTimers()
     })
 
-    it('should measure timing for failed operations', async () => {
-      const mockTransport: Transport = {
-        readInputRegisters: jest.fn().mockImplementation(() => {
-          return new Promise((_, reject) => {
-            setTimeout(() => reject(new Error('Timeout')), 10)
-          })
-        }),
+    afterEach(() => {
+      jest.useRealTimers()
+    })
+
+    const after = async <T>(ms: number, finish: () => T): Promise<T> => {
+      await new Promise((resolve) => setTimeout(resolve, ms))
+      return finish()
+    }
+
+    it.each([
+      { name: 'a read that answers at once', ms: 0 },
+      { name: 'a slow read', ms: 10 },
+    ])('should measure the time of $name', async ({ ms }) => {
+      const mockTransport = {
+        readHoldingRegisters: () => after(ms, () => Buffer.from([0x00, 0x00])),
       } as unknown as Transport
 
-      const result = await testRead(mockTransport, RegisterType.Input, 100, 1)
+      const reading = testRead(mockTransport, RegisterType.Holding, 0, 1)
+      await jest.runAllTimersAsync()
 
-      expect(result.success).toBe(false)
-      expect(result.timing).toBeGreaterThanOrEqual(9)
+      expect(await reading).toMatchObject({ success: true, timing: ms })
+    })
+
+    it('should measure the time of a failed read', async () => {
+      const mockTransport = {
+        readInputRegisters: () =>
+          after(10, () => {
+            throw new Error('Timeout')
+          }),
+      } as unknown as Transport
+
+      const reading = testRead(mockTransport, RegisterType.Input, 100, 1)
+      await jest.runAllTimersAsync()
+
+      expect(await reading).toMatchObject({ success: false, timing: 10 })
     })
   })
 
