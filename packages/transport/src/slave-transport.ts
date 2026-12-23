@@ -6,7 +6,7 @@ import { checkLength } from './answer-length.js'
 import { toConnection, type ModbusConnection } from './connection.js'
 import { LastRequest } from './last-request.js'
 import { withRetry, type RetryLogger } from './retry.js'
-import { checkWriteEcho } from './write-echo.js'
+import { checkRegisterValue, checkWriteEcho } from './write-echo.js'
 
 /**
  * SlaveTransport wraps a shared ModbusRTU client with slave-specific addressing.
@@ -96,6 +96,7 @@ export class SlaveTransport implements Transport {
   }
 
   async writeSingleRegister(address: number, value: number): Promise<void> {
+    checkRegisterValue(address, value)
     return this.request(async (client) => {
       const echo = await client.writeRegister(address, value)
       // modbus-serial sends only the integer part

@@ -99,6 +99,52 @@ test('closes a client again that its owner opened again after a close', async ()
   expect(client.close).toHaveBeenCalledTimes(2)
 })
 
+// The request waited for its full timeout and said 'Timed out', so the device looked broken
+test.each([
+  {
+    transport: 'createModbusTransport',
+    create: (connection: ModbusConnection): Transport => createModbusTransport(connection),
+  },
+  {
+    transport: 'SlaveTransport',
+    create: (connection: ModbusConnection): Transport =>
+      new SlaveTransport(1, connection, new Mutex()),
+  },
+])('$transport: close() rejects a request in flight at once, with no retry', async ({ create }) => {
+  const client = Object.assign(createClient(), { setID: jest.fn() })
+  jest.mocked(client.close).mockImplementation((callback) => {
+    client.isOpen = false
+    ;(callback as () => void)()
+  })
+  jest.mocked(client.readHoldingRegisters).mockReturnValue(new Promise(() => undefined))
+  const setTimeoutSpy = jest.spyOn(global, 'setTimeout')
+  const transport = create(new ModbusConnection(client, '/dev/ttyUSB0', jest.fn()))
+  const closed = {
+    name: 'ConnectionClosedError',
+    message: 'Connection to /dev/ttyUSB0 was closed',
+  }
+
+  const request = transport.readHoldingRegisters(0, 1)
+  await new Promise(setImmediate)
+  await Promise.all([expect(request).rejects.toMatchObject(closed), transport.close()])
+
+  await expect(transport.readHoldingRegisters(0, 1)).rejects.toMatchObject(closed)
+  expect(client.readHoldingRegisters).toHaveBeenCalledTimes(1)
+  expect(setTimeoutSpy).not.toHaveBeenCalled()
+})
+
+test('works again after a close when its owner opens the client again', async () => {
+  const client = createClient()
+  const connection = new ModbusConnection(client)
+
+  await connection.close()
+  client.isOpen = false
+  await expect(connection.run(read)).rejects.toThrow('Connection was closed')
+
+  client.isOpen = true
+  await expect(connection.run(read)).resolves.toEqual(Buffer.from([0, 1]))
+})
+
 test('works again with a client that its owner opens again', async () => {
   const client = createClient()
   const connection = new ModbusConnection(client)

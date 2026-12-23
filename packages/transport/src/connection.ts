@@ -7,7 +7,7 @@ import { Socket } from 'node:net'
 
 import type ModbusRTU from 'modbus-serial'
 
-import { normalizeModbusError, type ModbusError } from './normalize-error.js'
+import { CONNECTION_CLOSED, normalizeModbusError, type ModbusError } from './normalize-error.js'
 
 /** Delay before the first attempt to reopen a lost connection, in milliseconds */
 export const REOPEN_DELAY_MS = 1000
@@ -67,6 +67,19 @@ function dropOldBytes(client: ModbusRTU): void {
   }
 }
 
+/**
+ * Error for a request on a connection that was closed with close()
+ *
+ * @param target - Port path or host:port
+ */
+function connectionClosedError(target: string | undefined): ModbusError {
+  const error: ModbusError = new Error(
+    `Connection ${target === undefined ? '' : `to ${target} `}was closed`
+  )
+  error.name = CONNECTION_CLOSED
+  return error
+}
+
 /** Marks ModbusConnection objects, the same for all copies of this package */
 const CONNECTION = Symbol.for('@ya-modbus/transport/ModbusConnection')
 
@@ -120,6 +133,10 @@ type ConnectionState =
  *
  * A TCP connection with an `open` function is also lost after MAX_TCP_TIMEOUTS request
  * timeouts in a row. The next request then opens a new client without a delay.
+ *
+ * After close(), requests in flight and later requests reject at once with a
+ * ConnectionClosedError. They are not retried. A connection that was already lost keeps its
+ * ConnectionLostError.
  *
  * A connection created with the error of a failed open (for example a USB serial
  * adapter that is not plugged in) starts lost in the same way.
@@ -177,23 +194,29 @@ export class ModbusConnection {
    * @param request - Request to run
    * @returns Result of the request
    * @throws ConnectionLostError when the connection is lost before or during the request
+   * @throws ConnectionClosedError when the connection is closed before or during the request
    */
   async run<T>(request: (client: ModbusRTU) => Promise<T>): Promise<T> {
     const { state } = this
     // No await while the connection works, so the request starts at once
     const client = state.lostError === undefined ? state.client : await this.reopen(state.lostError)
+    // A TCP client is still open for a moment while it closes. After that, the owner of the client
+    // can open it again.
+    if (this.closing !== undefined || (this.closed && !client.isOpen)) {
+      throw connectionClosedError(this.target)
+    }
 
     // Assigned at once: the promise executor runs synchronously
-    let rejectOnLoss!: (error: ModbusError) => void
-    const lost = new Promise<never>((_resolve, reject) => {
-      rejectOnLoss = reject
+    let rejectInFlight!: (error: ModbusError) => void
+    const aborted = new Promise<never>((_resolve, reject) => {
+      rejectInFlight = reject
     })
     // Handled here too, in case request() throws before Promise.race() listens
-    lost.catch(() => undefined)
-    this.inFlight.add(rejectOnLoss)
+    aborted.catch(() => undefined)
+    this.inFlight.add(rejectInFlight)
     try {
       dropOldBytes(client)
-      const value = await Promise.race([request(client), lost])
+      const value = await Promise.race([request(client), aborted])
       // The port works, so the next loss starts again with the shortest delay
       this.timeouts = 0
       this.reopenDelay = REOPEN_DELAY_MS
@@ -207,13 +230,13 @@ export class ModbusConnection {
       }
       throw error
     } finally {
-      this.inFlight.delete(rejectOnLoss)
+      this.inFlight.delete(rejectInFlight)
     }
   }
 
   /**
-   * Close the client and stop reopening it. Resolves when the port is closed, also when a
-   * request was opening it again.
+   * Close the client and stop reopening it. Requests in flight reject at once. Resolves when
+   * the port is closed, also when a request was opening it again.
    */
   close(): Promise<void> {
     // The TCP port stores only one close callback. Share it across callers while it runs. The
@@ -225,6 +248,10 @@ export class ModbusConnection {
 
   private async closeOnce(): Promise<void> {
     this.closed = true
+    if (this.inFlight.size > 0) {
+      const error = connectionClosedError(this.target)
+      for (const reject of this.inFlight) reject(error)
+    }
     // A client that opens now is closed at once (see openClient)
     if (this.reopening) await this.reopening.catch(() => undefined)
     const { state } = this
