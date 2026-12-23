@@ -1,5 +1,7 @@
 # Device Emulator Implementation Plan
 
+> **Old plan, not a usage guide.** The CLI options, the configuration format and the features in this file differ from the package. For current usage, read the [README](../README.md) or run `ya-modbus-emulator --help`.
+
 ## Overview
 
 Implement `@ya-modbus/emulator` package - a software Modbus device emulator that simulates realistic device behaviors for testing device drivers without physical hardware.
@@ -963,7 +965,7 @@ npm install -g @ya-modbus/emulator
 
 ```bash
 # Start emulator with single device on TCP
-ya-modbus-emulator --transport tcp --port 5502 --slave-id 1
+ya-modbus-emulator --transport tcp --host 127.0.0.1 --port 5502 --slave-id 1
 
 # Start emulator with RTU transport
 ya-modbus-emulator --transport rtu --port /dev/pts/10 --baud-rate 9600 --slave-id 1
@@ -979,31 +981,19 @@ ya-modbus-emulator --config devices.yaml --verbose
 
 ```
 Options:
-  -V, --version                    Output version number
-  -h, --help                       Display help
-
-Transport:
-  -t, --transport <type>           Transport type: tcp|rtu (required)
-  -p, --port <port>                TCP port number or serial port path (required)
-  -H, --host <host>                TCP host address (default: "0.0.0.0")
-  --baud-rate <rate>               Serial baud rate (default: 9600)
-  --parity <type>                  Serial parity: none|even|odd (default: "none")
-  --data-bits <bits>               Serial data bits: 7|8 (default: 8)
-  --stop-bits <bits>               Serial stop bits: 1|2 (default: 1)
-
-Device:
-  -s, --slave-id <id>              Slave ID (1-247, required if no config file)
-  -c, --config <file>              Device configuration file (YAML/JSON)
-
-Behavior:
-  --timing-delay <ms>              Processing delay in ms
-  --timeout-rate <rate>            Timeout probability 0-1 (e.g., 0.05 = 5%)
-  --error-rate <rate>              CRC error probability 0-1
-
-Other:
-  -v, --verbose                    Enable verbose logging
-  -q, --quiet                      Suppress all output except errors
-  --log-requests                   Log all Modbus requests/responses
+  -V, --version           output the version number
+  -c, --config <file>     Configuration file (YAML or JSON)
+  -t, --transport <type>  Transport type: tcp|rtu|memory
+  -p, --port <port>       TCP port number or serial port path
+  -H, --host <host>       TCP bind host (required with --transport tcp when
+                          using flags)
+  -b, --baud-rate <rate>  Serial baud rate (default: 9600)
+  --parity <type>         Serial parity: none|even|odd (default: none)
+  --no-lock               Disable serial port locking (enabled by default)
+  -s, --slave-id <id>     Slave ID (required if no config file)
+  -v, --verbose           Enable verbose logging
+  -q, --quiet             Suppress all output except errors
+  -h, --help              display help for command
 ```
 
 ### Configuration File Format
