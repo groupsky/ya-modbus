@@ -4,6 +4,7 @@ import { DeviceManager, type DeviceStatusUpdate } from './device-manager.js'
 import { createStatsTimer, DeviceStats } from './device-stats.js'
 import { parseWriteValues, WriteError } from './device-writes.js'
 import { DriverLoader } from './driver-loader.js'
+import { closeMqttClient } from './mqtt-close.js'
 import { DEFAULT_MAX_RETRIES, PollingScheduler } from './polling-scheduler.js'
 import { PublishFilter } from './publish-filter.js'
 import type {
@@ -60,10 +61,15 @@ export function createBridge(
   }
 
   let client: mqtt.MqttClient | null = null
+  // From the call of stop() until the next start()
+  let stopping = false
+  // The stop that runs now. Another call of stop() waits for it too.
+  let runningStop: Promise<void> | undefined
+  // Rejects a start() that still waits for its first connect
+  let cancelStart: (() => void) | undefined
   const topicPrefix = config.topicPrefix ?? 'modbus'
   // Retained 'online' or 'offline'. QoS 0 like the other messages: a QoS 1 message that is not
-  // acknowledged yet makes client.end() wait, and a second stop() at the same time removes the
-  // listener it waits for.
+  // acknowledged yet makes the stop wait.
   const bridgeStatusTopic = `${topicPrefix}/bridge/status`
   const publishBridgeStatus = (value: 'online' | 'offline'): void => {
     client?.publish(bridgeStatusTopic, value, { qos: 0, retain: true }, (error) => {
@@ -249,9 +255,51 @@ export function createBridge(
     })
   }
 
+  const stopBridge = async (): Promise<void> => {
+    stopping = true
+    cancelStart?.()
+    status = {
+      state: 'stopping',
+      timestamp: Date.now(),
+    }
+
+    // Stop polling first
+    pollingScheduler.stop()
+    statsTimer.stop()
+
+    try {
+      // Cleanup device manager (unloads drivers)
+      await deviceManager.clear()
+
+      // Close all transports managed by the transport manager
+      await driverLoader.closeAllTransports()
+    } finally {
+      // Also after a failed start, which leaves no client
+      subscriptions.clear()
+
+      // Also when a driver fails to unload, or the client connects again and again
+      if (client) {
+        // A clean stop sends no last-will. The broker gets this message before the disconnect.
+        if (client.connected) publishBridgeStatus('offline')
+        await closeMqttClient(client)
+        client = null
+      }
+      status = {
+        state: 'stopped',
+        timestamp: Date.now(),
+      }
+    }
+  }
+
   const bridge: MqttBridge = {
     start() {
+      // A stop that still runs would close the new client instead of its own
+      if (runningStop) {
+        return Promise.reject(new Error('The bridge is still stopping, wait for stop() first'))
+      }
+
       return new Promise<void>((resolve, reject) => {
+        stopping = false
         status = {
           state: 'starting',
           timestamp: Date.now(),
@@ -276,14 +324,22 @@ export function createBridge(
           mqttOptions.password = config.mqtt.password
         }
 
-        client = mqtt.connect(config.mqtt.url, mqttOptions)
+        const mqttClient = mqtt.connect(config.mqtt.url, mqttOptions)
+        client = mqttClient
+        // The client can still connect or fail while the bridge stops, and after that
+        const isActive = (): boolean => client === mqttClient && !stopping
 
         // Write topics of the devices that were added before the start
         for (const topic of subscriptions.keys()) subscribeOnClient(topic)
 
         let isInitialConnection = true
+        cancelStart = () => {
+          if (isInitialConnection) reject(new Error('The bridge was stopped before it connected'))
+        }
 
         client.on('connect', () => {
+          if (!isActive()) return
+
           status = {
             state: 'running',
             timestamp: Date.now(),
@@ -313,6 +369,8 @@ export function createBridge(
         })
 
         client.on('error', (error) => {
+          if (!isActive()) return
+
           // Node gives no message when a host name has several addresses and all of them fail
           error.message ||= 'code' in error ? String(error.code) : error.name
           const previousError = status.errors?.[0]
@@ -338,6 +396,8 @@ export function createBridge(
         })
 
         client.on('message', (topic, payload, packet) => {
+          if (!isActive()) return
+
           const handler = subscriptions.get(topic)
           if (handler) {
             const message: MqttMessage = {
@@ -365,51 +425,11 @@ export function createBridge(
       })
     },
 
-    async stop() {
-      status = {
-        state: 'stopping',
-        timestamp: Date.now(),
-      }
-
-      // Stop polling first
-      pollingScheduler.stop()
-      statsTimer.stop()
-
-      // Cleanup device manager (unloads drivers)
-      await deviceManager.clear()
-
-      // Close all transports managed by the transport manager
-      await driverLoader.closeAllTransports()
-
-      // Also after a failed start, which leaves no client
-      subscriptions.clear()
-
-      if (client) {
-        // Cleanup event listeners to prevent memory leaks
-        client.removeAllListeners()
-
-        await new Promise<void>((resolve) => {
-          if (!client) {
-            resolve()
-            return
-          }
-          // A clean stop sends no last-will. The broker gets this message before the disconnect.
-          if (client.connected) publishBridgeStatus('offline')
-          client.end(false, {}, () => {
-            status = {
-              state: 'stopped',
-              timestamp: Date.now(),
-            }
-            client = null
-            resolve()
-          })
-        })
-      } else {
-        status = {
-          state: 'stopped',
-          timestamp: Date.now(),
-        }
-      }
+    stop() {
+      runningStop ??= stopBridge().finally(() => {
+        runningStop = undefined
+      })
+      return runningStop
     },
 
     getStatus() {
@@ -475,7 +495,8 @@ export function createBridge(
           if (error) {
             reject(error)
           } else {
-            subscriptions.set(fullTopic, handler)
+            // The answer of the broker can come after a stop forgot the subscriptions
+            if (!stopping) subscriptions.set(fullTopic, handler)
             resolve()
           }
         })
