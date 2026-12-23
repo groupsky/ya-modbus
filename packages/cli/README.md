@@ -374,7 +374,7 @@ Discovery complete! Found 1 device(s).
 └──────────┴───────────┴────────┴───────────┴──────────┴────────┴───────┘
 ```
 
-`Vendor` and `Model` show `-` when the device does not answer the identification request (function code 0x2B).
+`Vendor` and `Model` show `-` when the device answers but does not support the identification request (function code 0x2B).
 
 **Discovery Time Estimates:**
 

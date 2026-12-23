@@ -673,7 +673,7 @@ it('should call readInputRegisters with the correct address', async () => {
 
   await driver.readDataPoint('temperature')
 
-  expect(readInputRegisters).toHaveBeenCalledWith(1, 1)
+  expect(readInputRegisters).toHaveBeenCalledWith(1, 2)
 })
 
 // Good: Test error handling behavior
