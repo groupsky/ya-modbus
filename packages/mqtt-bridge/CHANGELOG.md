@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.37.20](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.37.19...@ya-modbus/mqtt-bridge@0.37.20) (2026-12-23)
+
+### Bug Fixes
+
+* **mqtt-bridge:** name the config file that is not valid JSON ([#926](https://github.com/groupsky/ya-modbus/issues/926)) ([e7a0ff2](https://github.com/groupsky/ya-modbus/commit/e7a0ff2ab32794594473ed68c12b7ff4ff9961fd)), closes [#806](https://github.com/groupsky/ya-modbus/issues/806)
+
 ## [0.37.19](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.37.18...@ya-modbus/mqtt-bridge@0.37.19) (2026-12-23)
 
 ### Bug Fixes
