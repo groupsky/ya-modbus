@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.10.2](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-types@0.10.1...@ya-modbus/driver-types@0.10.2) (2026-12-23)
+
+### Bug Fixes
+
+* **transport:** reject NaN in writeSingleRegister before the request ([#910](https://github.com/groupsky/ya-modbus/issues/910)) ([5e01798](https://github.com/groupsky/ya-modbus/commit/5e01798598fad9b1cb1e2fa322cd2629bae3f18c)), closes [#899](https://github.com/groupsky/ya-modbus/issues/899)
+
 ## [0.10.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-types@0.10.0...@ya-modbus/driver-types@0.10.1) (2026-11-28)
 
 **Note:** Version bump only for package @ya-modbus/driver-types

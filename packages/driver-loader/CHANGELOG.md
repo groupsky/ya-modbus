@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.12.9](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-loader@0.12.8...@ya-modbus/driver-loader@0.12.9) (2026-12-23)
+
+### Bug Fixes
+
+* **release:** link breaking changelog entries to commits ([#827](https://github.com/groupsky/ya-modbus/issues/827)) ([7b6b698](https://github.com/groupsky/ya-modbus/commit/7b6b69860ec25f4a9b0a1c66754ee01f1f0923b6)), closes [#761](https://github.com/groupsky/ya-modbus/issues/761)
+
 ## [0.12.8](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-loader@0.12.7...@ya-modbus/driver-loader@0.12.8) (2026-11-28)
 
 **Note:** Version bump only for package @ya-modbus/driver-loader

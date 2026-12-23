@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.37.15](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.37.14...@ya-modbus/mqtt-bridge@0.37.15) (2026-12-23)
+
+**Note:** Version bump only for package @ya-modbus/mqtt-bridge
+
 ## [0.37.14](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.37.13...@ya-modbus/mqtt-bridge@0.37.14) (2026-12-23)
 
 ### Bug Fixes
