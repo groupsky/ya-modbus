@@ -297,7 +297,7 @@ await emulator.stop()
 
 ### TypeScript Standards
 
-- **Strict mode**: Enabled (`strict: true` in tsconfig.json)
+- **Strict mode**: Enabled (`strict: true` in tsconfig.base.json)
 - **No `any`**: Use proper types or `unknown`
 - **Explicit return types**: For public functions
 - **Interface over type**: Prefer interfaces for objects
@@ -910,8 +910,11 @@ npm run clean
 # Rebuild all packages
 npm run build
 
-# Check TypeScript errors
-npx tsc --noEmit
+# Check TypeScript errors in all packages and tests (needs no build)
+npm run typecheck:tests
+
+# Check one package (needs no build)
+npx tsc -p packages/driver-xymd1/tsconfig.lint.json
 ```
 
 ### Emulator Issues
