@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.17.5](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.17.4...@ya-modbus/transport@0.17.5) (2026-12-23)
+
+### Bug Fixes
+
+* **transport:** reject requests in flight when their connection is closed ([#911](https://github.com/groupsky/ya-modbus/issues/911)) ([ba4edb5](https://github.com/groupsky/ya-modbus/commit/ba4edb55091651e132a05309c9b3dc54aa6eb0a6)), closes [#903](https://github.com/groupsky/ya-modbus/issues/903)
+
 ## [0.17.4](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.17.3...@ya-modbus/transport@0.17.4) (2026-12-23)
 
 ### Bug Fixes
