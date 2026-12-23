@@ -234,6 +234,8 @@ Examples use `file:` protocol to depend on local packages:
 
 This ensures examples test the actual built packages (from `dist/` directories), not the source code.
 
+The examples have no tracked lock file: it lists the linked packages with their versions, so each release or new package would make it stale.
+
 ## Troubleshooting
 
 ### Example fails with "Cannot find module"
