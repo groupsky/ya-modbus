@@ -4,7 +4,7 @@
 
 ya-modbus is a TypeScript monorepo that bridges Modbus devices (RTU/TCP) to MQTT, solving critical challenges in multi-device deployments:
 
-1. **Bus collision prevention** - Automatic mutex for RTU serial buses
+1. **Bus collision prevention** - Automatic mutex per connection (RTU serial bus or TCP host and port)
 2. **Adaptive polling** - Different rates for dynamic vs static registers
 3. **Runtime reconfiguration** (planned) - Add/modify/remove devices via MQTT
 4. **Device discovery** - Auto-detect devices and connection parameters
@@ -78,9 +78,9 @@ ya-modbus is a TypeScript monorepo that bridges Modbus devices (RTU/TCP) to MQTT
                           ▲
                           │
 ┌─────────────────────────────────────────────────────────┐
-│              Mutex Layer (RTU only)                     │
-│  - async-mutex for serial bus protection                │
-│  - Prevents simultaneous device access                  │
+│              Mutex Layer (per connection)               │
+│  - async-mutex for each serial bus or TCP connection    │
+│  - One request at a time per connection                 │
 └─────────────────────────────────────────────────────────┘
                           ▲
                           │
@@ -96,7 +96,7 @@ ya-modbus is a TypeScript monorepo that bridges Modbus devices (RTU/TCP) to MQTT
 - Unified interface for RTU and TCP transports
 - Connection management and recovery
 - Error normalization and retry logic
-- Integration with mutex layer for RTU operations
+- Integration with the mutex layer for every connection
 
 ### Function Codes of the Transport Interface
 
@@ -121,13 +121,13 @@ The emulator serves 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x0F and 0x10. See `pack
 
 ### 1. Mutex Strategy: Transport-Aware Locking
 
-**Problem**: Modbus RTU requires sequential access (single bus), but Modbus TCP supports concurrent connections.
+**Problem**: A Modbus RTU bus allows one request at a time. Devices that share a TCP host and port share one connection and must also take turns, while different connections can work in parallel.
 
-**Solution**: Transport-aware locking - mutex only applied to RTU/RTU-over-TCP operations, TCP operations execute directly without locking.
+**Solution**: Per-connection locking - every physical connection (RTU port with its serial settings, or TCP host and port) has one mutex. Requests on one connection run one at a time; different connections run in parallel.
 
 **Implementation**: `packages/transport/src/manager.ts`
 
-**Rationale**: Maximizes throughput for TCP devices while ensuring RTU safety.
+**Rationale**: Prevents collisions on every connection while different buses and TCP hosts are polled in parallel.
 
 ### 2. Adaptive Polling: Three Register Types
 
@@ -135,15 +135,15 @@ The emulator serves 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x0F and 0x10. See `pack
 
 **Solution**: Three polling strategies with different rates.
 
-| Poll Type   | Use Case                | Default Interval | Behavior                       |
-| ----------- | ----------------------- | ---------------- | ------------------------------ |
-| `dynamic`   | Real-time measurements  | 1-10 seconds     | Continuous polling             |
-| `static`    | Device metadata         | Once at startup  | Read once, cache forever       |
-| `on-demand` | Configuration registers | Never            | Only when explicitly requested |
+| Poll Type   | Use Case                | Default Interval | Behavior                   |
+| ----------- | ----------------------- | ---------------- | -------------------------- |
+| `dynamic`   | Real-time measurements  | 1-10 seconds     | Continuous polling         |
+| `static`    | Device metadata         | Once at startup  | Read once, cache forever   |
+| `on-demand` | Configuration registers | Never            | Never polled by the bridge |
 
 **Register configuration**: Each register specifies address, type, format, poll type, and optional custom interval.
 
-**Implementation**: `packages/mqtt-bridge/src/polling/`
+**Implementation**: `packages/mqtt-bridge/src/polling-scheduler.ts`
 
 **Rationale**: Reduces bus traffic by 60-80% compared to uniform polling.
 
@@ -167,7 +167,7 @@ The emulator serves 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x0F and 0x10. See `pack
 
 **Configuration**: Per-device settings for gap threshold (default: 10 registers) and max batch size (default: 80 registers, per Modbus spec).
 
-**Implementation**: `packages/mqtt-bridge/src/polling/`
+**Implementation**: In the drivers' `readDataPoints`, for example `packages/driver-ex9em/src/index.ts`
 
 **Rationale**: Reduces read operations by 70-90% for typical devices.
 
@@ -364,13 +364,13 @@ User → MQTT Publish → modbus/config/devices/add
 ```
 Scheduler triggers poll (interval-based)
               ↓
-    Mutex acquire (if RTU)
+    Mutex acquire (per connection)
               ↓
     Optimize register reads (batching)
               ↓
     Execute Modbus read operations
               ↓
-    Mutex release (if RTU)
+    Mutex release (per connection)
               ↓
     Parse & format data
               ↓
@@ -406,7 +406,7 @@ Modbus operation fails
 | Devices per bridge | 50+      | RTU limited by bus speed         |
 | Poll rate (RTU)    | 10-50 Hz | Depends on baud rate & registers |
 | Poll rate (TCP)    | 100+ Hz  | Per device, concurrent           |
-| Mutex wait time    | <10ms    | Average wait for RTU devices     |
+| Mutex wait time    | <10ms    | Wait on a shared connection      |
 | Memory per device  | <1MB     | Including polling state          |
 | State file size    | <100KB   | For 50 devices                   |
 
@@ -434,7 +434,8 @@ For 10 devices @ 9600 baud:
 
 **Concurrent TCP Devices**:
 
-- No mutex required
+- Devices on different TCP connections are polled in parallel
+- Devices on the same host and port share one connection and take turns
 - Limited only by network bandwidth and CPU
 - Recommended: Max 100 devices per bridge instance
 
