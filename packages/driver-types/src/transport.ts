@@ -48,8 +48,10 @@ export interface Transport {
   /**
    * Write single holding register
    *
+   * A fraction is cut off without an error: 7.9 is written as 7. Round the value first.
+   *
    * @param address - Register address
-   * @param value - Value to write (16-bit)
+   * @param value - Integer from 0 to 65535. NaN is rejected, and nothing is sent.
    */
   writeSingleRegister(address: number, value: number): Promise<void>
 

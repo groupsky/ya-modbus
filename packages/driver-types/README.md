@@ -53,7 +53,7 @@ await transport.writeSingleRegister(0x0100, 1234)
 - `readInputRegisters(address, count)` - Read input registers (FC 04)
 - `readCoils(address, count)` - Read coils (FC 01)
 - `readDiscreteInputs(address, count)` - Read discrete inputs (FC 02)
-- `writeSingleRegister(address, value)` - Write single register (FC 06)
+- `writeSingleRegister(address, value)` - Write single register (FC 06). `value` is an integer from 0 to 65535; a fraction is cut off, and `NaN` is rejected
 - `writeMultipleRegisters(address, values)` - Write multiple registers (FC 16)
 - `writeSingleCoil(address, value)` - Write single coil (FC 05)
 - `writeMultipleCoils(address, values)` - Write multiple coils (FC 15)
