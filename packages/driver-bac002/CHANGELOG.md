@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.2.13](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-bac002@0.2.12...@ya-modbus/driver-bac002@0.2.13) (2026-12-23)
+
+### Bug Fixes
+
+* **driver-bac002:** read fan_status 4 as off ([#912](https://github.com/groupsky/ya-modbus/issues/912)) ([09d9218](https://github.com/groupsky/ya-modbus/commit/09d9218a29bea51bc40f0adf1b551463c0b74283)), closes [#893](https://github.com/groupsky/ya-modbus/issues/893)
+
 ## [0.2.12](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-bac002@0.2.11...@ya-modbus/driver-bac002@0.2.12) (2026-12-23)
 
 **Note:** Version bump only for package @ya-modbus/driver-bac002
