@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.18.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.17.6...@ya-modbus/transport@0.18.0) (2026-12-23)
+
+### Features
+
+* **transport:** name the request in the retry logs of the bridge ([#927](https://github.com/groupsky/ya-modbus/issues/927)) ([1ca163b](https://github.com/groupsky/ya-modbus/commit/1ca163b7663cbbdc693a7c893b053f924df1872a)), closes [#839](https://github.com/groupsky/ya-modbus/issues/839)
+
 ## [0.17.6](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.17.5...@ya-modbus/transport@0.17.6) (2026-12-23)
 
 ### Bug Fixes
