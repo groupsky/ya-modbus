@@ -30,7 +30,7 @@ test('release changelog links to breaking commits and keeps their notes', async 
       ['fix(cli): change a shortcut', 'BREAKING CHANGE: Use --help.\n\nCloses #124'],
       [
         'fix(cli): mention issues (#200)',
-        'Same cause as #201.\n\nFixes #202\nCloses #203, #204\nRefs #205',
+        'Same cause as the fix of #201.\n\nFixes #202\nCloses #203, #204. See #205\nRefs #206',
       ],
     ]
     const hashes = messages.map((paragraphs) => {
