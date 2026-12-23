@@ -46,6 +46,8 @@ export interface ScanOptions {
   onProgress?: (current: number, total: number) => void
   /** Callback for each register result */
   onResult?: (result: ScanResult) => void
+  /** Total time in milliseconds that the transport has waited for late replies (see testRead) */
+  getWaitMs?: () => number
 }
 
 /**
@@ -63,6 +65,7 @@ export async function scanRegisters(options: ScanOptions): Promise<void> {
     batchSize = DEFAULT_BATCH_SIZE,
     onProgress,
     onResult,
+    getWaitMs,
   } = options
 
   // The loop advances by batchSize, so a value below 1 would never end
@@ -80,7 +83,7 @@ export async function scanRegisters(options: ScanOptions): Promise<void> {
     const count = Math.min(batchSize, endAddress - address + 1)
 
     // Try batch read first
-    const batchResult = await testRead(transport, type, address, count)
+    const batchResult = await testRead(transport, type, address, count, getWaitMs)
 
     if (batchResult.success && batchResult.data) {
       // Batch read succeeded, split results
@@ -112,7 +115,7 @@ export async function scanRegisters(options: ScanOptions): Promise<void> {
       // Batch read failed, fallback to individual reads
       for (let i = 0; i < count; i++) {
         const regAddress = address + i
-        const individualResult = await testRead(transport, type, regAddress, 1)
+        const individualResult = await testRead(transport, type, regAddress, 1, getWaitMs)
 
         const result: ScanResult = {
           address: regAddress,

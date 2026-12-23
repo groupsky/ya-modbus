@@ -30,8 +30,13 @@ export class LastRequest {
   /**
    * @param rtuTimeout - Response timeout of a serial connection in milliseconds (default: 0,
    *   for TCP: no wait after a timeout)
+   * @param onWait - Called after each wait for late replies, with the length of the wait in
+   *   milliseconds
    */
-  constructor(private readonly rtuTimeout = 0) {}
+  constructor(
+    private readonly rtuTimeout = 0,
+    private readonly onWait?: (ms: number) => void
+  ) {}
 
   /**
    * Run a request, with its retries, when no late reply of the slave can complete it
@@ -62,8 +67,12 @@ export class LastRequest {
     const slave = queue
 
     return slave.mutex.runExclusive(async () => {
-      const wait = slave.quietUntil - performance.now()
-      if (wait > 0) await sleep(Math.ceil(wait))
+      const start = performance.now()
+      const wait = slave.quietUntil - start
+      if (wait > 0) {
+        await sleep(Math.ceil(wait))
+        this.onWait?.(performance.now() - start)
+      }
 
       let timedOut = false
       try {

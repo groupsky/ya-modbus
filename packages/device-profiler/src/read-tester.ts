@@ -24,7 +24,7 @@ export interface ReadTestResult {
   success: boolean
   /** Register data if successful */
   data?: Buffer
-  /** Time taken for the read operation in milliseconds */
+  /** Time taken for the read operation in milliseconds, without the wait for late replies */
   timing: number
   /** Error message if failed */
   error?: string
@@ -39,15 +39,19 @@ export interface ReadTestResult {
  * @param type - Register type (holding or input)
  * @param address - Starting register address
  * @param count - Number of registers to read
+ * @param getWaitMs - Total time in milliseconds that the transport has waited for late replies
+ *   of earlier requests. The wait during this read is not part of its timing.
  * @returns Read test result with timing information
  */
 export async function testRead(
   transport: Transport,
   type: RegisterType,
   address: number,
-  count: number
+  count: number,
+  getWaitMs: () => number = () => 0
 ): Promise<ReadTestResult> {
-  const startTime = performance.now()
+  const now = (): number => performance.now() - getWaitMs()
+  const startTime = now()
 
   try {
     let data: Buffer
@@ -57,7 +61,7 @@ export async function testRead(
       data = await transport.readInputRegisters(address, count)
     }
 
-    const timing = performance.now() - startTime
+    const timing = now() - startTime
 
     return {
       success: true,
@@ -65,7 +69,7 @@ export async function testRead(
       timing,
     }
   } catch (err) {
-    const timing = performance.now() - startTime
+    const timing = now() - startTime
     const error = err instanceof Error ? err : new Error(String(err))
 
     return {

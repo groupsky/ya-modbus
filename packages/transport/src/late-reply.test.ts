@@ -81,6 +81,19 @@ test.each([
   await transport.close()
 })
 
+test('reports how long a request waited for late replies', async () => {
+  const onLateReplyWait = jest.fn()
+  const transport = await createRTUTransport({ ...serial, maxRetries: 1, onLateReplyWait })
+  const done = transport
+    .readHoldingRegisters(10, 1)
+    .catch(() => transport.readHoldingRegisters(11, 1))
+    .then(() => transport.readHoldingRegisters(12, 1))
+  await jest.runAllTimersAsync()
+  await done
+  expect(onLateReplyWait.mock.calls).toEqual([[100]])
+  await transport.close()
+})
+
 test('a final timeout only delays the affected slave, even across transport handles', async () => {
   const first = await manager.getTransport({ ...serial, maxRetries: 1 })
   const other = await manager.getTransport({ ...serial, slaveId: 2 })
