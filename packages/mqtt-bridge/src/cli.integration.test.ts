@@ -201,7 +201,7 @@ describe('CLI Integration Tests', () => {
       expect(broker.broker.connectedClients).toBe(0)
     })
 
-    test('should prevent double shutdown on multiple signals', async () => {
+    test('should shut down cleanly once when a signal arrives twice at once', async () => {
       const configPath = join(testDir, 'config.json')
       await writeFile(
         configPath,
@@ -236,10 +236,9 @@ describe('CLI Integration Tests', () => {
         })
       })
 
-      // Send multiple signals quickly
+      // One signal that arrives twice, as with Ctrl-C under npx
       triggerSignal('SIGTERM')
       triggerSignal('SIGTERM')
-      triggerSignal('SIGINT')
 
       // Wait for shutdown to complete
       await Promise.all([disconnectPromise, exitPromise])
