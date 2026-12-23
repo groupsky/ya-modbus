@@ -15,8 +15,8 @@ const FC43_READ_DEVICE_ID_CODE = {
   SPECIFIC: 4,
 } as const
 
-/** Bit of the conformity level of a device that supports SPECIFIC (individual access) */
-const FC43_INDIVIDUAL_ACCESS = 0x80
+/** Conformity levels of a device that supports SPECIFIC (individual access) */
+const FC43_INDIVIDUAL_ACCESS = [0x81, 0x82, 0x83]
 
 /**
  * FC43 Object ID values for device identification
@@ -215,7 +215,7 @@ async function tryFC43(client: ModbusRTU, startTime: number): Promise<DeviceIden
 
     // Other devices get no second request: they do not support it, and modbus-serial can throw
     // outside of the promise when a device sends a wrong answer
-    if (response.conformityLevel & FC43_INDIVIDUAL_ACCESS) {
+    if (FC43_INDIVIDUAL_ACCESS.includes(response.conformityLevel)) {
       const modelName = await readModelName(client)
       if (modelName !== undefined) {
         result.modelName = modelName

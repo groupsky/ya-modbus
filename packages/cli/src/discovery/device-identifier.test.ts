@@ -93,10 +93,10 @@ describe('identifyDevice', () => {
       revision: 'v1.2.3',
     }
 
-    test('asks for the model name after the basic read', async () => {
+    test.each([0x81, 0x82, 0x83])('asks a device of conformity level %i', async (level) => {
       const read = jest
         .fn()
-        .mockResolvedValueOnce(basic)
+        .mockResolvedValueOnce({ ...basic, conformityLevel: level })
         .mockResolvedValueOnce({ data: { 5: 'Thermostat X\0\0' }, conformityLevel: 0x82 })
       mockClient.readDeviceIdentification = read
 
@@ -135,16 +135,19 @@ describe('identifyDevice', () => {
       expect(result).toEqual({ ...found, responseTimeMs: expect.any(Number) as number })
     })
 
-    // Conformity levels 1 to 3 have no individual access
-    test.each([0x01, 0x02, 0x03])('does not ask a device of conformity level %i', async (level) => {
-      const read = jest.fn().mockResolvedValue({ ...basic, conformityLevel: level })
-      mockClient.readDeviceIdentification = read
+    // Levels 1 to 3 have no individual access, and the others are not in the specification
+    test.each([0x01, 0x02, 0x03, 0x80, 0x84, 0xff])(
+      'does not ask a device of conformity level %i',
+      async (level) => {
+        const read = jest.fn().mockResolvedValue({ ...basic, conformityLevel: level })
+        mockClient.readDeviceIdentification = read
 
-      const result = await identifyDevice(mockClient as ModbusRTU)
+        const result = await identifyDevice(mockClient as ModbusRTU)
 
-      expect(result).toEqual({ ...found, responseTimeMs: expect.any(Number) as number })
-      expect(read).toHaveBeenCalledTimes(1)
-    })
+        expect(result).toEqual({ ...found, responseTimeMs: expect.any(Number) as number })
+        expect(read).toHaveBeenCalledTimes(1)
+      }
+    )
 
     test.each([
       ['a device without FC43', modbusException(1, 'Illegal function')],
