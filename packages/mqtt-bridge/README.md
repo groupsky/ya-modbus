@@ -418,7 +418,7 @@ Device ex9em-1 failed 3 polls in a row and is now polled less often: the wait st
 To also see the full error with its stack and cause on every failed read, start the bridge with the environment variable `YA_MODBUS_DEBUG=1`. Then the bridge also writes one line to stderr for each request that the transport sends again after it failed:
 
 ```
-Device meter1: request failed (try 1), sending it again: Timed out
+Device meter1: request failed (try 1), sending it again: Timed out (slave 1, FC03 read holding registers, address 0 (0x0000), count 2)
 ```
 
 A read that works on a later try is not a failed read, but each failed try can wait the whole `timeout`. Many of these lines explain a slow bus.
@@ -494,6 +494,14 @@ The systemd service runs it as `ExecStartPre` (see [systemd/INSTALL.md](./system
 ### Common Configuration Errors
 
 The CLI prints a config error as `Error: Invalid configuration: <path>: <message>`. The path shows where the problem is. A problem at the top level of the file has no path: `Error: Invalid configuration: <message>`. In `devices.1.polling.interval`, `1` is the second device, because counting starts at 0. If there are several problems, they are all in the message, separated by commas.
+
+**File that is not valid JSON**
+
+```
+Error: config file ./config.json is not valid JSON: Unexpected end of JSON input
+```
+
+The message names the file and what is wrong in it. Often a comma, a quote or a closing bracket is missing, or there is a comma after the last item. The text after `is not valid JSON:` comes from Node.js, and for some errors it gives the position in the file or shows the text around it.
 
 **Unknown key**
 
