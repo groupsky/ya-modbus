@@ -2,17 +2,26 @@
 
 ## Supported Versions
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 0.5.x   | :white_check_mark: |
-| < 0.5   | :x:                |
+Each package has its own version number. Only the newest release of each package on npm gets security fixes. Older versions do not: please update first.
+
+To see the newest version of a package:
+
+```bash
+npm view @ya-modbus/mqtt-bridge version
+```
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability, please report it by emailing 185580+groupsky@users.noreply.github.com.
+Please report it in private on GitHub, not in a public issue:
+
+1. Open the [Security tab](https://github.com/groupsky/ya-modbus/security) of this repository.
+2. Click **Report a vulnerability**, or open [the form](https://github.com/groupsky/ya-modbus/security/advisories/new) directly.
+
+You need a GitHub account. Only you and the maintainers can see the report.
 
 Please include:
 
+- Package name and version
 - Description of the vulnerability
 - Steps to reproduce
 - Potential impact

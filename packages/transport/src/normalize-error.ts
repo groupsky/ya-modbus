@@ -2,6 +2,9 @@
  * Error normalization for modbus-serial failures
  */
 
+/** Name of the error of requests on a connection that was closed (see ModbusConnection) */
+export const CONNECTION_CLOSED = 'ConnectionClosedError'
+
 /**
  * Error with the diagnostic properties that modbus-serial attaches to failures
  */
