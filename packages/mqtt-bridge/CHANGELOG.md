@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.37.14](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.37.13...@ya-modbus/mqtt-bridge@0.37.14) (2026-12-23)
+
+### Bug Fixes
+
+* **mqtt-bridge:** retry refused logins after a successful connection ([#906](https://github.com/groupsky/ya-modbus/issues/906)) ([555ae5d](https://github.com/groupsky/ya-modbus/commit/555ae5d85b5125d851bb97fda96cae0c0dbd0757)), closes [#888](https://github.com/groupsky/ya-modbus/issues/888)
+
 ## [0.37.13](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.37.12...@ya-modbus/mqtt-bridge@0.37.13) (2026-12-23)
 
 **Note:** Version bump only for package @ya-modbus/mqtt-bridge
