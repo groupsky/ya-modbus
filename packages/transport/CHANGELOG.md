@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.17.2](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.17.1...@ya-modbus/transport@0.17.2) (2026-12-23)
+
+### Bug Fixes
+
+* **transport:** finish TCP close without waiting for the peer ([#902](https://github.com/groupsky/ya-modbus/issues/902)) ([eb5b329](https://github.com/groupsky/ya-modbus/commit/eb5b32998b74dc9b299d6f2327a3eafdc4435771)), closes [#886](https://github.com/groupsky/ya-modbus/issues/886)
+
 ## [0.17.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.17.0...@ya-modbus/transport@0.17.1) (2026-12-22)
 
 ### Bug Fixes
