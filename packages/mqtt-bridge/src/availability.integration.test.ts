@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals'
 import type { Client } from 'aedes'
 import mqtt from 'mqtt'
 
@@ -33,6 +34,56 @@ async function readRetained(url: string, topic: string): Promise<string | undefi
 
 describe('Bridge availability', () => {
   let broker: TestBroker
+  test('a refused first login rejects start and stops retries', async () => {
+    let attempts = 0
+    broker.broker.authenticate = (_client, _user, _pass, done) => {
+      attempts++
+      done(null, false)
+    }
+    const bridge = createBridge(
+      createTestBridgeConfig(broker, {
+        mqtt: { url: broker.url, reconnectPeriod: 30 },
+      })
+    )
+    try {
+      await expect(bridge.start()).rejects.toThrow(/not authorized/i)
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      expect(attempts).toBe(1)
+    } finally {
+      await bridge.stop()
+    }
+  })
+
+  test('repeated login refusals log once and publishing resumes after reconnect', async () => {
+    const bridge = createBridge(
+      createTestBridgeConfig(broker, {
+        mqtt: { url: broker.url, reconnectPeriod: 30 },
+      })
+    )
+    const ready = new Promise<Client>((resolve) => broker.broker.once('clientReady', resolve))
+    const online = waitForPublish(broker, 'modbus/bridge/status')
+    await bridge.start()
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const client = await ready
+      await online
+      let attempts = 0
+      broker.broker.authenticate = (_client, _user, _pass, done) => {
+        done(null, ++attempts > 2)
+      }
+      client.conn.destroy()
+      for (const expected of ['offline', 'online']) {
+        const packet = await waitForPublish(broker, 'modbus/bridge/status', 2000)
+        expect(packet.payload.toString()).toBe(expected)
+      }
+      expect(log.mock.calls.filter((args) => /not authorized/i.test(args.join(' ')))).toHaveLength(
+        1
+      )
+    } finally {
+      log.mockRestore()
+      await bridge.stop()
+    }
+  })
 
   beforeEach(async () => {
     broker = await startTestBroker()

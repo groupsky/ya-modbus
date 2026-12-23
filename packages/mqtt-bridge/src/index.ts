@@ -260,6 +260,7 @@ export function createBridge(
         const mqttOptions: mqtt.IClientOptions = {
           clean: true,
           reconnectPeriod: config.mqtt.reconnectPeriod ?? 5000,
+          reconnectOnConnackError: true,
           resubscribe: true, // Automatic resubscription on reconnect (default: true)
           // The broker publishes it when the connection is lost without a clean stop
           will: { topic: bridgeStatusTopic, payload: Buffer.from('offline'), qos: 1, retain: true },
@@ -312,12 +313,19 @@ export function createBridge(
         })
 
         client.on('error', (error) => {
+          const previousError = status.errors?.[0]
           status = {
             state: 'error',
             timestamp: Date.now(),
             errors: [error.message],
           }
-          reject(error)
+          if (isInitialConnection) {
+            client?.end(true)
+            client = null
+            reject(error)
+          } else if (error.message !== previousError) {
+            console.error(`MQTT connection error: ${error.message}`)
+          }
         })
 
         // No need to track disconnect/offline - client.connected property handles this

@@ -228,6 +228,7 @@ describe('createBridge', () => {
       password: 'pass',
       clean: true,
       reconnectPeriod: 5000,
+      reconnectOnConnackError: true,
       resubscribe: true,
       will: {
         topic: 'modbus/bridge/status',
@@ -260,6 +261,7 @@ describe('createBridge', () => {
     emitEvent('error', error)
 
     await expect(startPromise).rejects.toThrow('Connection failed')
+    expect(mockClient.end).toHaveBeenCalledWith(true)
 
     const status = bridge.getStatus()
     expect(status.state).toBe('error')
