@@ -183,7 +183,9 @@ test('isConnectionLostError tells a lost connection from other errors', async ()
 
 test('ten silent reads leave a serial connection open', async () => {
   const client = createClient()
-  const connection = new ModbusConnection(client)
+  const connection = new ModbusConnection(client, '/dev/ttyUSB0', () =>
+    Promise.resolve(createClient())
+  )
   const timeout = Object.assign(new Error('Timed out'), { errno: 'ETIMEDOUT' })
   for (let i = 0; i < 10; i++) {
     await expect(connection.run(() => Promise.reject(timeout))).rejects.toBe(timeout)

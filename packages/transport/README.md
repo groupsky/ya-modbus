@@ -230,6 +230,11 @@ try {
 }
 ```
 
+A TCP connection can stay open but stop answering, for example when a gateway hangs. After 10
+request timeouts in a row (each retry counts), the transport drops the connection with the error
+`Connection to <host:port> lost: Timed out`, and the next request opens a new one at once. Any
+answer from any slave on the connection starts the count again.
+
 A USB adapter can get a new name when it is plugged in again (`/dev/ttyUSB0` becomes
 `/dev/ttyUSB1`), but the port is opened again with the same path. Use a stable path:
 
@@ -259,7 +264,7 @@ const transport = createModbusTransport(connection, 3, undefined, undefined, 100
 ```
 
 Without the `open` function, a lost connection works again only when you open the same client
-again.
+again. Such a connection is not dropped after timeouts.
 
 When the first `open()` fails, you can pass its error instead of the client:
 `new ModbusConnection(error, '/dev/ttyUSB0', open)`. The connection then starts lost with that

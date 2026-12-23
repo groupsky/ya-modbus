@@ -281,7 +281,7 @@ The bridge has no error topics: the last error of a device is in the `errors` fi
 
 - Serial adapter disconnection (USB removal)
 - TCP socket closure or error
-- Ten consecutive request timeouts on one TCP connection, including retries. Data or a Modbus exception from any slave resets the count. The next request after the backoff opens a new connection.
+- Ten consecutive request timeouts on one TCP connection, including retries. Any answer from any slave (data, a Modbus exception or a malformed reply) resets the count. The next request opens a new connection at once; the backoff applies only when that fails.
 
 ### 9. Diagnostics & Issue Detection
 

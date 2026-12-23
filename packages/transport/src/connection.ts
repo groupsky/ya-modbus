@@ -15,6 +15,9 @@ export const REOPEN_DELAY_MS = 1000
 /** Longest delay between attempts to reopen a lost connection, in milliseconds */
 export const MAX_REOPEN_DELAY_MS = 60_000
 
+/** Request timeouts in a row after which a TCP connection is replaced */
+const MAX_TCP_TIMEOUTS = 10
+
 /**
  * Opens a new connected and configured client
  */
@@ -115,6 +118,9 @@ type ConnectionState =
  * - without an `open` function, requests reject until the owner of the client
  *   opens it again
  *
+ * A TCP connection with an `open` function is also lost after MAX_TCP_TIMEOUTS request
+ * timeouts in a row. The next request then opens a new client without a delay.
+ *
  * A connection created with the error of a failed open (for example a USB serial
  * adapter that is not plugged in) starts lost in the same way.
  */
@@ -197,13 +203,7 @@ export class ModbusConnection {
       if (!client.isOpen) {
         this.lose(client, error)
       } else {
-        const { errno, modbusCode } = normalizeModbusError(error)
-        // An exception from any slave proves that the gateway still answers.
-        if (modbusCode !== undefined) this.timeouts = 0
-        else if (errno === 'ETIMEDOUT' && tcpSocket(Reflect.get(client, '_port'))) {
-          this.timeouts++
-          if (this.timeouts === 10) this.lose(client, error)
-        }
+        this.countTimeout(client, error)
       }
       throw error
     } finally {
@@ -245,14 +245,32 @@ export class ModbusConnection {
     client.on('close', () => this.lose(client, 'port closed'))
   }
 
-  private lose(client: ModbusRTU, cause: unknown): void {
+  /** Replace a TCP connection that stays open but no longer answers */
+  private countTimeout(client: ModbusRTU, error: unknown): void {
+    if (normalizeModbusError(error).errno !== 'ETIMEDOUT') {
+      // Any other failure, for example a Modbus exception, is an answer of the peer
+      this.timeouts = 0
+      return
+    }
+    // Without `open`, a closed client would stay closed
+    if (this.open === undefined || !tcpSocket(Reflect.get(client, '_port'))) return
+    this.timeouts++
+    if (this.timeouts < MAX_TCP_TIMEOUTS) return
+
+    // Open again without a delay: dead slaves behind a gateway must not block the working ones.
+    // The timeouts already limit how often this happens.
+    this.lose(client, error, false)
+  }
+
+  private lose(client: ModbusRTU, cause: unknown, delay = true): void {
     // Ignore events from clients that were replaced, and repeated events
     if (client !== this.state.client || this.state.lostError !== undefined || this.closed) return
 
     this.timeouts = 0
     const lostError = connectionLostError(this.target, cause)
     this.state = { client, lostError }
-    this.delayReopen()
+    if (delay) this.delayReopen()
+    else this.reopenAt = 0
     for (const reject of this.inFlight) reject(lostError)
     // serialport closes the port on a disconnect. A port that is still open keeps
     // its lock, and the reopen would fail.
