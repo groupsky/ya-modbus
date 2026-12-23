@@ -1,6 +1,6 @@
 {
   "name": "@ya-modbus/driver-bac002",
-  "version": "0.2.12",
+  "version": "0.2.13",
   "description": "BAC-002 room thermostat driver for ya-modbus",
   "keywords": [
     "modbus",
