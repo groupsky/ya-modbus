@@ -3,6 +3,7 @@
  */
 
 import { EventEmitter } from 'node:events'
+import { Socket } from 'node:net'
 
 import type ModbusRTU from 'modbus-serial'
 
@@ -40,6 +41,9 @@ function closeClient(client: ModbusRTU, callback: () => void): void {
   const port: unknown = Reflect.get(client, '_port')
   if (port instanceof EventEmitter) port.on('error', () => undefined)
   client.close(callback)
+  // TCP close only sends FIN. A silent peer can keep the socket open indefinitely.
+  const socket: unknown = port instanceof EventEmitter ? Reflect.get(port, '_client') : undefined
+  if (socket instanceof Socket) socket.destroy()
 }
 
 /**
@@ -117,6 +121,7 @@ export class ModbusConnection {
   private reopenAt = 0
   private reopening: Promise<ModbusRTU> | undefined
   private closed = false
+  private closing: Promise<void> | undefined
   private readonly inFlight = new Set<(error: ModbusError) => void>()
 
   /**
@@ -194,7 +199,12 @@ export class ModbusConnection {
    * Close the client and stop reopening it. Resolves when the port is closed, also when a
    * request was opening it again.
    */
-  async close(): Promise<void> {
+  close(): Promise<void> {
+    // The TCP port stores only one close callback. Share it across callers.
+    return (this.closing ??= this.closeOnce())
+  }
+
+  private async closeOnce(): Promise<void> {
     this.closed = true
     // A client that opens now is closed at once (see openClient)
     if (this.reopening) await this.reopening.catch(() => undefined)
