@@ -104,16 +104,13 @@ Create a README.md with:
 
 ### Add to Root Jest Configuration
 
-Add your package to the `projects` array in `/jest.config.js`:
+Add the folder name of your package to the `packages` array in `/jest.config.js`:
 
 ```javascript
-module.exports = {
-  projects: [
-    '<rootDir>/packages/your-package-name',
-    // ... other packages
-  ],
-  // ... rest of config
-}
+const packages = [
+  // ... other packages
+  'your-package-name',
+]
 ```
 
 **CRITICAL**: This is required for tests to run when executing `npm test` from the root.
