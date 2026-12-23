@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.21.9](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.8...@ya-modbus/cli@0.21.9) (2026-12-23)
+
+### Bug Fixes
+
+* **cli:** fill modelName in discover results ([#916](https://github.com/groupsky/ya-modbus/issues/916)) ([a1ba46e](https://github.com/groupsky/ya-modbus/commit/a1ba46e11c2125889d928b485c1eddbc5c311757)), closes [#563](https://github.com/groupsky/ya-modbus/issues/563)
+
 ## [0.21.8](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.7...@ya-modbus/cli@0.21.8) (2026-12-23)
 
 **Note:** Version bump only for package @ya-modbus/cli

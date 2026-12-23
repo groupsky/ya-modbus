@@ -1,6 +1,6 @@
 {
   "name": "@ya-modbus/cli",
-  "version": "0.21.8",
+  "version": "0.21.9",
   "description": "CLI tool for testing and developing Modbus device drivers",
   "type": "module",
   "keywords": [

@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.1.30](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-sdm630@0.1.29...@ya-modbus/driver-sdm630@0.1.30) (2026-12-23)
+
+**Note:** Version bump only for package @ya-modbus/driver-sdm630
+
 ## [0.1.29](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-sdm630@0.1.28...@ya-modbus/driver-sdm630@0.1.29) (2026-12-23)
 
 **Note:** Version bump only for package @ya-modbus/driver-sdm630
