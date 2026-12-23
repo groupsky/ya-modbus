@@ -179,7 +179,7 @@ The JSON output includes:
   - `total` (number): Total registers scanned
   - `successful` (number): Number of successful reads
   - `failed` (number): Number of failed reads
-  - `totalTimeMs` (number): Total scan duration in milliseconds
+  - `totalTimeMs` (number): Sum of the `timing` values in milliseconds
   - `averageTimeMs` (number): Average read time per register in milliseconds
 
 #### JSON Example
