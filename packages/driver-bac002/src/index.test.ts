@@ -208,6 +208,8 @@ describe('BAC-002 driver with an emulated device', () => {
       ['fan_status', 1, 'high'],
       ['fan_status', 2, 'mid'],
       ['fan_status', 3, 'low'],
+      ['fan_status', 4, 'off'], // off in the vendor document
+      ['fan_status', 5, 'unknown'],
     ])('decodes %s register value %i as %s', async (id, raw, expected) => {
       const address = {
         power: 0,
@@ -228,8 +230,8 @@ describe('BAC-002 driver with an emulated device', () => {
     })
 
     it('reads the raw valve and fan numbers', async () => {
-      setRegisters({ 9: 0, 10: 0 })
-      await expect(driver.readDataPoints(['valve', 'fan'])).resolves.toEqual({ valve: 0, fan: 0 })
+      setRegisters({ 9: 0, 10: 4 })
+      await expect(driver.readDataPoints(['valve', 'fan'])).resolves.toEqual({ valve: 0, fan: 4 })
     })
 
     it('reads temperatures with one decimal', async () => {
@@ -250,12 +252,12 @@ describe('BAC-002 driver with an emulated device', () => {
     })
 
     it('reads register values with no meaning as unknown and still reads the rest', async () => {
-      setRegisters({ 9: 37, 10: 4, 2: 9 })
+      setRegisters({ 9: 37, 10: 5, 2: 9 })
       const ids = driver.dataPoints.map((dp) => dp.id)
       await expect(driver.readDataPoints(ids)).resolves.toMatchObject({
         valve: 37,
         valve_status: 'on',
-        fan: 4,
+        fan: 5,
         fan_status: 'unknown',
         mode: 'unknown',
         power: 'on',
