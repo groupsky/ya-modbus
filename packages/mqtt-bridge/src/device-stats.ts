@@ -13,6 +13,7 @@ export interface DeviceStatsPayload {
 }
 
 interface Counters extends DeviceStatsPayload {
+  /** performance.now(), which goes on when the clock is set back */
   windowStart: number
   windowReads: number
   windowReadMs: number
@@ -48,7 +49,7 @@ export function formatStatsLine(deviceId: string, stats: DeviceStatsPayload): st
 export class DeviceStats {
   private devices = new Map<string, Counters>()
 
-  add(deviceId: string, now = Date.now()): void {
+  add(deviceId: string, now = performance.now()): void {
     this.devices.set(deviceId, fresh(now))
   }
 
@@ -56,7 +57,7 @@ export class DeviceStats {
     this.devices.delete(deviceId)
   }
 
-  /** A poll that took `ms` milliseconds. Polls of devices that are not added are ignored. */
+  /** A poll that took `ms` milliseconds and ended at the Unix time `now`. Polls of devices that are not added are ignored. */
   record(deviceId: string, ms: number, ok: boolean, now = Date.now()): void {
     const stats = this.devices.get(deviceId)
     if (!stats) return
@@ -73,7 +74,7 @@ export class DeviceStats {
   }
 
   /** The stats of every device; starts a new window for the average and the rate */
-  report(now = Date.now()): Map<string, DeviceStatsPayload> {
+  report(now = performance.now()): Map<string, DeviceStatsPayload> {
     const reports = new Map<string, DeviceStatsPayload>()
     for (const [deviceId, stats] of this.devices) {
       const seconds = (now - stats.windowStart) / 1000
