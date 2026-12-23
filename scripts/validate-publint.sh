@@ -35,15 +35,16 @@ while IFS= read -r pkg_dir; do
   if ! (cd "$pkg_dir" && npx publint --strict); then
     has_errors=1
   fi
-
-  files=$(cd "$pkg_dir" && npm pack --dry-run --json --ignore-scripts | jq -r '.[0].files[].path')
-  if build_info=$(grep '\.tsbuildinfo$' <<<"$files"); then
-    echo "Build info in the package (add \"!**/*.tsbuildinfo\" to files in package.json):"
-    echo "$build_info"
-    has_errors=1
-  fi
   echo
 done < <(echo "$pkg_list" | jq -r '.[].location')
+
+build_info=$(npm pack --workspaces --dry-run --json --ignore-scripts |
+  jq -r '.[] | .name as $name | .files[].path | select(endswith(".tsbuildinfo")) | "  \($name): \(.)"')
+if [ -n "$build_info" ]; then
+  echo 'Build info in npm packages (add "!**/*.tsbuildinfo" to files in package.json):'
+  echo "$build_info"
+  has_errors=1
+fi
 
 if [ $has_errors -eq 1 ]; then
   echo -e "\033[31mPublint validation failed!\033[0m"
