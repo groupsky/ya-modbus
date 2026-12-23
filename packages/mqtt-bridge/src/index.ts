@@ -63,6 +63,10 @@ export function createBridge(
   let client: mqtt.MqttClient | null = null
   // From the call of stop() until the next start()
   let stopping = false
+  // The stop that runs now. Another call of stop() waits for it too.
+  let runningStop: Promise<void> | undefined
+  // Rejects a start() that still waits for its first connect
+  let cancelStart: (() => void) | undefined
   const topicPrefix = config.topicPrefix ?? 'modbus'
   // Retained 'online' or 'offline'. QoS 0 like the other messages: a QoS 1 message that is not
   // acknowledged yet makes the stop wait.
@@ -251,6 +255,39 @@ export function createBridge(
     })
   }
 
+  const stopBridge = async (): Promise<void> => {
+    stopping = true
+    cancelStart?.()
+    status = {
+      state: 'stopping',
+      timestamp: Date.now(),
+    }
+
+    // Stop polling first
+    pollingScheduler.stop()
+    statsTimer.stop()
+
+    // Cleanup device manager (unloads drivers)
+    await deviceManager.clear()
+
+    // Close all transports managed by the transport manager
+    await driverLoader.closeAllTransports()
+
+    // Also after a failed start, which leaves no client
+    subscriptions.clear()
+
+    if (client) {
+      // A clean stop sends no last-will. The broker gets this message before the disconnect.
+      if (client.connected) publishBridgeStatus('offline')
+      await closeMqttClient(client)
+      client = null
+    }
+    status = {
+      state: 'stopped',
+      timestamp: Date.now(),
+    }
+  }
+
   const bridge: MqttBridge = {
     start() {
       return new Promise<void>((resolve, reject) => {
@@ -288,6 +325,9 @@ export function createBridge(
         for (const topic of subscriptions.keys()) subscribeOnClient(topic)
 
         let isInitialConnection = true
+        cancelStart = () => {
+          if (isInitialConnection) reject(new Error('The bridge was stopped before it connected'))
+        }
 
         client.on('connect', () => {
           if (!isActive()) return
@@ -375,36 +415,11 @@ export function createBridge(
       })
     },
 
-    async stop() {
-      stopping = true
-      status = {
-        state: 'stopping',
-        timestamp: Date.now(),
-      }
-
-      // Stop polling first
-      pollingScheduler.stop()
-      statsTimer.stop()
-
-      // Cleanup device manager (unloads drivers)
-      await deviceManager.clear()
-
-      // Close all transports managed by the transport manager
-      await driverLoader.closeAllTransports()
-
-      // Also after a failed start, which leaves no client
-      subscriptions.clear()
-
-      if (client) {
-        // A clean stop sends no last-will. The broker gets this message before the disconnect.
-        if (client.connected) publishBridgeStatus('offline')
-        await closeMqttClient(client)
-        client = null
-      }
-      status = {
-        state: 'stopped',
-        timestamp: Date.now(),
-      }
+    stop() {
+      runningStop ??= stopBridge().finally(() => {
+        runningStop = undefined
+      })
+      return runningStop
     },
 
     getStatus() {

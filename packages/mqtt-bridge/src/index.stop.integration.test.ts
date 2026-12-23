@@ -30,9 +30,10 @@ interface Proxy {
   url: string
   /** Forward nothing any more, as when the network or the broker is frozen */
   freeze: () => void
+  unfreeze: () => void
   /** Reset the connection when the client sends its DISCONNECT */
   resetAtDisconnect: () => void
-  /** Sockets that the bridge did not close. Sends a byte: a closed socket answers with a reset. */
+  /** Sockets that the bridge did not close. Sends a PINGRESP: a closed socket answers with a reset. */
   openSockets: () => number
   close: () => Promise<void>
 }
@@ -73,11 +74,14 @@ async function startProxy(brokerPort: number): Promise<Proxy> {
     freeze: () => {
       frozen = true
     },
+    unfreeze: () => {
+      frozen = false
+    },
     resetAtDisconnect: () => {
       reset = true
     },
     openSockets: () => {
-      for (const client of clients) client.write(Buffer.from([0xd0]))
+      for (const client of clients) client.write(Buffer.from([0xd0, 0]))
       return clients.size
     },
     close: async () => {
@@ -188,9 +192,10 @@ describe('Bridge stop while the broker is away or does not answer', () => {
     await waitUntil(() => refuse !== undefined, 'the login of the reconnect')
 
     await withTimeout(bridge.stop(), 1000, 'stop() did not finish')
+    // The bridge closes the socket, not the refused login
+    await waitUntil(() => proxy.openSockets() === 0, 'the socket to close')
     refuse?.()
 
-    await waitUntil(() => proxy.openSockets() === 0, 'the socket to close')
     // Time for the answer to arrive: an uncaught exception fails the test
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(bridge.getStatus().state).toBe('stopped')
@@ -221,6 +226,42 @@ describe('Bridge stop while the broker is away or does not answer', () => {
     expect(statuses).not.toContain('online')
     expect(statuses.at(-1)).toBe('offline')
     expect(bridge.getStatus().state).toBe('stopped')
+  })
+
+  test('a stop before the first connect rejects the start', async () => {
+    broker.broker.authenticate = () => undefined
+    const bridge = createBridge(proxyConfig())
+    const startError = bridge.start().then(
+      () => undefined,
+      (error: Error) => error.message
+    )
+    await waitUntil(() => proxy.openSockets() === 1, 'the connect attempt')
+
+    await withTimeout(bridge.stop(), 1000, 'stop() did not finish')
+
+    expect(await withTimeout(startError, 1000, 'start() did not settle')).toBe(
+      'The bridge was stopped before it connected'
+    )
+    await waitUntil(() => proxy.openSockets() === 0, 'the socket to close')
+  })
+
+  test('two stops at once finish together, and the bridge can start again', async () => {
+    const bridge = createBridge(proxyConfig())
+    await bridge.start()
+    proxy.freeze()
+
+    // The second one must not finish while the first one still closes the client
+    let firstDone = false
+    void bridge.stop().then(() => {
+      firstDone = true
+    })
+    await withTimeout(bridge.stop(), STOP_LIMIT_MS, 'stop() did not finish')
+    expect(firstDone).toBe(true)
+
+    proxy.unfreeze()
+    await bridge.start()
+    expect(bridge.getStatus()).toMatchObject({ state: 'running', mqttConnected: true })
+    await bridge.stop()
   })
 
   test('a clean stop publishes offline before the disconnect', async () => {

@@ -16,8 +16,8 @@ import { processUtils } from './utils/process.js'
 import { createBridge } from './index.js'
 
 /**
- * A signal this soon after the first one is the same Ctrl-C: under npx the terminal sends SIGINT
- * to the bridge, and npm forwards its own SIGINT too.
+ * The same signal again this soon is the same Ctrl-C: under npx the terminal sends SIGINT to the
+ * bridge, and npm forwards its own SIGINT too.
  */
 const SAME_SIGNAL_MS = 300
 
@@ -233,17 +233,17 @@ async function runCommand(options: RunCommandOptions): Promise<void> {
 
   console.log(chalk.green('Bridge started successfully'))
 
-  let shutdownStart: number | undefined
+  let shutdown: { signal: string; start: number } | undefined
   const handleShutdown = async (signal: string): Promise<void> => {
-    if (shutdownStart !== undefined) {
-      if (performance.now() - shutdownStart < SAME_SIGNAL_MS) return
+    if (shutdown) {
+      if (signal === shutdown.signal && performance.now() - shutdown.start < SAME_SIGNAL_MS) return
       console.error(
         chalk.red(`Received ${signal} during the shutdown, exiting without a clean stop`)
       )
       processUtils.exit(1)
       return
     }
-    shutdownStart = performance.now()
+    shutdown = { signal, start: performance.now() }
 
     console.log(chalk.yellow(`\nReceived ${signal}, shutting down...`))
     await bridge.stop()

@@ -1202,14 +1202,14 @@ describe('CLI - ya-modbus-bridge', () => {
     })
 
     it.each([
-      ['SIGINT', 'SIGINT'],
-      ['SIGTERM', 'SIGTERM'],
-      ['SIGTERM', 'SIGINT'],
-    ])('should exit at once on %s and then %s while the stop hangs', async (first, second) => {
+      ['SIGINT', 'SIGINT', 1000],
+      ['SIGTERM', 'SIGTERM', 1000],
+      ['SIGTERM', 'SIGINT', 10],
+    ])('should exit at once on %s and %s %i ms later', async (first, second, wait) => {
       const { clock } = await startWithSlowStop()
       try {
         signalHandlers.get(first)!()
-        clock.mockReturnValue(2000)
+        clock.mockReturnValue(1000 + wait)
         signalHandlers.get(second)!()
 
         expect(mockBridge.stop).toHaveBeenCalledTimes(1)
