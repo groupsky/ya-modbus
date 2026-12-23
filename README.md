@@ -137,7 +137,7 @@ await device2.read() // Waits for mutex, then executes
                          │
 ┌────────────────────────▼────────────────────────────────┐
 │              Transport Layer                            │
-│  RTU (serial), TCP (network), RTU-over-TCP bridges      │
+│  RTU (serial), TCP (network)                            │
 └─────────────────────────────────────────────────────────┘
 ```
 
