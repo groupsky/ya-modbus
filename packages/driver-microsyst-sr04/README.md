@@ -111,6 +111,8 @@ Registers without "coil" are holding registers. Settings are whole numbers in th
 
 A full poll makes 8 requests: coils 296 (64 coils), 1000 (4) and 2864 (40), holding registers 0 (35 registers), 35 (14), 127 (1), 557 (11) and 1024 (4). These are the requests of the old reader, which work on the real device. The device has an 80 byte buffer, so do not make the blocks larger. A block is read only when one of its data points is asked for.
 
+The driver waits 25 ms before every request, reads and writes, like the old reader. A retry by the transport waits its `retryDelay` instead (100 ms by default). On the real device (9600 baud, 2026-12-23), polls of 4 requests with no pause lost one to three requests each: the device did not answer them, and a retry worked. The old reader, with the pause, loses only a few requests a day on the same bus.
+
 ## The clock
 
 The clock is the only value that can be written. It has no time zone, so `clock` is a local date-time without an offset: `YYYY-MM-DDTHH:MM:SS`, year 2000-2099. Write the local time you want the controller to use: its heater and pump time windows follow this clock.
@@ -198,7 +200,6 @@ The old reader and the manual disagree on these points. The driver follows the m
 - **Register 564** is printed "T2" in the manual. It is T5 (storage tank): it sits between T4 and T6, and the old reader reads it as `t5`. The driver reads it as `t5_temperature`.
 - **2070 means no sensor.** This rule is in the old reader, not in the manual. The driver keeps it for the temperatures T1-T8. The old reader also applied it to `h`, `h2` and `h3`; the driver does not, because hysteresis is 0-10.0 °C.
 - **Clock.** The old reader published seven fields with a two digit year and took a week day from the caller on a write. The driver has one `clock` value with a four digit year, and a write takes the week day from the date. The write itself is the same: read 1027, then four single-register writes, seconds first, low byte of 1027 kept.
-- **Pause between requests.** The old reader waited 25 ms before each request. The driver does not wait between the requests of one poll. The bridge waits `interDeviceDelay` only when the bus changes to another device.
 - **Settings are read once.** The old reader also read the settings once and read them again after each write. With the bridge, the settings (poll "static") are read once at the start. Restart the bridge to see a setting that was changed on the front panel.
 
 ## Open questions
@@ -206,7 +207,6 @@ The old reader and the manual disagree on these points. The driver follows the m
 These need a check on the real device:
 
 - Coil 1000: does 1 mean two stop bits? Compare the coil with the stop bits the bus uses.
-- Is the 25 ms pause of the old reader needed between the requests of one poll?
 - The meaning of coils 296-303, 352, 353 and 2865 and of registers 13, 14, 45 is not explained in the register list of the manual. The names here follow the labels and the menu of the manual.
 
 ## License
