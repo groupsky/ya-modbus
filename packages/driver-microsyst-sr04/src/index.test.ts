@@ -239,4 +239,55 @@ describe('createDriver', () => {
       await expect(driver.writeDataPoint('nope', 1)).rejects.toThrow('Unknown data point: nope')
     })
   })
+
+  // The device loses requests that come right after its answer
+  describe('pause before each request', () => {
+    beforeEach(() => {
+      jest.useFakeTimers()
+    })
+
+    afterEach(() => {
+      jest.useRealTimers()
+    })
+
+    /** Run the action and return each request with the time it was sent, in ms from the start */
+    async function requestTimes(action: () => Promise<unknown>): Promise<Array<[number, string]>> {
+      const start = Date.now()
+      const sent: Array<[number, string]> = []
+      for (const name of ['readCoils', 'readHoldingRegisters', 'writeSingleRegister'] as const) {
+        const answer = transport[name].getMockImplementation() as (...args: unknown[]) => never
+        transport[name].mockImplementation((...args: unknown[]) => {
+          sent.push([Date.now() - start, name])
+          return answer(...args)
+        })
+      }
+      const done = action()
+      await jest.advanceTimersByTimeAsync(1000)
+      await done
+      return sent
+    }
+
+    it('should wait 25 ms before each request of a read', async () => {
+      const ids = ['priority', 't1_temperature', 'output_p1', 'clock']
+
+      expect(await requestTimes(() => driver.readDataPoints(ids))).toEqual([
+        [25, 'readCoils'],
+        [50, 'readHoldingRegisters'],
+        [75, 'readCoils'],
+        [100, 'readHoldingRegisters'],
+      ])
+    })
+
+    it('should wait 25 ms before the read and each of the four writes of the clock', async () => {
+      const write = (): Promise<void> => driver.writeDataPoint('clock', '2026-10-20T14:28:12')
+
+      expect(await requestTimes(write)).toEqual([
+        [25, 'readHoldingRegisters'],
+        [50, 'writeSingleRegister'],
+        [75, 'writeSingleRegister'],
+        [100, 'writeSingleRegister'],
+        [125, 'writeSingleRegister'],
+      ])
+    })
+  })
 })

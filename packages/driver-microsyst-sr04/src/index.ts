@@ -49,6 +49,15 @@ const DATA_POINTS: ReadonlyArray<DataPoint> = REGISTERS.map((r) => r.point)
 
 const REGISTER_BY_ID = new Map(REGISTERS.map((r) => [r.point.id, r]))
 
+/** Pause before each request, in ms. The device loses requests that come right after its answer. */
+const REQUEST_PAUSE_MS = 25
+
+/** Wait the pause, then send the request */
+const paced = async <T>(request: () => Promise<T>): Promise<T> => {
+  await new Promise((resolve) => setTimeout(resolve, REQUEST_PAUSE_MS))
+  return request()
+}
+
 /**
  * Create the SR04 driver
  */
@@ -56,9 +65,11 @@ export const createDriver: CreateDriverFunction = (config: DriverConfig) => {
   const { transport } = config
 
   const readBlock = (block: Block): Promise<Buffer> =>
-    block.table === 'coils'
-      ? transport.readCoils(block.address, block.count)
-      : transport.readHoldingRegisters(block.address, block.count)
+    paced(() =>
+      block.table === 'coils'
+        ? transport.readCoils(block.address, block.count)
+        : transport.readHoldingRegisters(block.address, block.count)
+    )
 
   /** Read each needed block once and decode the requested ids */
   async function read(ids: string[]): Promise<Record<string, unknown>> {
@@ -90,12 +101,12 @@ export const createDriver: CreateDriverFunction = (config: DriverConfig) => {
     // Checks the value before any request
     const clock = parseClock(value)
     // The low byte of 1027 is not documented, so it is written back as it is
-    const yearRegister = (await transport.readHoldingRegisters(CLOCK_ADDRESS + 3, 1)).readUInt16BE(
-      0
-    )
+    const yearRegister = (
+      await paced(() => transport.readHoldingRegisters(CLOCK_ADDRESS + 3, 1))
+    ).readUInt16BE(0)
     const registers = encodeClock(clock, yearRegister)
     for (const [i, register] of registers.entries()) {
-      await transport.writeSingleRegister(CLOCK_ADDRESS + i, register)
+      await paced(() => transport.writeSingleRegister(CLOCK_ADDRESS + i, register))
     }
   }
 
