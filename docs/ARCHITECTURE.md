@@ -50,7 +50,7 @@ ya-modbus is a TypeScript monorepo that bridges Modbus devices (RTU/TCP) to MQTT
 ```
 ┌─────────────────────────────────────────────────────────┐
 │                    MQTT Interface                       │
-│  (Configuration, Status, Data Publishing, Discovery)    │
+│  (Data publishing, writes, status)                      │
 └─────────────────────────────────────────────────────────┘
                           ▲
                           │
@@ -58,7 +58,6 @@ ya-modbus is a TypeScript monorepo that bridges Modbus devices (RTU/TCP) to MQTT
 │                   Bridge Orchestrator                   │
 │  - Device lifecycle management                          │
 │  - Polling coordination                                 │
-│  - State persistence                                    │
 └─────────────────────────────────────────────────────────┘
                           ▲
                           │
@@ -89,7 +88,6 @@ ya-modbus is a TypeScript monorepo that bridges Modbus devices (RTU/TCP) to MQTT
 │                  Transport Layer                        │
 │  - RTU (serial) transport via modbus-serial             │
 │  - TCP transport via modbus-serial                      │
-│  - RTU-over-TCP bridges                                 │
 └─────────────────────────────────────────────────────────┘
 ```
 

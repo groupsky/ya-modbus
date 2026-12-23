@@ -72,6 +72,8 @@ program
       const registerType = options.type === 'input' ? RegisterType.Input : RegisterType.Holding
 
       let transport: Awaited<ReturnType<typeof createTransport>>
+      // On a serial port, the request after a timeout waits until no late reply can come
+      let waitMs = 0
 
       if (options.port.includes(':')) {
         const parts = options.port.split(':')
@@ -101,6 +103,9 @@ program
           stopBits: options.stopBits,
           slaveId: options.slaveId,
           timeout: options.timeout,
+          onLateReplyWait: (ms) => {
+            waitMs += ms
+          },
         })
       }
 
@@ -113,6 +118,7 @@ program
         format: output.format,
         ...(output.file !== undefined && { outputFile: output.file }),
         port: options.port,
+        getWaitMs: () => waitMs,
       })
     } catch (error) {
       console.error('Error:', error instanceof Error ? error.message : String(error))

@@ -1,6 +1,6 @@
 # ya-modbus
 
-> Production-ready Modbus to MQTT bridge with automatic bus collision prevention, and adaptive polling
+> Modbus to MQTT bridge with automatic bus collision prevention and adaptive polling
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0+-blue.svg)](https://www.typescriptlang.org/)
@@ -107,30 +107,17 @@ await device2.read() // Waits for mutex, then executes
 // No manual delays, no collisions, no configuration needed
 ```
 
-### Competitive Analysis
-
-We analyzed 48+ competing solutions. **None** provide all of:
-
-- ✅ Automatic mutex for RTU bus protection
-- ✅ Adaptive polling (dynamic vs static registers)
-- 🔜 Runtime reconfiguration via MQTT (planned)
-- ✅ Multi-register read optimization
-- ✅ Device discovery & auto-detection
-- ✅ TypeScript with comprehensive tooling
-
-See [ARCHITECTURE.md](./docs/ARCHITECTURE.md) for detailed comparison.
-
 ## Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────┐
 │                    MQTT Interface                       │
-│  Configuration, Status, Data Publishing, Discovery      │
+│  Data publishing, writes, status                        │
 └────────────────────────┬────────────────────────────────┘
                          │
 ┌────────────────────────▼────────────────────────────────┐
 │               Bridge Orchestrator                       │
-│  Device lifecycle, polling coordination, persistence    │
+│  Device lifecycle, polling coordination                 │
 └────────────────────────┬────────────────────────────────┘
                          │
 ┌────────────────────────▼────────────────────────────────┐
@@ -150,7 +137,7 @@ See [ARCHITECTURE.md](./docs/ARCHITECTURE.md) for detailed comparison.
                          │
 ┌────────────────────────▼────────────────────────────────┐
 │              Transport Layer                            │
-│  RTU (serial), TCP (network), RTU-over-TCP bridges      │
+│  RTU (serial), TCP (network)                            │
 └─────────────────────────────────────────────────────────┘
 ```
 
@@ -166,9 +153,10 @@ See [ARCHITECTURE.md](./docs/ARCHITECTURE.md) for details.
 - **DDS519MR** - Sinotimer single-phase energy meter
 - **DDS024MR** - Sinotimer 3-phase energy meter
 - **OR-WE-514** - ORNO single-phase energy meter
+- **OR-WE-516** - ORNO 3-phase energy meter
 - **OR-WE-526** - ORNO single-phase multi-tariff energy meter
 - **SPM01R** - Bituo SPM01R FLEX single-phase energy meter
-- **EX9EM** - ABB energy meter
+- **EX9EM** - NOARK energy meter
 
 #### Solar Inverters
 
@@ -180,6 +168,10 @@ See [ARCHITECTURE.md](./docs/ARCHITECTURE.md) for details.
 - **BAC002** - Climate controller
 - **TF3** - Autonics temperature controller
 
+#### Sensors
+
+- **XYMD1** - Temperature and humidity sensor
+
 #### Relay Modules
 
 - **MOD-16RO** - Aspar module with 16 relay outputs
@@ -188,9 +180,7 @@ See [ARCHITECTURE.md](./docs/ARCHITECTURE.md) for details.
 
 - **MBSL32DI** - Module with 32 digital inputs ("Dio Smart")
 
-#### Generic Modbus
-
-- Configurable generic driver for any Modbus device
+There is no generic driver: each device needs a driver of its own. If yours is not in the list, you can [write a driver](./docs/DRIVER-DEVELOPMENT.md) or [ask for one](https://github.com/groupsky/ya-modbus/issues/new/choose).
 
 ### Third-Party Driver Ecosystem
 
@@ -326,6 +316,12 @@ Every topic, with QoS, retain and full message examples: [MQTT Topics](packages/
 - 100+ polls/second per device
 - Limited by network bandwidth and CPU
 
+## How this project is made
+
+AI agents write most of the code, and other agents review it. A person decides what is built and released, and answers for it.
+
+You may use AI tools for your contributions too: see [AI tools](./CONTRIBUTING.md#ai-tools).
+
 ## License
 
 GPL-3.0-or-later - see [LICENSE](./LICENSE) for details
@@ -341,8 +337,8 @@ Contributions welcome! See [CONTRIBUTING.md](./CONTRIBUTING.md) for:
 
 ## Support
 
-- **GitHub Issues**: [Bug reports and features](https://github.com/groupsky/ya-modbus/issues)
-- **GitHub Discussions**: [Questions and ideas](https://github.com/groupsky/ya-modbus/discussions)
+- **GitHub Issues**: [Bug reports, features, questions and ideas](https://github.com/groupsky/ya-modbus/issues)
+- **Security**: [How to report a vulnerability in private](./SECURITY.md)
 - **Documentation**: [Full docs](./docs/)
 
 ## Acknowledgments
@@ -353,7 +349,7 @@ Contributions welcome! See [CONTRIBUTING.md](./CONTRIBUTING.md) for:
 
 ## Roadmap
 
-See [GitHub Projects](https://github.com/groupsky/ya-modbus/projects) for planned features.
+See the [open issues](https://github.com/groupsky/ya-modbus/issues) for planned work.
 
 Key upcoming features:
 

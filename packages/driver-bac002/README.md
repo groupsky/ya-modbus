@@ -2,11 +2,11 @@
 
 Driver for the BAC-002 room thermostat (fan coil thermostat with RS-485), for ya-modbus.
 
-Registers 0-7 (the settings and the clock) follow the vendor document
-"Thermostat Interface Protocol V1.0, Model BAC 1000", in `docs/bac-1000-modbus-protocol.pdf`.
-The read-only registers 8-10 are not in that document: they come from an older reader of this
-device and from the
-[Wiren Board page for the BAC-002ALN](https://wiki.wirenboard.com/wiki/BAC-002ALN).
+The registers follow the vendor document "Thermostat Interface Protocol V1.0, Model BAC 1000",
+in `docs/bac-1000-modbus-protocol.pdf`: 0-7 are the settings and the clock, and 8-10 (40009-40011
+in the document) are read-only. The
+[Wiren Board page for the BAC-002ALN](https://wiki.wirenboard.com/wiki/BAC-002ALN) describes a
+similar device.
 The 5 to 35 °C target range comes from the vendor user guide.
 
 ## Device Information
@@ -73,12 +73,14 @@ lists the valid ones, and nothing is sent to the device.
 | `current_temperature` | float   | °C   | r      | Room temperature, one decimal                   |
 | `valve`               | integer |      | r      | Raw valve number from the device                |
 | `valve_status`        | enum    |      | r      | `off`, `on`                                     |
-| `fan`                 | integer |      | r      | Raw fan number from the device                  |
+| `fan`                 | integer |      | r      | Raw fan number from the device, 0 to 4          |
 | `fan_status`          | enum    |      | r      | `off`, `high`, `mid`, `low`                     |
 
 A register value that has no meaning (for example mode 9) reads as `unknown`, for every enum data
 point. `unknown` is listed so you can read it, but you cannot write it. `valve_status` is `on`
-for any raw valve value above 0. A week day that is not set (0) also reads `unknown`.
+for any raw valve value above 0. `fan_status` is `off` for the raw values 4 (in the vendor
+document) and 0 (used by an older reader of this device), `high` for 1, `mid` for 2 and `low`
+for 3. A week day that is not set (0) also reads `unknown`.
 
 ## Old field to data point
 

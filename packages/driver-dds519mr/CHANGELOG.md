@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.1.25](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-dds519mr@0.1.24...@ya-modbus/driver-dds519mr@0.1.25) (2026-12-23)
+
+**Note:** Version bump only for package @ya-modbus/driver-dds519mr
+
+## [0.1.24](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-dds519mr@0.1.23...@ya-modbus/driver-dds519mr@0.1.24) (2026-12-23)
+
+**Note:** Version bump only for package @ya-modbus/driver-dds519mr
+
+## [0.1.23](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-dds519mr@0.1.22...@ya-modbus/driver-dds519mr@0.1.23) (2026-12-23)
+
+**Note:** Version bump only for package @ya-modbus/driver-dds519mr
+
+## [0.1.22](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-dds519mr@0.1.21...@ya-modbus/driver-dds519mr@0.1.22) (2026-12-23)
+
+**Note:** Version bump only for package @ya-modbus/driver-dds519mr
+
 ## [0.1.21](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-dds519mr@0.1.20...@ya-modbus/driver-dds519mr@0.1.21) (2026-12-23)
 
 **Note:** Version bump only for package @ya-modbus/driver-dds519mr

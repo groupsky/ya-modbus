@@ -49,4 +49,17 @@ describe.each(['direct', 'shared'])('%s transport', (kind) => {
   test('accepts the echo of a value with a fraction', async () => {
     await expect(transport.writeSingleRegister(100, 9.000000000000002)).resolves.toBeUndefined()
   })
+
+  // modbus-serial writes NaN as 0, and undefined from a driver without types too
+  test.each([NaN, undefined as unknown as number])(
+    'sends nothing for the value %s',
+    async (value) => {
+      jest.mocked(client.writeRegister).mockClear()
+
+      await expect(transport.writeSingleRegister(200, value)).rejects.toThrow(
+        `Cannot write ${value} to register 200`
+      )
+      expect(client.writeRegister).not.toHaveBeenCalled()
+    }
+  )
 })

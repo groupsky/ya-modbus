@@ -3,6 +3,24 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.21.8](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.7...@ya-modbus/cli@0.21.8) (2026-12-23)
+
+**Note:** Version bump only for package @ya-modbus/cli
+
+## [0.21.7](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.6...@ya-modbus/cli@0.21.7) (2026-12-23)
+
+**Note:** Version bump only for package @ya-modbus/cli
+
+## [0.21.6](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.5...@ya-modbus/cli@0.21.6) (2026-12-23)
+
+**Note:** Version bump only for package @ya-modbus/cli
+
+## [0.21.5](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.4...@ya-modbus/cli@0.21.5) (2026-12-23)
+
+### Bug Fixes
+
+* **cli:** reject write values that are not exactly of the data point's type ([#909](https://github.com/groupsky/ya-modbus/issues/909)) ([c26c4ae](https://github.com/groupsky/ya-modbus/commit/c26c4ae9adf783b759ade01ea509926ed04b517c)), closes [#892](https://github.com/groupsky/ya-modbus/issues/892)
+
 ## [0.21.4](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.3...@ya-modbus/cli@0.21.4) (2026-12-23)
 
 **Note:** Version bump only for package @ya-modbus/cli

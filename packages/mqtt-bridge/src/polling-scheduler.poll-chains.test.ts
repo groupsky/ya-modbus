@@ -209,4 +209,30 @@ describe('PollingScheduler poll chains', () => {
     await finishRead()
     expect(readDataPoints).toHaveBeenCalledTimes(3)
   })
+
+  // The connection closes during the read. A device error would be published, retained, at each
+  // stop of the bridge.
+  it.each([
+    { name: 'polling stops', end: (): void => scheduler.stop() },
+    { name: 'the device is removed', end: (): void => scheduler.unscheduleDevice('device1') },
+  ])('should report no error of a read that fails after $name', async ({ end }) => {
+    const onError = jest.fn()
+    scheduler = new PollingScheduler(jest.fn(), onError)
+    let failRead: (error: Error) => void = jest.fn()
+    readDataPoints.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        failRead = reject
+      })
+    )
+    scheduler.scheduleDevice('device1', config, createDriver())
+    scheduler.start()
+    await jest.advanceTimersByTimeAsync(INTERVAL)
+
+    end()
+    failRead(new Error('Connection to /dev/ttyUSB0 was closed'))
+    await jest.advanceTimersByTimeAsync(0)
+
+    expect(readDataPoints).toHaveBeenCalledTimes(1)
+    expect(onError).not.toHaveBeenCalled()
+  })
 })

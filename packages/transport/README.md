@@ -70,7 +70,7 @@ can still give wrong values: set `timeout` higher than the slowest reply of the 
 
 `createRTUTransport()` and `TransportManager` do this. With `SlaveTransport`, share a
 `new LastRequest(timeout)` between the transports on the port. With `createModbusTransport()`, give
-the timeout as the last argument.
+the timeout as the fifth argument, `rtuTimeout`.
 
 ## Several devices on one connection
 
@@ -229,6 +229,12 @@ try {
   }
 }
 ```
+
+When you close a transport (or its `TransportManager`), a request in flight rejects at once with a
+`ConnectionClosedError` and a message like `Connection to /dev/ttyUSB0 was closed`. It is not
+retried. Later requests get the same error. A connection that was already lost keeps its
+`ConnectionLostError`. A request that waits at the moment of the close, for its next retry or for
+late replies, rejects when that wait ends.
 
 A TCP connection can stay open but stop answering, for example when a gateway hangs. After 10
 request timeouts in a row (each retry counts), the transport drops the connection with the error

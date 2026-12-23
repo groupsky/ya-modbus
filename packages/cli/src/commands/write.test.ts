@@ -475,7 +475,43 @@ describe('Write Command', () => {
       yes: true,
     }
 
-    await expect(writeCommand(options)).rejects.toThrow('Invalid enum value: 99')
+    await expect(writeCommand(options)).rejects.toThrow(
+      'Invalid value for mode (enum): "99". Valid values: 0, 1'
+    )
+  })
+
+  // Each of these wrote another value than the one typed, and reported success
+  test.each([
+    ['enabled', 'on'],
+    ['enabled', 'yes'],
+    ['enabled', 'ture'],
+    ['setpoint', '1,5'],
+    ['device_address', '1e2'],
+    ['device_address', '12abc'],
+    ['device_address', '5.9'],
+    ['device_address', '0x10'],
+  ])('should not write to %s when the value is "%s"', async (dataPoint, value) => {
+    await expect(
+      writeCommand({ port: '/dev/ttyUSB0', slaveId: 1, dataPoint, value, yes: true })
+    ).rejects.toThrow(`"${value}"`)
+
+    expect(mockDriver.writeDataPoint).not.toHaveBeenCalled()
+  })
+
+  test('should write an enum key that starts with a digit', async () => {
+    mockDriver.dataPoints = [
+      { id: 'period', type: 'enum', access: 'rw', enumValues: { '12h': '', '24h': '' } },
+    ]
+
+    await writeCommand({
+      port: '/dev/ttyUSB0',
+      slaveId: 1,
+      dataPoint: 'period',
+      value: '24h',
+      yes: true,
+    })
+
+    expect(mockDriver.writeDataPoint).toHaveBeenCalledWith('period', '24h')
   })
 
   test('should handle error when reading current value', async () => {

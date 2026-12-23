@@ -226,7 +226,6 @@ describe('Utils', () => {
       expect(parseValue('1', dataPoint)).toBe(true)
       expect(parseValue('false', dataPoint)).toBe(false)
       expect(parseValue('0', dataPoint)).toBe(false)
-      expect(parseValue('anything', dataPoint)).toBe(false)
     })
 
     test('should parse string values', () => {
@@ -248,6 +247,68 @@ describe('Utils', () => {
       expect(parseValue('active', dataPoint)).toBe('active')
       expect(parseValue('OFF', dataPoint)).toBe('OFF')
     })
+
+    // parseInt and parseFloat ignore the text after the digits, so the device got another
+    // value than the one typed
+    test.each([
+      ['boolean', 'on'],
+      ['boolean', 'yes'],
+      ['boolean', 'ture'],
+      ['boolean', ''],
+      ['float', '1,5'],
+      ['float', '1.5abc'],
+      ['float', '0x10'],
+      ['float', 'Infinity'],
+      ['float', '1e999'],
+      ['float', '1e-999'],
+      ['float', '.'],
+      ['float', ''],
+      ['integer', '1e2'],
+      ['integer', '12abc'],
+      ['integer', '5.9'],
+      ['integer', '0x10'],
+      ['integer', '9007199254740993'],
+      ['integer', ' '],
+      ['integer', ''],
+    ] as const)('should reject the %s value "%s"', (type, text) => {
+      expect(() => parseValue(text, { id: 'test', type })).toThrow(
+        `Invalid value for test (${type}): "${text}"`
+      )
+    })
+
+    test.each([
+      ['float', '-2.5', -2.5],
+      ['float', '+3', 3],
+      ['float', '.5', 0.5],
+      ['float', '25', 25],
+      ['float', '1.5E-3', 0.0015],
+      ['integer', '+7', 7],
+      ['integer', '007', 7],
+      ['boolean', 'FALSE', false],
+    ] as const)('should parse the %s value "%s"', (type, text, expected) => {
+      expect(parseValue(text, { id: 'test', type })).toBe(expected)
+    })
+
+    test.each([
+      ['1', 1],
+      ['-1', -1],
+      ['24h', '24h'],
+      ['auto', 'auto'],
+      ['01', '01'],
+    ])('should pass the enum key "%s" as %p', (text, expected) => {
+      const enumValues = { 1: 'On', '-1': 'Error', '24h': '24 hours', auto: 'Auto', '01': 'One' }
+      expect(parseValue(text, { id: 'test', type: 'enum', enumValues })).toBe(expected)
+    })
+
+    test.each(['24', '1abc', '1.5', '12h', 'toString', ''])(
+      'should reject "%s", which is not an enum key',
+      (text) => {
+        const enumValues = { 1: 'On', '24h': '24 hours' }
+        expect(() => parseValue(text, { id: 'test', type: 'enum', enumValues })).toThrow(
+          `Invalid value for test (enum): "${text}". Valid values: 1, 24h`
+        )
+      }
+    )
 
     test('should handle unknown types by returning string', () => {
       const dataPoint = { id: 'test', type: 'custom' } as unknown as DataPoint

@@ -1,10 +1,10 @@
 /**
  * BAC-002 room thermostat driver
  *
- * Registers 0-7 come from the vendor document "Thermostat Interface Protocol V1.0, Model BAC 1000"
- * (docs/bac-1000-modbus-protocol.pdf). Registers 8-10 are not in it: they come from an older
- * reader of this device and from the Wiren Board page for the BAC-002ALN. The 5-35 °C range of
- * the target temperature comes from the vendor user guide.
+ * The registers come from the vendor document "Thermostat Interface Protocol V1.0, Model BAC 1000"
+ * (docs/bac-1000-modbus-protocol.pdf), which numbers them from 40001. For the fan status
+ * (register 10, 40011) it lists 4 as off. The value 0 for off comes from an older reader of this
+ * device. The 5-35 °C range of the target temperature comes from the vendor user guide.
  *
  * One read of holding registers 0-10 (function 3) returns everything:
  *
@@ -20,7 +20,7 @@
  * | 7        | `week_day`          | 1 mon ... 7 sun (0 when not set)           | rw     |
  * | 8        | `current_temperature` | tenths of a degree                       | r      |
  * | 9        | `valve`, `valve_status` | number; 0 off, above 0 on            | r      |
- * | 10       | `fan`, `fan_status` | number; 0 off, 1 high, 2 mid, 3 low        | r      |
+ * | 10       | `fan`, `fan_status` | number; 0 or 4 off, 1 high, 2 mid, 3 low   | r      |
  */
 
 import {
@@ -150,6 +150,8 @@ const LOCK = { unlock: 0, lock: 1 }
 const WEEK_DAY = { mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6, sun: 7 }
 const VALVE_STATUS = { off: 0, on: 1 }
 const FAN_STATUS = { off: 0, high: 1, mid: 2, low: 3 }
+/** The vendor document lists 4 for off, and an older reader of this device used 0 */
+const FAN_STATUS_OFF = 4
 
 const FIELDS: ReadonlyArray<Field> = [
   enumField(
@@ -277,7 +279,8 @@ const FIELDS: ReadonlyArray<Field> = [
       description: 'Fan state now: off, high, mid or low',
     },
     FAN_STATUS,
-    { off: 'Off', high: 'High', mid: 'Medium', low: 'Low' }
+    { off: 'Off', high: 'High', mid: 'Medium', low: 'Low' },
+    (raw) => (raw === FAN_STATUS_OFF ? FAN_STATUS.off : raw)
   ),
 ]
 
