@@ -139,6 +139,27 @@ function isCRCError(error: unknown): boolean {
 }
 
 /**
+ * Read the model name with FC43. The basic read does not return it, and it is optional: a
+ * device can answer with an exception or without the object, or not answer at all.
+ *
+ * @param client - Client of a device that answered the basic read
+ * @returns The model name, or undefined when the device does not give one
+ */
+async function readModelName(client: ModbusRTU): Promise<string | undefined> {
+  try {
+    const { data } = await client.readDeviceIdentification(
+      FC43_READ_DEVICE_ID_CODE.SPECIFIC,
+      FC43_OBJECT_ID.MODEL_NAME
+    )
+    const objects = data as unknown as Record<number, string | undefined> | undefined
+    const modelName = objects?.[FC43_OBJECT_ID.MODEL_NAME]
+    return modelName === '' ? undefined : modelName
+  } catch {
+    return undefined
+  }
+}
+
+/**
  * Try to identify device using FC43 (Read Device Identification)
  *
  * FC43/14 is the standard MEI (Modbus Encapsulated Interface) for device identification.
@@ -186,8 +207,11 @@ async function tryFC43(client: ModbusRTU, startTime: number): Promise<DeviceIden
       if (revision !== undefined) {
         result.revision = revision
       }
+    }
 
-      // Note: modelName requires requesting FC43_OBJECT_ID.MODEL_NAME specifically
+    const modelName = await readModelName(client)
+    if (modelName !== undefined) {
+      result.modelName = modelName
     }
 
     return result
@@ -214,7 +238,8 @@ async function tryFC43(client: ModbusRTU, startTime: number): Promise<DeviceIden
 /**
  * Attempt to identify a Modbus device at the current client configuration
  *
- * Uses FC43 (Read Device Identification) to probe for device presence.
+ * Uses FC43 (Read Device Identification) to probe for device presence. A device that supports
+ * it gets a second FC43 request for its model name.
  * Any Modbus response indicates a device is present, including an exception.
  * Timeouts, CRC errors and the exceptions of a gateway (0x0A and 0x0B) mean no device with
  * these parameters.
