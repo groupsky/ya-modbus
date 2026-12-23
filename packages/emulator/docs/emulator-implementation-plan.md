@@ -1114,6 +1114,7 @@ devices:
 ```bash
 ya-modbus-emulator \
   --transport tcp \
+  --host 127.0.0.1 \
   --port 5502 \
   --slave-id 1 \
   --verbose
@@ -1163,6 +1164,7 @@ kill $EMULATOR_PID
 ```bash
 ya-modbus-emulator \
   --transport tcp \
+  --host 127.0.0.1 \
   --port 5502 \
   --slave-id 1 \
   --timeout-rate 0.1 \
