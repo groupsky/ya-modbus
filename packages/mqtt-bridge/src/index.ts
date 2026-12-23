@@ -313,6 +313,8 @@ export function createBridge(
         })
 
         client.on('error', (error) => {
+          // Node gives no message when a host name has several addresses and all of them fail
+          error.message ||= 'code' in error ? String(error.code) : error.name
           const previousError = status.errors?.[0]
           status = {
             state: 'error',
@@ -379,10 +381,12 @@ export function createBridge(
       // Close all transports managed by the transport manager
       await driverLoader.closeAllTransports()
 
+      // Also after a failed start, which leaves no client
+      subscriptions.clear()
+
       if (client) {
-        // Cleanup event listeners and subscriptions to prevent memory leaks
+        // Cleanup event listeners to prevent memory leaks
         client.removeAllListeners()
-        subscriptions.clear()
 
         await new Promise<void>((resolve) => {
           if (!client) {
