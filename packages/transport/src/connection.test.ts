@@ -87,6 +87,18 @@ test('uses "the connection" in the error of a port that was never open when ther
   expect(connection.error?.message).toBe('Could not open the connection: Port Not Open')
 })
 
+// The owner can open its client again after a close. The next close must not be skipped.
+test('closes a client again that its owner opened again after a close', async () => {
+  const client = createClient()
+  const connection = new ModbusConnection(client)
+
+  await connection.close()
+  // The test client stays open, the same as a client that its owner opened again
+  await connection.close()
+
+  expect(client.close).toHaveBeenCalledTimes(2)
+})
+
 test('works again with a client that its owner opens again', async () => {
   const client = createClient()
   const connection = new ModbusConnection(client)
