@@ -6,7 +6,7 @@ import { toConnection, type ModbusConnection } from './connection.js'
 import { LastRequest } from './last-request.js'
 import { formatRequest } from './request-context.js'
 import { withRetry, type RetryLogger } from './retry.js'
-import { checkWriteEcho } from './write-echo.js'
+import { checkRegisterValue, checkWriteEcho } from './write-echo.js'
 
 /**
  * Create a Transport implementation from a ModbusRTU client
@@ -82,6 +82,7 @@ export function createModbusTransport(
     },
 
     async writeSingleRegister(address: number, value: number): Promise<void> {
+      checkRegisterValue(address, value)
       return request('writeSingleRegister', address, value, async (modbus) => {
         const echo = await modbus.writeRegister(address, value)
         // modbus-serial sends only the integer part
