@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.37.19](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.37.18...@ya-modbus/mqtt-bridge@0.37.19) (2026-12-23)
+
+### Bug Fixes
+
+* **mqtt-bridge:** measure durations with a clock that is never set back ([#925](https://github.com/groupsky/ya-modbus/issues/925)) ([44a246f](https://github.com/groupsky/ya-modbus/commit/44a246f5bb357f36354f5aef94bad986004c14ce)), closes [#891](https://github.com/groupsky/ya-modbus/issues/891)
+
+## [0.37.18](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.37.17...@ya-modbus/mqtt-bridge@0.37.18) (2026-12-23)
+
+### Bug Fixes
+
+* **mqtt-bridge:** stop in bounded time while the broker is away or silent ([#923](https://github.com/groupsky/ya-modbus/issues/923)) ([7ac9e98](https://github.com/groupsky/ya-modbus/commit/7ac9e98e14f0412c4d45ad6c6dc91028c5c4923c)), closes [#908](https://github.com/groupsky/ya-modbus/issues/908) [#890](https://github.com/groupsky/ya-modbus/issues/890)
+
 ## [0.37.17](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.37.16...@ya-modbus/mqtt-bridge@0.37.17) (2026-12-23)
 
 **Note:** Version bump only for package @ya-modbus/mqtt-bridge

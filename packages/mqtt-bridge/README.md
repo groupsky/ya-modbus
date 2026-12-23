@@ -609,7 +609,7 @@ The bridge publishes the data of a read on `{topicPrefix}/{deviceId}/data` (QoS 
 | Field       | Description                                                                                                                                                                                                     |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `timestamp` | When the read was done and the message was made, in milliseconds since the epoch                                                                                                                                |
-| `readMs`    | How long the read took, in milliseconds. It does not include the time the bridge waited for the connection to be free. The read started at `timestamp - readMs`                                                 |
+| `readMs`    | How long the read took, in milliseconds. It does not include the time the bridge waited for the connection to be free. The read started at `timestamp - readMs`, unless the clock was set during the read       |
 | `data`      | The values of the polled data points: an object with a key for each data point ID that was read. Points the device refused are left out (see [Data Points the Device Refuses](#data-points-the-device-refuses)) |
 
 The values of `static` points come from the first read that worked (see [Which Data Points Are Polled](#which-data-points-are-polled)). They are not read again, so `timestamp` and `readMs` are not their age.
@@ -621,6 +621,8 @@ The bridge publishes `online` or `offline` (plain text, not JSON) to `{topicPref
 - `online` - after every connect to the broker, also after a reconnect
 - `offline` - when the bridge stops cleanly (`bridge.stop()`, or `SIGINT`/`SIGTERM` for the CLI)
 - `offline` - when the connection is lost without a clean stop (crash, power loss, network down). The bridge registers this message as its MQTT last-will, and the broker publishes it (QoS 1, retained) when it notices the lost connection. This takes up to 1.5 times the MQTT keepalive (60 seconds by default), or less when the network connection closes.
+
+A stop closes the devices first, and then the MQTT connection. It does not wait for the broker without end. When the bridge is not connected, it closes the connection at once. When it is connected but the broker does not answer, it cuts the connection after 2 seconds. The broker then publishes the last-will, unless it already got the clean disconnect. A second `SIGINT` or `SIGTERM` ends the CLI at once with exit code 1, without a clean stop. The same signal again in the first 0.3 seconds counts as the same signal, because under `npx` one Ctrl-C can arrive twice.
 
 The retained device status (see [Device States](#device-states)) is the last state the bridge published. It stays on the broker after the bridge stops, so read it together with the bridge status: when the bridge is `offline`, the state of the devices is not known.
 
