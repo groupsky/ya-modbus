@@ -495,6 +495,14 @@ The systemd service runs it as `ExecStartPre` (see [systemd/INSTALL.md](./system
 
 The CLI prints a config error as `Error: Invalid configuration: <path>: <message>`. The path shows where the problem is. A problem at the top level of the file has no path: `Error: Invalid configuration: <message>`. In `devices.1.polling.interval`, `1` is the second device, because counting starts at 0. If there are several problems, they are all in the message, separated by commas.
 
+**File that is not valid JSON**
+
+```
+Error: config file ./config.json is not valid JSON: Unexpected end of JSON input
+```
+
+The message names the file and what is wrong in it. Often a comma, a quote or a closing bracket is missing, or there is a comma after the last item. The text after `is not valid JSON:` comes from Node.js, and for some errors it gives the position in the file or shows the text around it.
+
 **Unknown key**
 
 ```
