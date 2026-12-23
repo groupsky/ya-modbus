@@ -2,6 +2,19 @@
 
 Thank you for your interest in contributing! This document outlines the development workflow and testing practices.
 
+## How This Project Is Made
+
+AI agents write most of the code, and other agents review it. A person decides what is built and released, and answers for it.
+
+### AI Tools
+
+You may use AI tools. You answer for what you send:
+
+- **Understand it**: you can explain each change in your own words.
+- **Run it**: you ran the code and the tests yourself.
+- **Keep it small**: one change per pull request.
+- **Say it**: name the tool in the pull request when it wrote a big part.
+
 ## Development Workflow
 
 ### Writing Tests
@@ -916,9 +929,7 @@ emulator.start({ port: 5503 })
 
 ## Getting Help
 
-- **GitHub Issues**: Bug reports, feature requests
-- **GitHub Discussions**: Questions, ideas
-- **Discord**: Real-time chat (link in README)
+- **GitHub Issues**: Bug reports, feature requests, questions, ideas
 - **Documentation**: Check `docs/` directory
 
 ## License
