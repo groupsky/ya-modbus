@@ -49,7 +49,7 @@ const DATA_POINTS: ReadonlyArray<DataPoint> = REGISTERS.map((r) => r.point)
 
 const REGISTER_BY_ID = new Map(REGISTERS.map((r) => [r.point.id, r]))
 
-/** Pause before each request, in ms. The device loses requests that come right after its answer. */
+/** Pause before each request, in ms. The device seems to lose requests that come right after its answer. */
 const REQUEST_PAUSE_MS = 25
 
 /** Wait the pause, then send the request */

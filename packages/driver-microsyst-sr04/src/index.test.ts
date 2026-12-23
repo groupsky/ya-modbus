@@ -240,7 +240,7 @@ describe('createDriver', () => {
     })
   })
 
-  // The device loses requests that come right after its answer
+  // The device seems to lose requests that come right after its answer
   describe('pause before each request', () => {
     beforeEach(() => {
       jest.useFakeTimers()

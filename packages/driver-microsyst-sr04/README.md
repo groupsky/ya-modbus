@@ -111,7 +111,7 @@ Registers without "coil" are holding registers. Settings are whole numbers in th
 
 A full poll makes 8 requests: coils 296 (64 coils), 1000 (4) and 2864 (40), holding registers 0 (35 registers), 35 (14), 127 (1), 557 (11) and 1024 (4). These are the requests of the old reader, which work on the real device. The device has an 80 byte buffer, so do not make the blocks larger. A block is read only when one of its data points is asked for.
 
-The driver waits 25 ms before every request, reads and writes, like the old reader. On the real device (9600 baud, 2026-12-23), polls of 4 requests with no pause lost one to three requests each: the device did not answer them, and a retry worked. The old reader, with the pause, loses only a few requests a day on the same bus.
+The driver waits 25 ms before every request, reads and writes, like the old reader. A retry by the transport waits its `retryDelay` instead (100 ms by default). On the real device (9600 baud, 2026-12-23), polls of 4 requests with no pause lost one to three requests each: the device did not answer them, and a retry worked. The old reader, with the pause, loses only a few requests a day on the same bus.
 
 ## The clock
 
