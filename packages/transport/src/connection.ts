@@ -200,8 +200,11 @@ export class ModbusConnection {
    * request was opening it again.
    */
   close(): Promise<void> {
-    // The TCP port stores only one close callback. Share it across callers.
-    return (this.closing ??= this.closeOnce())
+    // The TCP port stores only one close callback. Share it across callers while it runs. The
+    // owner of the client can open it again after that, and then it needs a new close.
+    return (this.closing ??= this.closeOnce().finally(() => {
+      this.closing = undefined
+    }))
   }
 
   private async closeOnce(): Promise<void> {
