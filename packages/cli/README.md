@@ -354,23 +354,27 @@ ya-modbus discover \
 Starting Modbus device discovery on /dev/ttyUSB0...
 Strategy: quick
 Timeout: 1000ms, Delay: 100ms
+Slave IDs: 1-247 (all)
+Mode: Find up to 1 device(s)
 
 Using driver: @ya-modbus/driver-xymd1
+Using driver DEFAULT_CONFIG for parameter prioritization
 Using driver SUPPORTED_CONFIG to limit parameter combinations
 
 Testing 1482 parameter combinations...
 
-✓ Found device: Slave ID 52 @ 9600,N,8,1
+✓ Found device: Slave ID 1 @ 9600,N,8,1
 
 Discovery complete! Found 1 device(s).
 
-┌──────────┬───────────┬────────┬──────────┬──────────┬────────────┬──────────────┐
-│ Slave ID │ Baud Rate │ Parity │ Data Bits│ Stop Bits│ Response   │ Supports     │
-│          │           │        │          │          │ Time (ms)  │              │
-├──────────┼───────────┼────────┼──────────┼──────────┼────────────┼──────────────┤
-│ 52       │ 9600      │ none   │ 8        │ 1        │ 45.67      │ FC04         │
-└──────────┴───────────┴────────┴──────────┴──────────┴────────────┴──────────────┘
+┌──────────┬───────────┬────────┬───────────┬──────────┬────────┬───────┐
+│ Slave ID │ Baud Rate │ Parity │ Data/Stop │ Response │ Vendor │ Model │
+├──────────┼───────────┼────────┼───────────┼──────────┼────────┼───────┤
+│ 1        │ 9600      │ N      │ 8N1       │ 46ms     │ -      │ -     │
+└──────────┴───────────┴────────┴───────────┴──────────┴────────┴───────┘
 ```
+
+`Vendor` and `Model` show `-` when the device does not answer the identification request (function code 0x2B).
 
 **Discovery Time Estimates:**
 
