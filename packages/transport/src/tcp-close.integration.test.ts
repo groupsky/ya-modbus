@@ -5,6 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import ModbusRTU from 'modbus-serial'
 
 import { ModbusConnection } from './connection.js'
+import { createTCPTransport } from './tcp-transport.js'
 
 test('both closes finish after idle timeout even when the TCP peer never ends its side', async () => {
   let peer: Socket | undefined
@@ -33,6 +34,24 @@ test('both closes finish after idle timeout even when the TCP peer never ends it
   } finally {
     socket.destroy()
     peer?.destroy()
+    server.close()
+  }
+})
+
+test('a request to a silent device rejects at once when its transport is closed', async () => {
+  const server = createServer()
+  server.listen(0, 'localhost')
+  await once(server, 'listening')
+  const { port, address } = server.address() as AddressInfo
+  try {
+    const received = once(server, 'connection').then(([socket]) => once(socket as Socket, 'data'))
+    const transport = await createTCPTransport({ host: address, port, slaveId: 1, timeout: 1000 })
+    const request = transport.readHoldingRegisters(0, 1)
+    const error = request.catch((reason: unknown) => reason)
+    await received
+    await transport.close()
+    expect(await error).toMatchObject({ name: 'ConnectionClosedError' })
+  } finally {
     server.close()
   }
 })

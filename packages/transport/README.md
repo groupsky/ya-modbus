@@ -230,6 +230,10 @@ try {
 }
 ```
 
+When you close a transport (or its `TransportManager`), a request in flight and later requests
+reject at once with a `ConnectionClosedError` and a message like
+`Connection to /dev/ttyUSB0 was closed`. They are not retried.
+
 A TCP connection can stay open but stop answering, for example when a gateway hangs. After 10
 request timeouts in a row (each retry counts), the transport drops the connection with the error
 `Connection to <host:port> lost: Timed out`, and the next request opens a new one at once. Any

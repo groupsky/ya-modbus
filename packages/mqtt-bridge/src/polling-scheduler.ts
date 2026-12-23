@@ -392,6 +392,32 @@ export class PollingScheduler {
   }
 
   /**
+   * Count a failed poll and report it
+   */
+  private reportFailure(deviceId: string, device: ScheduledDevice, error: unknown): void {
+    // A stop of the bridge or the removal of the device closes the connection during the read.
+    // That says nothing about the device.
+    if (!this.running || this.devices.get(deviceId) !== device) return
+
+    // Increment failure count - scheduler owns this state
+    device.lastFailureCount++
+
+    try {
+      this.onError(
+        deviceId,
+        error instanceof Error ? error : new Error(String(error)),
+        device.lastFailureCount
+      )
+    } catch (callbackError) {
+      // Error callback threw - log but state already updated
+      console.error(
+        `Error in error callback for device ${deviceId}:`,
+        callbackError instanceof Error ? callbackError : new Error(String(callbackError))
+      )
+    }
+  }
+
+  /**
    * Poll a device once
    */
   private async pollDevice(deviceId: string, device: ScheduledDevice): Promise<void> {
@@ -424,22 +450,7 @@ export class PollingScheduler {
         )
       }
     } catch (error) {
-      // Increment failure count - scheduler owns this state
-      device.lastFailureCount++
-
-      try {
-        this.onError(
-          deviceId,
-          error instanceof Error ? error : new Error(String(error)),
-          device.lastFailureCount
-        )
-      } catch (callbackError) {
-        // Error callback threw - log but state already updated
-        console.error(
-          `Error in error callback for device ${deviceId}:`,
-          callbackError instanceof Error ? callbackError : new Error(String(callbackError))
-        )
-      }
+      this.reportFailure(deviceId, device, error)
     }
 
     device.readInFlight = false

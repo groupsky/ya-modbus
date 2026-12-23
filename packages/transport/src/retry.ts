@@ -2,7 +2,7 @@
  * Retry configuration and utilities for Modbus transport operations
  */
 
-import { normalizeModbusError, type ModbusError } from './normalize-error.js'
+import { CONNECTION_CLOSED, normalizeModbusError, type ModbusError } from './normalize-error.js'
 
 /** Maximum number of retry attempts for failed operations */
 export const MAX_RETRIES = 3
@@ -32,6 +32,8 @@ export type RetryLogger = (attempt: number, error: ModbusError, request?: string
 /**
  * Retry a function with fixed delay between attempts
  *
+ * A request on a connection that was closed is not retried.
+ *
  * @param fn - The async function to retry
  * @param maxRetries - Maximum number of attempts (default: MAX_RETRIES)
  * @param logger - Optional callback to log retry attempts
@@ -53,6 +55,9 @@ export async function withRetry<T>(
       return await fn()
     } catch (error) {
       lastError = normalizeModbusError(error)
+
+      // A closed connection stays closed
+      if (lastError.name === CONNECTION_CLOSED) break
 
       // Don't retry on the last attempt
       if (attempt < maxRetries) {
