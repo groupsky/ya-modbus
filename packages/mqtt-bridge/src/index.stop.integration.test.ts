@@ -120,6 +120,17 @@ describe('Bridge stop while the broker is away or does not answer', () => {
   const proxyConfig = (reconnectPeriod = 30): ReturnType<typeof createTestBridgeConfig> =>
     createTestBridgeConfig(broker, { mqtt: { url: proxy.url, reconnectPeriod } })
 
+  // Resolves when the broker has sent the message and the bridge had time to get it
+  const publishFromBroker = async (topic: string): Promise<void> => {
+    await new Promise<void>((resolve, reject) => {
+      broker.broker.publish(
+        { cmd: 'publish', topic, payload: Buffer.from('x'), qos: 0, retain: false, dup: false },
+        (error) => (error ? reject(error) : resolve())
+      )
+    })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+
   const bridgeWithDriver = (
     reconnectPeriod?: number
   ): { bridge: MqttBridge; mockDriver: jest.Mocked<DeviceDriver> } => {
@@ -286,6 +297,37 @@ describe('Bridge stop while the broker is away or does not answer', () => {
 
     expect(bridge.getStatus()).toMatchObject({ state: 'stopped', mqttConnected: false })
     await waitUntil(() => proxy.openSockets() === 0, 'the socket to close')
+  })
+
+  test('a subscribe that the broker answers during the stop calls no handler', async () => {
+    let answer: (() => void) | undefined
+    broker.broker.authorizeSubscribe = (_client, subscription, done) => {
+      if (subscription.topic === 'modbus/cmd') answer = () => done(null, subscription)
+      else done(null, subscription)
+    }
+    const { bridge, mockDriver } = bridgeWithDriver()
+    await bridge.start()
+    await bridge.addDevice(DEVICE)
+    const handler = jest.fn()
+    const subscribed = bridge.subscribe('cmd', handler)
+    await waitUntil(() => answer !== undefined, 'the subscribe')
+
+    // The answer and a message arrive while the driver unloads
+    mockDriver.destroy = jest.fn(async () => {
+      answer?.()
+      await subscribed
+      await publishFromBroker('modbus/cmd')
+    })
+    await bridge.stop()
+    expect(mockDriver.destroy).toHaveBeenCalled()
+
+    // The next start knows nothing of the subscription
+    broker.broker.authorizeSubscribe = (_client, subscription, done) => done(null, subscription)
+    await bridge.start()
+    await publishFromBroker('modbus/cmd')
+    await bridge.stop()
+
+    expect(handler).not.toHaveBeenCalled()
   })
 
   test('a clean stop publishes offline before the disconnect', async () => {
