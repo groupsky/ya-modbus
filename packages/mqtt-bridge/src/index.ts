@@ -349,6 +349,9 @@ export function createBridge(
 
           // After every connect: the broker may have published the last-will while it was away
           publishBridgeStatus('online')
+          // To see an 'offline' that is not true (see the message listener). mqtt.js subscribes
+          // again after a reconnect.
+          if (isInitialConnection) subscribeOnClient(bridgeStatusTopic)
 
           // Data may be lost while the broker was away: the next read of every device is published
           publishFilter.forget()
@@ -397,6 +400,12 @@ export function createBridge(
 
         client.on('message', (topic, payload, packet) => {
           if (!isActive()) return
+
+          // The last-will of an old session of this bridge, which the broker kept after a power
+          // loss until its keepalive ran out
+          if (topic === bridgeStatusTopic && payload.toString() === 'offline') {
+            publishBridgeStatus('online')
+          }
 
           const handler = subscriptions.get(topic)
           if (handler) {
@@ -491,12 +500,19 @@ export function createBridge(
           qos: options?.qos ?? 0,
         }
 
+        // Before the answer of the broker, which may send a retained message first
+        const previous = subscriptions.get(fullTopic)
+        subscriptions.set(fullTopic, handler)
+
         client.subscribe(fullTopic, subscribeOptions, (error) => {
           if (error) {
+            // Not after a stop, which forgot the subscriptions
+            if (subscriptions.get(fullTopic) === handler) {
+              if (previous) subscriptions.set(fullTopic, previous)
+              else subscriptions.delete(fullTopic)
+            }
             reject(error)
           } else {
-            // The answer of the broker can come after a stop forgot the subscriptions
-            if (!stopping) subscriptions.set(fullTopic, handler)
             resolve()
           }
         })
@@ -516,6 +532,13 @@ export function createBridge(
         }
 
         const fullTopic = `${topicPrefix}/${topic}`
+
+        // The bridge itself needs the messages of this topic
+        if (fullTopic === bridgeStatusTopic) {
+          subscriptions.delete(fullTopic)
+          resolve()
+          return
+        }
 
         client.unsubscribe(fullTopic, (error) => {
           if (error) {

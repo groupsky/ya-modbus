@@ -307,7 +307,11 @@ describe('createBridge', () => {
     emitEvent('connect')
     await startPromise
 
-    expect(mockClient.subscribe).not.toHaveBeenCalled()
+    expect(mockClient.subscribe).not.toHaveBeenCalledWith(
+      'modbus/device1/set',
+      expect.anything(),
+      expect.anything()
+    )
   })
 
   it('should disconnect from MQTT broker when stopped', async () => {
@@ -823,6 +827,25 @@ describe('createBridge', () => {
 
       const handler = jest.fn()
       await expect(bridge.subscribe('device1/data', handler)).rejects.toThrow('Subscribe failed')
+    })
+
+    it('should keep the previous handler when a second subscribe fails', async () => {
+      const bridge = createBridge({ mqtt: { url: 'mqtt://localhost:1883' } })
+      const startPromise = bridge.start()
+      emitEvent('connect')
+      await startPromise
+      const first = jest.fn()
+      const second = jest.fn()
+      await bridge.subscribe('device1/data', first)
+      mockClient.subscribe.mockImplementationOnce((_topic, _opts, cb) =>
+        cb?.(new Error('Subscribe failed'))
+      )
+
+      await expect(bridge.subscribe('device1/data', second)).rejects.toThrow('Subscribe failed')
+      emitEvent('message', 'modbus/device1/data', Buffer.from('x'), { qos: 0, retain: false })
+
+      expect(first).toHaveBeenCalledTimes(1)
+      expect(second).not.toHaveBeenCalled()
     })
   })
 
