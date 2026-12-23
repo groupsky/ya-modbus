@@ -48,6 +48,9 @@ const MAX_TIMER_DELAY = 2 ** 31 - 1
 // NaN compares false with everything, so it is rejected too
 const isValidTimerDelay = (ms: number): boolean => ms > 0 && ms <= MAX_TIMER_DELAY
 
+// Whole milliseconds since a performance.now(), which goes on when the clock is set back
+const msSince = (start: number): number => Math.round(performance.now() - start)
+
 /**
  * Coordinates polling across multiple devices
  */
@@ -193,9 +196,9 @@ export class PollingScheduler {
         }
       } finally {
         try {
-          const start = Date.now()
+          const start = performance.now()
           const data = await this.readDevice(deviceId, device)
-          const readMs = Date.now() - start
+          const readMs = msSince(start)
           device.lastFailureCount = 0
           this.onData(deviceId, data, { readMs, afterWrite: true, ...this.failedInfo(device) })
         } catch (error) {
@@ -379,14 +382,14 @@ export class PollingScheduler {
     deviceId: string,
     device: ScheduledDevice
   ): Promise<{ data: Record<string, unknown>; readMs: number }> {
-    const start = Date.now()
+    const start = performance.now()
     try {
       const data = await this.readDevice(deviceId, device)
-      const readMs = Date.now() - start
+      const readMs = msSince(start)
       this.onRead?.(deviceId, readMs, true)
       return { data, readMs }
     } catch (error) {
-      this.onRead?.(deviceId, Date.now() - start, false)
+      this.onRead?.(deviceId, msSince(start), false)
       throw error
     }
   }
