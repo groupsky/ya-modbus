@@ -10,3 +10,15 @@ export function checkWriteEcho(
     )
   }
 }
+
+/**
+ * Reject a register value that is not a number. modbus-serial would write 0.
+ *
+ * @param address - Register address
+ * @param value - Value to write
+ */
+export function checkRegisterValue(address: number, value: number): void {
+  if (Number.isNaN(Number(value))) {
+    throw new Error(`Cannot write ${value} to register ${address}: not a number`)
+  }
+}
