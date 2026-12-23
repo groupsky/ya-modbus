@@ -260,6 +260,7 @@ export function createBridge(
         const mqttOptions: mqtt.IClientOptions = {
           clean: true,
           reconnectPeriod: config.mqtt.reconnectPeriod ?? 5000,
+          reconnectOnConnackError: true,
           resubscribe: true, // Automatic resubscription on reconnect (default: true)
           // The broker publishes it when the connection is lost without a clean stop
           will: { topic: bridgeStatusTopic, payload: Buffer.from('offline'), qos: 1, retain: true },
@@ -312,12 +313,21 @@ export function createBridge(
         })
 
         client.on('error', (error) => {
+          // Node gives no message when a host name has several addresses and all of them fail
+          error.message ||= 'code' in error ? String(error.code) : error.name
+          const previousError = status.errors?.[0]
           status = {
             state: 'error',
             timestamp: Date.now(),
             errors: [error.message],
           }
-          reject(error)
+          if (isInitialConnection) {
+            client?.end(true)
+            client = null
+            reject(error)
+          } else if (error.message !== previousError) {
+            console.error(`MQTT connection error: ${error.message}`)
+          }
         })
 
         // No need to track disconnect/offline - client.connected property handles this
@@ -371,10 +381,12 @@ export function createBridge(
       // Close all transports managed by the transport manager
       await driverLoader.closeAllTransports()
 
+      // Also after a failed start, which leaves no client
+      subscriptions.clear()
+
       if (client) {
-        // Cleanup event listeners and subscriptions to prevent memory leaks
+        // Cleanup event listeners to prevent memory leaks
         client.removeAllListeners()
-        subscriptions.clear()
 
         await new Promise<void>((resolve) => {
           if (!client) {

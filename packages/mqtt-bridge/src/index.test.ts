@@ -228,6 +228,7 @@ describe('createBridge', () => {
       password: 'pass',
       clean: true,
       reconnectPeriod: 5000,
+      reconnectOnConnackError: true,
       resubscribe: true,
       will: {
         topic: 'modbus/bridge/status',
@@ -260,11 +261,53 @@ describe('createBridge', () => {
     emitEvent('error', error)
 
     await expect(startPromise).rejects.toThrow('Connection failed')
+    expect(mockClient.end).toHaveBeenCalledWith(true)
 
     const status = bridge.getStatus()
     expect(status.state).toBe('error')
     expect(status.mqttConnected).toBe(false)
     expect(status.errors).toEqual(['Connection failed'])
+  })
+
+  // Node gives an AggregateError without a message when every address of a host name fails
+  it('should name the error code when a connection error has no message', async () => {
+    const bridge = createBridge({ mqtt: { url: 'mqtt://localhost:1883' } })
+    const refused = (): Error => Object.assign(new AggregateError([]), { code: 'ECONNREFUSED' })
+
+    const failedStart = bridge.start()
+    emitEvent('error', refused())
+    await expect(failedStart).rejects.toThrow('ECONNREFUSED')
+
+    const startPromise = bridge.start()
+    emitEvent('connect')
+    await startPromise
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      emitEvent('error', refused())
+      expect(errorSpy).toHaveBeenCalledWith('MQTT connection error: ECONNREFUSED')
+    } finally {
+      errorSpy.mockRestore()
+    }
+  })
+
+  it('should forget the write topics when stopped after a failed start', async () => {
+    const bridge = createBridge({ mqtt: { url: 'mqtt://localhost:1883' } })
+    await bridge.addDevice({
+      deviceId: 'device1',
+      driver: 'ya-modbus-driver-test',
+      connection: { type: 'rtu', port: '/dev/ttyUSB0', slaveId: 1 },
+    })
+    const failedStart = bridge.start()
+    emitEvent('error', new Error('Connection failed'))
+    await expect(failedStart).rejects.toThrow('Connection failed')
+    await bridge.stop()
+    mockClient.subscribe.mockClear()
+
+    const startPromise = bridge.start()
+    emitEvent('connect')
+    await startPromise
+
+    expect(mockClient.subscribe).not.toHaveBeenCalled()
   })
 
   it('should disconnect from MQTT broker when stopped', async () => {
