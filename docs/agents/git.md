@@ -29,6 +29,7 @@ paths: /**/*
 - Squash commit message MUST reference the PR number
 - Squash commit description MUST reference closed issues
 - Example: `feat(cli): add discover command (#123)\n\nCloses #100, #101`
+- `Closes`, `Fixes` and `Resolves` put an issue under "closes" in the CHANGELOG. Issues that stay open go on their own line without these words: `Refs #102`
 - REPLACE auto-generated PR description with single cohesive summary before merging
 - `main` REQUIRES the `Test` jobs and `Package Compatibility` to pass on the current `main`
 - Branch behind `main` → update it (merge `origin/main`, fix conflicts), wait for new CI, then merge

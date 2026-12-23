@@ -15,5 +15,19 @@ export default async function createPreset() {
       ...angular.parser,
       breakingHeaderPattern: /^(\w*)(?:\((.*)\))?!: (.*)$/,
     },
+    writer: {
+      ...angular.writer,
+      // The changelog writes "closes" before every reference of a commit. Keep only the issues
+      // with a closing keyword (`Fixes #1`), not the ones that the commit only mentions (`Refs #2`).
+      transform: async (commit, context) => {
+        const transformed = await angular.writer.transform(commit, context)
+        return (
+          transformed && {
+            ...transformed,
+            references: transformed.references.filter(({ action }) => action),
+          }
+        )
+      },
+    },
   }
 }
