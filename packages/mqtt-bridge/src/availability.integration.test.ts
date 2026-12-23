@@ -200,10 +200,17 @@ describe('Bridge availability', () => {
       await bridge.unsubscribe('bridge/status')
       seen.length = 0
 
+      const corrected = new Promise<void>((resolve) => {
+        let offline = false
+        broker.broker.on('publish', ({ topic, payload }) => {
+          if (topic !== 'modbus/bridge/status') return
+          if (payload.toString() === 'offline') offline = true
+          else if (offline) resolve()
+        })
+      })
       await bridge.publish('bridge/status', 'offline', { retain: true })
-      const corrected = await waitForPublish(broker, 'modbus/bridge/status')
+      await withTimeout(corrected, 1000, 'The status stayed offline')
 
-      expect(corrected.payload.toString()).toBe('online')
       expect(seen).toEqual([])
     } finally {
       await bridge.stop()

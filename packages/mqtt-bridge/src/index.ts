@@ -508,7 +508,7 @@ export function createBridge(
         // mqtt.js sends no second one, and the broker does not send the retained status.
         const topics =
           fullTopic === bridgeStatusTopic
-            ? { [fullTopic]: subscribeOptions, resubscribe: true }
+            ? ({ [fullTopic]: subscribeOptions, resubscribe: true } as mqtt.ISubscriptionMap)
             : fullTopic
 
         client.subscribe(topics, subscribeOptions, (error) => {
