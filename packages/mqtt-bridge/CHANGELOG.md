@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.37.19](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.37.18...@ya-modbus/mqtt-bridge@0.37.19) (2026-12-23)
+
+### Bug Fixes
+
+* **mqtt-bridge:** measure durations with a clock that is never set back ([#925](https://github.com/groupsky/ya-modbus/issues/925)) ([44a246f](https://github.com/groupsky/ya-modbus/commit/44a246f5bb357f36354f5aef94bad986004c14ce)), closes [#891](https://github.com/groupsky/ya-modbus/issues/891)
+
 ## [0.37.18](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.37.17...@ya-modbus/mqtt-bridge@0.37.18) (2026-12-23)
 
 ### Bug Fixes
