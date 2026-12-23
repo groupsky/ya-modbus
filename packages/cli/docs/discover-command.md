@@ -196,7 +196,7 @@ Discovery complete! Found 2 device(s).
 ┌──────────┬───────────┬────────┬───────────┬──────────┬────────────┬───────────────────────┐
 │ Slave ID │ Baud Rate │ Parity │ Data/Stop │ Response │ Vendor     │ Model                 │
 ├──────────┼───────────┼────────┼───────────┼──────────┼────────────┼───────────────────────┤
-│ 1        │ 9600      │ E      │ 8E1       │ 12ms     │ XY-MD1     │ AC-100                │
+│ 1        │ 9600      │ E      │ 8E1       │ 12ms     │ XY-MD1     │ AC-100 Pro            │
 │ 3        │ 14400     │ N      │ 8N1       │ 19ms     │ -          │ -                     │
 └──────────┴───────────┴────────┴───────────┴──────────┴────────────┴───────────────────────┘
 ```
@@ -221,6 +221,7 @@ Output:
     "identification": {
       "vendorName": "XY-MD1",
       "productCode": "AC-100",
+      "modelName": "AC-100 Pro",
       "revision": "v1.2.3",
       "supportsFC43": true
     }
@@ -536,12 +537,13 @@ jq '.[] | {id: .slaveId, baud: .baudRate, parity: .parity}' devices.json
 
 ### Detection Methods
 
-The discover command sends one Modbus function code to each parameter combination:
+The discover command sends one Modbus request to each parameter combination, and one more to a device that has a model name to read:
 
 **FC43/14 - Read Device Identification**
 
 - MEI (Modbus Encapsulated Interface)
 - Reads vendor name, product code, revision
+- A device that says it supports the read of a single object (conformity level 0x81 to 0x83) gets a second request for its model name. Without a model name, the "Model" column shows the product code
 - Not supported by all devices. A device that answers with an exception is still reported as present, except for the gateway exceptions 0x0A and 0x0B (see Response Classification).
 - A device that does not answer at all (timeout) is reported as not found, even if it supports other function codes such as FC03
 
