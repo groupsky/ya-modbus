@@ -1159,43 +1159,69 @@ describe('CLI - ya-modbus-bridge', () => {
       expect(processUtils.exit).toHaveBeenCalledWith(1)
     })
 
-    it('should prevent multiple simultaneous shutdowns', async () => {
-      const mockConfig = {
-        mqtt: {
-          url: 'mqtt://localhost:1883',
-        },
-      }
-
-      jest.mocked(configModule.loadConfig).mockResolvedValue(mockConfig)
-
-      // Make stop() slow to test concurrent shutdown prevention
-      let stopResolver: () => void
-      const stopPromise = new Promise<void>((resolve) => {
-        stopResolver = resolve
+    // stop() that finishes only when the test says so, and a clock that the test moves
+    const startWithSlowStop = async (): Promise<{
+      finishStop: () => void
+      clock: jest.Spied<any>
+    }> => {
+      jest.mocked(configModule.loadConfig).mockResolvedValue({
+        mqtt: { url: 'mqtt://localhost:1883' },
       })
-      mockBridge.stop.mockImplementation(() => stopPromise)
-
+      let finishStop = (): void => undefined
+      mockBridge.stop.mockImplementation(
+        () =>
+          new Promise<void>((resolve) => {
+            finishStop = resolve
+          })
+      )
       await program.parseAsync(['node', 'ya-modbus-bridge', 'run', '--config', 'config.json'])
+      return {
+        finishStop: () => finishStop(),
+        clock: jest.spyOn(performance, 'now').mockReturnValue(1000),
+      }
+    }
 
-      const sigintHandler = signalHandlers.get('SIGINT')
-      expect(sigintHandler).toBeDefined()
+    // Under npx, one Ctrl-C arrives twice: from the terminal and from npm
+    it('should treat a signal that comes twice at once as one signal', async () => {
+      const { finishStop, clock } = await startWithSlowStop()
+      try {
+        signalHandlers.get('SIGINT')!()
+        clock.mockReturnValue(1010)
+        signalHandlers.get('SIGINT')!()
+        expect(processUtils.exit).not.toHaveBeenCalled()
 
-      // Start first shutdown (won't complete yet)
-      sigintHandler!()
+        finishStop()
+        await new Promise((resolve) => setImmediate(resolve))
 
-      // Try second shutdown (should be ignored)
-      sigintHandler!()
+        expect(mockBridge.stop).toHaveBeenCalledTimes(1)
+        expect(processUtils.exit).toHaveBeenCalledTimes(1)
+        expect(processUtils.exit).toHaveBeenCalledWith(0)
+      } finally {
+        clock.mockRestore()
+      }
+    })
 
-      // Complete the stop
-      stopResolver!()
+    it.each([
+      ['SIGINT', 'SIGINT'],
+      ['SIGTERM', 'SIGTERM'],
+      ['SIGTERM', 'SIGINT'],
+    ])('should exit at once on %s and then %s while the stop hangs', async (first, second) => {
+      const { clock } = await startWithSlowStop()
+      try {
+        signalHandlers.get(first)!()
+        clock.mockReturnValue(2000)
+        signalHandlers.get(second)!()
 
-      // Wait for shutdowns to complete
-      await new Promise((resolve) => setImmediate(resolve))
-
-      // Stop should only be called once
-      expect(mockBridge.stop).toHaveBeenCalledTimes(1)
-      // First shutdown should exit with 0
-      expect(processUtils.exit).toHaveBeenCalledWith(0)
+        expect(mockBridge.stop).toHaveBeenCalledTimes(1)
+        expect(processUtils.exit).toHaveBeenCalledWith(1)
+        expect(consoleErrorSpy).toHaveBeenCalledWith(
+          expect.stringContaining(
+            `Received ${second} during the shutdown, exiting without a clean stop`
+          )
+        )
+      } finally {
+        clock.mockRestore()
+      }
     })
   })
 })

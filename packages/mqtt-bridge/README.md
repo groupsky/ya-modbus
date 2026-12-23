@@ -614,6 +614,8 @@ The bridge publishes `online` or `offline` (plain text, not JSON) to `{topicPref
 - `offline` - when the bridge stops cleanly (`bridge.stop()`, or `SIGINT`/`SIGTERM` for the CLI)
 - `offline` - when the connection is lost without a clean stop (crash, power loss, network down). The bridge registers this message as its MQTT last-will, and the broker publishes it (QoS 1, retained) when it notices the lost connection. This takes up to 1.5 times the MQTT keepalive (60 seconds by default), or less when the network connection closes.
 
+A stop does not wait for the broker without end. When the bridge is not connected, it closes at once. When it is connected but the broker does not answer, it cuts the connection after 2 seconds, and the broker publishes the last-will. A second `SIGINT` or `SIGTERM` ends the CLI at once with exit code 1, without a clean stop. A second signal in the first 0.3 seconds counts as the same signal, because under `npx` one Ctrl-C can arrive twice.
+
 The retained device status (see [Device States](#device-states)) is the last state the bridge published. It stays on the broker after the bridge stops, so read it together with the bridge status: when the bridge is `offline`, the state of the devices is not known.
 
 ## Device States
