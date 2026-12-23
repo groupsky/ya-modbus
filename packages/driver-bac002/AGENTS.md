@@ -10,8 +10,10 @@ BAC-002 room thermostat driver.
 - Data points are a list of fields in `src/index.ts`. A field with an `encode` function can be
   written, with function 6 (write single register)
 - Enum data points use the text values of the old reader (`off`, `heating`, `mon`, ...)
-- Registers 0-7 follow the vendor document `docs/bac-1000-modbus-protocol.pdf`. Registers
-  8-10 are not in it: they come from the old reader and the Wiren Board page for the BAC-002ALN
+- All registers follow the vendor document `docs/bac-1000-modbus-protocol.pdf`. Registers 8-10
+  are 40009-40011 in it
+- The fan status (register 10) is off for the raw value 4 (vendor document) and for 0 (old
+  reader)
 
 ## Testing
 
