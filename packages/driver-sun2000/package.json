@@ -20,6 +20,7 @@
   "types": "./dist/esm/src/index.d.ts",
   "files": [
     "dist",
+    "!**/*.tsbuildinfo",
     "README.md",
     "CHANGELOG.md"
   ],
