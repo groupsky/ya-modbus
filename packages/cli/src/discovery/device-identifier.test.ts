@@ -97,7 +97,7 @@ describe('identifyDevice', () => {
       const read = jest
         .fn()
         .mockResolvedValueOnce(basic)
-        .mockResolvedValueOnce({ data: { 5: 'Thermostat X' }, conformityLevel: 0x82 })
+        .mockResolvedValueOnce({ data: { 5: 'Thermostat X\0\0' }, conformityLevel: 0x82 })
       mockClient.readDeviceIdentification = read
 
       const result = await identifyDevice(mockClient as ModbusRTU)
@@ -114,6 +114,7 @@ describe('identifyDevice', () => {
       ['has no model name', (): Promise<unknown> => Promise.resolve({ data: {} })],
       ['has no data', (): Promise<unknown> => Promise.resolve({})],
       ['has an empty model name', (): Promise<unknown> => Promise.resolve({ data: { 5: '' } })],
+      ['has a blank model name', (): Promise<unknown> => Promise.resolve({ data: { 5: '\0 ' } })],
       [
         'is an exception',
         (): Promise<unknown> => Promise.reject(modbusException(2, 'Illegal data address')),
@@ -132,6 +133,17 @@ describe('identifyDevice', () => {
       const result = await identifyDevice(mockClient as ModbusRTU)
 
       expect(result).toEqual({ ...found, responseTimeMs: expect.any(Number) as number })
+    })
+
+    // Conformity levels 1 to 3 have no individual access
+    test.each([0x01, 0x02, 0x03])('does not ask a device of conformity level %i', async (level) => {
+      const read = jest.fn().mockResolvedValue({ ...basic, conformityLevel: level })
+      mockClient.readDeviceIdentification = read
+
+      const result = await identifyDevice(mockClient as ModbusRTU)
+
+      expect(result).toEqual({ ...found, responseTimeMs: expect.any(Number) as number })
+      expect(read).toHaveBeenCalledTimes(1)
     })
 
     test.each([
@@ -240,7 +252,7 @@ describe('identifyDevice', () => {
     test.each([50, 100])('measures the response time of a %i ms response', async (delayMs) => {
       mockClient.readDeviceIdentification = jest.fn().mockImplementation(async () => {
         await new Promise((resolve) => setTimeout(resolve, delayMs))
-        return { data: { 0: 'Device' } }
+        return { data: { 0: 'Device' }, conformityLevel: 0x81 }
       })
 
       const resultPromise = identifyDevice(mockClient as ModbusRTU)

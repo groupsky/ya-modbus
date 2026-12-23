@@ -15,6 +15,9 @@ const FC43_READ_DEVICE_ID_CODE = {
   SPECIFIC: 4,
 } as const
 
+/** Bit of the conformity level of a device that supports SPECIFIC (individual access) */
+const FC43_INDIVIDUAL_ACCESS = 0x80
+
 /**
  * FC43 Object ID values for device identification
  * See Modbus specification 6.21 - Read Device Identification object IDs
@@ -152,7 +155,8 @@ async function readModelName(client: ModbusRTU): Promise<string | undefined> {
       FC43_OBJECT_ID.MODEL_NAME
     )
     const objects = data as unknown as Record<number, string | undefined> | undefined
-    const modelName = objects?.[FC43_OBJECT_ID.MODEL_NAME]
+    // Some devices fill a fixed length with zero bytes or spaces
+    const modelName = objects?.[FC43_OBJECT_ID.MODEL_NAME]?.replaceAll('\0', '').trim()
     return modelName === '' ? undefined : modelName
   } catch {
     return undefined
@@ -209,9 +213,13 @@ async function tryFC43(client: ModbusRTU, startTime: number): Promise<DeviceIden
       }
     }
 
-    const modelName = await readModelName(client)
-    if (modelName !== undefined) {
-      result.modelName = modelName
+    // Other devices get no second request: they do not support it, and modbus-serial can throw
+    // outside of the promise when a device sends a wrong answer
+    if (response.conformityLevel & FC43_INDIVIDUAL_ACCESS) {
+      const modelName = await readModelName(client)
+      if (modelName !== undefined) {
+        result.modelName = modelName
+      }
     }
 
     return result
@@ -239,7 +247,7 @@ async function tryFC43(client: ModbusRTU, startTime: number): Promise<DeviceIden
  * Attempt to identify a Modbus device at the current client configuration
  *
  * Uses FC43 (Read Device Identification) to probe for device presence. A device that supports
- * it gets a second FC43 request for its model name.
+ * the read of a single object gets a second FC43 request for its model name.
  * Any Modbus response indicates a device is present, including an exception.
  * Timeouts, CRC errors and the exceptions of a gateway (0x0A and 0x0B) mean no device with
  * these parameters.
