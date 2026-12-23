@@ -153,6 +153,7 @@ See [ARCHITECTURE.md](./docs/ARCHITECTURE.md) for details.
 - **DDS519MR** - Sinotimer single-phase energy meter
 - **DDS024MR** - Sinotimer 3-phase energy meter
 - **OR-WE-514** - ORNO single-phase energy meter
+- **OR-WE-516** - ORNO 3-phase energy meter
 - **OR-WE-526** - ORNO single-phase multi-tariff energy meter
 - **SPM01R** - Bituo SPM01R FLEX single-phase energy meter
 - **EX9EM** - NOARK energy meter
@@ -166,6 +167,10 @@ See [ARCHITECTURE.md](./docs/ARCHITECTURE.md) for details.
 
 - **BAC002** - Climate controller
 - **TF3** - Autonics temperature controller
+
+#### Sensors
+
+- **XYMD1** - Temperature and humidity sensor
 
 #### Relay Modules
 
