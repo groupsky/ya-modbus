@@ -1,5 +1,5 @@
 /**
- * Late replies with the real modbus-serial and a fake serial port
+ * Late and cut-off replies with the real modbus-serial and a fake serial port
  */
 
 import { EventEmitter } from 'node:events'
@@ -19,9 +19,10 @@ function withCrc(bytes: number[]): Buffer {
 
 /** Reply delays in milliseconds, in the order of the requests. Then all replies take 5 ms. */
 let delays: number[] = []
+/** Replies to send, in the order of the requests. Then every register holds its own address. */
 let replies: Buffer[] = []
 
-/** By default, every register holds its own address */
+/** Answers each request with the next reply after the next delay */
 class FakeSerialPort extends EventEmitter {
   isOpen = false
 
