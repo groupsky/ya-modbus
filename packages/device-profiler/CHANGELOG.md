@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.12.24](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.12.23...@ya-modbus/device-profiler@0.12.24) (2026-12-23)
+
+**Note:** Version bump only for package @ya-modbus/device-profiler
+
 ## [0.12.23](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.12.22...@ya-modbus/device-profiler@0.12.23) (2026-12-23)
 
 **Note:** Version bump only for package @ya-modbus/device-profiler

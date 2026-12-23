@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.6.45](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-ex9em@0.6.44...@ya-modbus/driver-ex9em@0.6.45) (2026-12-23)
+
+**Note:** Version bump only for package @ya-modbus/driver-ex9em
+
 ## [0.6.44](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-ex9em@0.6.43...@ya-modbus/driver-ex9em@0.6.44) (2026-12-23)
 
 **Note:** Version bump only for package @ya-modbus/driver-ex9em
