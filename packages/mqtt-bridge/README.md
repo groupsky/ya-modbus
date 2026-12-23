@@ -418,7 +418,7 @@ Device ex9em-1 failed 3 polls in a row and is now polled less often: the wait st
 To also see the full error with its stack and cause on every failed read, start the bridge with the environment variable `YA_MODBUS_DEBUG=1`. Then the bridge also writes one line to stderr for each request that the transport sends again after it failed:
 
 ```
-Device meter1: request failed (try 1), sending it again: Timed out
+Device meter1: request failed (try 1), sending it again: Timed out (slave 1, FC03 read holding registers, address 0 (0x0000), count 2)
 ```
 
 A read that works on a later try is not a failed read, but each failed try can wait the whole `timeout`. Many of these lines explain a slow bus.
