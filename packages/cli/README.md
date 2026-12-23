@@ -165,13 +165,13 @@ ya-modbus write \
 
 **Accepted values** depend on the type of the data point:
 
-| Type      | Accepted                                                              |
-| --------- | --------------------------------------------------------------------- |
-| `boolean` | `true`, `false`, `1` or `0`, in upper or lower case                   |
-| `integer` | Digits with an optional sign: `42`, `-10`                             |
-| `float`   | A number with a decimal point, optionally an exponent: `21.5`, `1e-3` |
-| `enum`    | A key of the enum, as the driver lists it: `1`, `24h`                 |
-| `string`  | Any text                                                              |
+| Type      | Accepted                                                         |
+| --------- | ---------------------------------------------------------------- |
+| `boolean` | `true`, `false`, `1` or `0`, in upper or lower case              |
+| `integer` | Digits with an optional sign: `42`, `-10`                        |
+| `float`   | A decimal number with a point, not a comma: `21.5`, `25`, `1e-3` |
+| `enum`    | A key of the enum, as the driver lists it: `1`, `24h`            |
+| `string`  | Any text                                                         |
 
 Any other value is an error with exit code 1, and nothing is written.
 

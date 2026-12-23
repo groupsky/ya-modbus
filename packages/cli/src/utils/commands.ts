@@ -151,8 +151,11 @@ export function floatsEqual(
 /** A whole number, for example 42 or -10 */
 const INTEGER = /^[+-]?\d+$/
 
-/** A decimal number with a point, optionally with an exponent, for example -2.5 or 1e-3 */
-const FLOAT = /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i
+/**
+ * A decimal number, optionally with an exponent, for example -2.5 or 1e-3. A longer exponent
+ * would give 0 or Infinity.
+ */
+const FLOAT = /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d{1,2})?$/i
 
 /**
  * Parse value string based on data point type
