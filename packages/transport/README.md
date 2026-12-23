@@ -70,7 +70,7 @@ can still give wrong values: set `timeout` higher than the slowest reply of the 
 
 `createRTUTransport()` and `TransportManager` do this. With `SlaveTransport`, share a
 `new LastRequest(timeout)` between the transports on the port. With `createModbusTransport()`, give
-the timeout as the last argument.
+the timeout as the fifth argument, `rtuTimeout`.
 
 ## Several devices on one connection
 
