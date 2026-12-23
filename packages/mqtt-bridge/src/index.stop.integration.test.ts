@@ -264,17 +264,15 @@ describe('Bridge stop while the broker is away or does not answer', () => {
     await bridge.stop()
   })
 
-  test('a start during the stop waits for the stop', async () => {
+  test('a start during the stop is refused and leaves no connection open', async () => {
     const bridge = createBridge(proxyConfig())
     await bridge.start()
 
     const stopped = bridge.stop()
-    await bridge.start()
+    await expect(bridge.start()).rejects.toThrow('The bridge is still stopping')
     await stopped
 
-    expect(bridge.getStatus()).toMatchObject({ state: 'running', mqttConnected: true })
-    expect(proxy.openSockets()).toBe(1)
-    await bridge.stop()
+    expect(bridge.getStatus()).toMatchObject({ state: 'stopped', mqttConnected: false })
     await waitUntil(() => proxy.openSockets() === 0, 'the socket to close')
   })
 

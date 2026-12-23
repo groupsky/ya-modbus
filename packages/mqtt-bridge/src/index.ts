@@ -295,8 +295,7 @@ export function createBridge(
     start() {
       // A stop that still runs would close the new client instead of its own
       if (runningStop) {
-        const startNow = (): Promise<void> => bridge.start()
-        return runningStop.then(startNow, startNow)
+        return Promise.reject(new Error('The bridge is still stopping, wait for stop() first'))
       }
 
       return new Promise<void>((resolve, reject) => {
@@ -496,7 +495,8 @@ export function createBridge(
           if (error) {
             reject(error)
           } else {
-            subscriptions.set(fullTopic, handler)
+            // The answer of the broker can come after a stop forgot the subscriptions
+            if (!stopping) subscriptions.set(fullTopic, handler)
             resolve()
           }
         })
