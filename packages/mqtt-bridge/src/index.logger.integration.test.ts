@@ -1,3 +1,5 @@
+import { createServer, type AddressInfo } from 'node:net'
+
 import { jest } from '@jest/globals'
 import { loadDriver } from '@ya-modbus/driver-loader'
 import type * as DriverLoaderModule from '@ya-modbus/driver-loader'
@@ -7,6 +9,7 @@ import {
   createTestBridgeConfig,
   startTestBroker,
   waitForPublish,
+  withTimeout,
   type TestBroker,
 } from './utils/test-utils.js'
 
@@ -34,11 +37,22 @@ class MemoryLogger implements Logger {
   }
 }
 
+/** A port that nothing listens on: the server that had it is closed */
+async function closedPort(): Promise<number> {
+  const server = createServer()
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address() as AddressInfo
+  await new Promise((resolve) => server.close(resolve))
+  return port
+}
+
 describe('Bridge logger', () => {
   let broker: TestBroker
+  let port: number
 
   beforeEach(async () => {
     broker = await startTestBroker()
+    port = await closedPort()
   })
 
   afterEach(async () => {
@@ -73,8 +87,8 @@ describe('Bridge logger', () => {
       await bridge.addDevice({
         deviceId: 'meter1',
         driver: 'test',
-        // Nothing listens on port 1, so the bridge warns that the device is not connected
-        connection: { type: 'tcp', host: '127.0.0.1', port: 1, slaveId: 1 },
+        // The bridge warns that the device is not connected
+        connection: { type: 'tcp', host: '127.0.0.1', port, slaveId: 1 },
         polling: { interval: 100 },
       })
       await stats
@@ -94,6 +108,43 @@ describe('Bridge logger', () => {
     for (const spy of consoleSpies) expect(spy).not.toHaveBeenCalled()
   })
 
+  test('YA_MODBUS_DEBUG=1 gives the logger the full error of a failed poll as text', async () => {
+    const debug = process.env['YA_MODBUS_DEBUG']
+    process.env['YA_MODBUS_DEBUG'] = '1'
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    const driver = createMockDriver()
+    driver.readDataPoints.mockRejectedValue(
+      new Error('Timed out', { cause: new Error('socket closed') })
+    )
+    jest.mocked(loadDriver).mockResolvedValue({ createDriver: () => Promise.resolve(driver) })
+    const logger = new MemoryLogger()
+    const bridge = createBridge(createTestBridgeConfig(broker, { logger }))
+
+    try {
+      await bridge.start()
+      const failed = new Promise<void>((resolve) => {
+        jest.spyOn(logger, 'error').mockImplementation((message) => {
+          logger.lines.push(message)
+          if (message.includes('[cause]')) resolve()
+        })
+      })
+      await bridge.addDevice({
+        deviceId: 'meter1',
+        driver: 'test',
+        connection: { type: 'tcp', host: '127.0.0.1', port, slaveId: 1 },
+        polling: { interval: 100 },
+      })
+      await withTimeout(failed, 2000, () => logger.lines.join('\n'))
+    } finally {
+      await bridge.stop()
+      if (debug === undefined) delete process.env['YA_MODBUS_DEBUG']
+      else process.env['YA_MODBUS_DEBUG'] = debug
+    }
+
+    expect(logger.lines.join('\n')).toContain('[cause]: Error: socket closed')
+    expect(consoleError).not.toHaveBeenCalled()
+  })
+
   test('without a logger the bridge logs to the console', async () => {
     const info = jest.spyOn(console, 'info').mockImplementation(() => undefined)
     jest
@@ -106,7 +157,7 @@ describe('Bridge logger', () => {
     await bridge.addDevice({
       deviceId: 'meter1',
       driver: 'test',
-      connection: { type: 'tcp', host: '127.0.0.1', port: 1, slaveId: 1 },
+      connection: { type: 'tcp', host: '127.0.0.1', port, slaveId: 1 },
     })
     await bridge.stop()
 
