@@ -47,6 +47,7 @@ ALL packages MUST use consistent tsconfig structure:
 - `module`: `"./dist/esm/src/index.js"`
 - `types`: `"./dist/esm/src/index.d.ts"`
 - `exports["."]` points to `dist/{esm,cjs}/src/index.js`
+- `files`: `dist`, `!**/*.tsbuildinfo`, `README.md`, `CHANGELOG.md`. `npm run validate:publint` fails when a package ships a `*.tsbuildinfo` file
 - `bin` (if present): `"./dist/esm/bin/<name>.js"`
 - Bin files MUST include shebang (`#!/usr/bin/env node` as first line)
 - Build script MUST set executable permissions on bin files (ESM and CJS)
