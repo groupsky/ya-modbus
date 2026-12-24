@@ -1,11 +1,11 @@
 import { GetChangelogConfig } from '@lerna-lite/version'
 
-// A closing keyword right before the issue: `Fixes #1`, or a list: `Closes #1, #2`
-const CLOSING = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(#\d+(?:(?:,|,? and)\s+#\d+)*)/gi
+// GitHub closes the issue right after a closing keyword. Each issue needs its own keyword
+const CLOSING = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)/gi
 
 function closedIssues({ body, footer }) {
-  const lists = [...`${body ?? ''}\n${footer ?? ''}`.matchAll(CLOSING)].map(([, list]) => list)
-  const issues = new Set(lists.flatMap((list) => list.match(/\d+/g)))
+  const matches = `${body ?? ''}\n${footer ?? ''}`.matchAll(CLOSING)
+  const issues = new Set([...matches].map(([, issue]) => issue))
   return [...issues].map((issue) => ({ action: 'Closes', prefix: '#', issue }))
 }
 
