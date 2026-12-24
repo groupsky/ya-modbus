@@ -70,11 +70,12 @@ const DEFAULT_INTER_DEVICE_DELAY_MS = 150
  * Log of requests that the transport sends again, with YA_MODBUS_DEBUG=1. Without it, a request
  * that works on a later try is not seen, even when every try waits for the timeout.
  */
-function retryLogger(device: string): RetryLogger | undefined {
+function retryLogger(device: string, slaveId: number): RetryLogger | undefined {
   if (process.env['YA_MODBUS_DEBUG'] !== '1') return undefined
-  return (attempt, error) => {
+  return (attempt, error, request) => {
     console.warn(
-      `Device ${device}: request failed (try ${attempt}), sending it again: ${error.message}`
+      `Device ${device}: request failed (try ${attempt}), sending it again: ${error.message} ` +
+        `(slave ${slaveId}, ${request})`
     )
   }
 }
@@ -247,7 +248,7 @@ export class DriverLoader {
     if (connection.type === 'rtu') {
       config = {
         ...toRTUConfig(connection, loadedDriver, packageName),
-        logger: retryLogger(device),
+        logger: retryLogger(device, connection.slaveId),
       }
       console.log(
         `Device ${device} uses ${config.port}: baud rate ${config.baudRate}, ` +
@@ -262,7 +263,7 @@ export class DriverLoader {
         timeout: connection.timeout,
         maxRetries: connection.attempts,
         retryDelay: connection.retryDelay,
-        logger: retryLogger(device),
+        logger: retryLogger(device, connection.slaveId),
       }
     }
 
