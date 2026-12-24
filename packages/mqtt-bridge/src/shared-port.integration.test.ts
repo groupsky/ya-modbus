@@ -147,7 +147,7 @@ describe('meters that need a pause after another meter on one serial port', () =
   beforeEach(async () => {
     broker = await startTestBroker()
     process.env['YA_MODBUS_DEBUG'] = '1'
-    jest.spyOn(console, 'log').mockImplementation(() => undefined)
+    jest.spyOn(console, 'info').mockImplementation(() => undefined)
     jest.spyOn(console, 'warn').mockImplementation(() => undefined)
     jest.spyOn(console, 'error').mockImplementation(() => undefined)
     jest.requireMock<jest.Mock>('modbus-serial').mockImplementation(createClient)

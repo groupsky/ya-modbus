@@ -249,6 +249,19 @@ describe('createBridge', () => {
     expect(status.mqttConnected).toBe(true)
   })
 
+  it('should log to the logger of the config when the bridge status is not published', async () => {
+    const logger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() }
+    const bridge = createBridge({ mqtt: { url: 'mqtt://localhost:1883' }, logger })
+    const error = new Error('Not authorized')
+    mockClient.publish.mockImplementationOnce((_topic, _payload, _opts, cb) => cb?.(error))
+
+    const startPromise = bridge.start()
+    emitEvent('connect')
+    await startPromise
+
+    expect(logger.error).toHaveBeenCalledWith('Failed to publish modbus/bridge/status:', error)
+  })
+
   it('should handle MQTT connection errors', async () => {
     const bridge = createBridge({
       mqtt: {

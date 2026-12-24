@@ -1,3 +1,5 @@
+import type { Logger } from './types.js'
+
 export interface DeviceStatsPayload {
   /** Polls since the device was added */
   polls: number
@@ -99,6 +101,7 @@ interface StatsTimerOptions {
   interval: number | undefined
   /** Also log one line per device */
   log: boolean | undefined
+  logger: Logger
   isConnected: () => boolean
   publish: (deviceId: string, stats: DeviceStatsPayload) => void
 }
@@ -118,7 +121,8 @@ export function createStatsTimer(
       timer = setInterval(() => {
         const reports = stats.report()
         if (options.log) {
-          for (const [deviceId, report] of reports) console.log(formatStatsLine(deviceId, report))
+          for (const [deviceId, report] of reports)
+            options.logger.info(formatStatsLine(deviceId, report))
         }
         // The window of the average starts anyway; a message to an offline broker would only fail
         if (!options.isConnected()) return

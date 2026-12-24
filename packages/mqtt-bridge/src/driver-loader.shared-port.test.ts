@@ -40,7 +40,7 @@ describe('DriverLoader with devices on one port', () => {
   const debug = process.env['YA_MODBUS_DEBUG']
 
   beforeEach(() => {
-    jest.spyOn(console, 'log').mockImplementation(() => undefined)
+    jest.spyOn(console, 'info').mockImplementation(() => undefined)
     jest.spyOn(console, 'warn').mockImplementation(() => undefined)
     start = performance.now()
     transports = []
