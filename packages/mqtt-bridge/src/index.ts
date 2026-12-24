@@ -1,3 +1,5 @@
+import { inspect } from 'node:util'
+
 import mqtt from 'mqtt'
 
 import { DeviceManager, type DeviceStatusUpdate } from './device-manager.js'
@@ -38,12 +40,14 @@ export type {
   PublishConfig,
   RTUConnection,
   TCPConnection,
+  Logger,
 } from './types.js'
 export { loadConfig } from './utils/config.js'
 
 /**
  * Parts that `createBridge()` uses instead of making its own. Each one left out is made by the
- * bridge. Tests pass fakes here; most callers leave it out.
+ * bridge. Tests pass fakes here; most callers leave it out. The `logger` of the config is not used
+ * by a part that is passed in.
  */
 export interface BridgeDependencies {
   driverLoader?: DriverLoader
@@ -55,6 +59,7 @@ export function createBridge(
   config: MqttBridgeConfig,
   dependencies?: BridgeDependencies
 ): MqttBridge {
+  const logger = config.logger ?? console
   let status: InternalStatus = {
     state: 'stopped',
     timestamp: Date.now(),
@@ -73,14 +78,14 @@ export function createBridge(
   const bridgeStatusTopic = `${topicPrefix}/bridge/status`
   const publishBridgeStatus = (value: 'online' | 'offline'): void => {
     client?.publish(bridgeStatusTopic, value, { qos: 0, retain: true }, (error) => {
-      if (error) console.error(`Failed to publish ${bridgeStatusTopic}:`, error)
+      if (error) logger.error(`Failed to publish ${bridgeStatusTopic}:`, error)
     })
   }
   // Subscriptions map needed because mqtt client doesn't expose handler lookup
   const subscriptions = new Map<string, MessageHandler>()
 
   // Use injected dependencies or create new instances
-  const driverLoader = dependencies?.driverLoader ?? new DriverLoader()
+  const driverLoader = dependencies?.driverLoader ?? new DriverLoader(undefined, undefined, logger)
   const deviceManager = dependencies?.deviceManager ?? new DeviceManager(driverLoader)
 
   // Bridge reference to be set after bridge object is created
@@ -107,7 +112,7 @@ export function createBridge(
     // Publish to device-specific topic. The status is retained, so a new subscriber gets it.
     const options: PublishOptions = { qos: 0, ...(topic === 'status' && { retain: true }) }
     void bridgeRef.publish(`${deviceId}/${topic}`, payload, options).catch((error: Error) => {
-      console.error(`Failed to publish ${topic} for device ${deviceId}:`, error)
+      logger.error(`Failed to publish ${topic} for device ${deviceId}:`, error)
     })
   }
 
@@ -162,7 +167,7 @@ export function createBridge(
     }
 
     if (recovered) {
-      console.log(
+      logger.info(
         `Device ${deviceId} recovered` +
           (failedPolls > 0
             ? ` after ${failedPolls} failed ${failedPolls === 1 ? 'poll' : 'polls'}`
@@ -184,11 +189,9 @@ export function createBridge(
   const handlePollingError = (deviceId: string, error: Error, failureCount: number): void => {
     // One line per failed poll; stack and cause only on request, so a device that stays down
     // does not fill the log with the same trace
-    console.error(
-      `Polling error for device ${deviceId} (failure ${failureCount}): ${error.message}`
-    )
+    logger.error(`Polling error for device ${deviceId} (failure ${failureCount}): ${error.message}`)
     if (process.env['YA_MODBUS_DEBUG'] === '1') {
-      console.error(error)
+      logger.error(inspect(error))
     }
 
     // Same limit after which the polling scheduler switches to retryBackoff
@@ -197,7 +200,7 @@ export function createBridge(
 
     // The failure that starts slow mode. maxRetries 0 works like 1.
     if (failureCount === Math.max(maxRetries, 1)) {
-      console.warn(
+      logger.warn(
         `Device ${deviceId} failed ${failureCount} ${failureCount === 1 ? 'poll' : 'polls'} in a row ` +
           'and is now polled less often: the wait starts at polling.retryBackoff and doubles ' +
           'up to polling.maxRetryBackoff'
@@ -214,13 +217,17 @@ export function createBridge(
   const deviceStats = new DeviceStats()
   const pollingScheduler =
     dependencies?.pollingScheduler ??
-    new PollingScheduler(handlePollingData, handlePollingError, (deviceId, ms, ok) =>
-      deviceStats.record(deviceId, ms, ok)
+    new PollingScheduler(
+      handlePollingData,
+      handlePollingError,
+      (deviceId, ms, ok) => deviceStats.record(deviceId, ms, ok),
+      logger
     )
 
   const statsTimer = createStatsTimer(deviceStats, {
     interval: config.statsInterval,
     log: config.statsLog,
+    logger,
     isConnected: () => client?.connected ?? false,
     publish: (deviceId, stats) => publishDeviceMessage(deviceId, 'stats', { ...stats }),
   })
@@ -230,7 +237,7 @@ export function createBridge(
     // The broker sends a retained message again at every subscribe, so it would be written again
     // at every start of the bridge and after every reconnect
     if (message.retain) {
-      console.warn(`Ignored a retained write message for device ${deviceId}`)
+      logger.warn(`Ignored a retained write message for device ${deviceId}`)
       return
     }
 
@@ -241,7 +248,7 @@ export function createBridge(
       publishDeviceMessage(deviceId, 'set/result', { ok: true, values })
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
-      console.warn(`Write to device ${deviceId} failed: ${reason}`)
+      logger.warn(`Write to device ${deviceId} failed: ${reason}`)
       const written = error instanceof WriteError ? error.written : []
       publishDeviceMessage(deviceId, 'set/result', { ok: false, error: reason, written, values })
     }
@@ -251,7 +258,7 @@ export function createBridge(
   // subscription made offline when it connects, and subscribes again after every reconnect.
   const subscribeOnClient = (topic: string): void => {
     client?.subscribe(topic, { qos: 0 }, (error) => {
-      if (error) console.error(`Failed to subscribe to ${topic}:`, error)
+      if (error) logger.error(`Failed to subscribe to ${topic}:`, error)
     })
   }
 
@@ -387,7 +394,7 @@ export function createBridge(
             client = null
             reject(error)
           } else if (error.message !== previousError) {
-            console.error(`MQTT connection error: ${error.message}`)
+            logger.error(`MQTT connection error: ${error.message}`)
           }
         })
 
@@ -419,7 +426,7 @@ export function createBridge(
               handler(message)
             } catch (error) {
               // Prevent handler errors from crashing the bridge
-              console.error(`Error in message handler for topic ${topic}:`, error)
+              logger.error(`Error in message handler for topic ${topic}:`, error)
               status = {
                 ...status,
                 errors: [
@@ -567,7 +574,7 @@ export function createBridge(
 
     async addDevice(deviceConfig: DeviceConfig) {
       if (deviceConfig.deviceId === 'bridge') {
-        console.warn(
+        logger.warn(
           `Device ID "bridge" clashes with the bridge status topic ${bridgeStatusTopic}: ` +
             'the device status and the bridge online/offline status overwrite each other. ' +
             'Rename the device.'
@@ -599,7 +606,7 @@ export function createBridge(
         // The device is in error state until a poll opens the port and reads it.
         const connectionError = driverLoader.getConnectionError(deviceConfig.deviceId)
         if (connectionError) {
-          console.warn(
+          logger.warn(
             `Device ${deviceConfig.deviceId} is not connected, the bridge keeps trying to open ` +
               `its port: ${connectionError.message}`
           )

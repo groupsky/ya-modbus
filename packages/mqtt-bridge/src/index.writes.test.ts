@@ -426,7 +426,7 @@ describe('createBridge writes', () => {
     })
 
     it('publishes the first good read after failed reads', async () => {
-      jest.spyOn(console, 'log').mockImplementation(() => undefined)
+      jest.spyOn(console, 'info').mockImplementation(() => undefined)
       getDevice.mockReturnValueOnce({ consecutiveFailures: 1 })
       await jest.advanceTimersByTimeAsync(INTERVAL)
 

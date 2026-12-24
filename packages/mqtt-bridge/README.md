@@ -853,6 +853,43 @@ const devices = bridge.listDevices()
 await bridge.stop()
 ```
 
+### Logger
+
+The bridge writes its log messages to `console`. To send them to your own logger, to filter them by level or to turn them off, pass a `logger` with the methods `debug`, `info`, `warn` and `error`. winston fits as it is:
+
+```typescript
+import { createBridge } from '@ya-modbus/mqtt-bridge'
+import winston from 'winston'
+
+const logger = winston.createLogger({
+  level: 'warn',
+  transports: [new winston.transports.Console()],
+})
+
+const bridge = createBridge({ mqtt: { url: 'mqtt://localhost:1883' }, logger })
+```
+
+A method gets the text, and for some messages the error as the second argument. pino takes the error first, so it needs a small adapter:
+
+```typescript
+import { createBridge, type Logger } from '@ya-modbus/mqtt-bridge'
+import { pino } from 'pino'
+
+const log = pino()
+const logger: Logger = {
+  debug: (message, err) => log.debug({ err }, message),
+  info: (message, err) => log.info({ err }, message),
+  warn: (message, err) => log.warn({ err }, message),
+  error: (message, err) => log.error({ err }, message),
+}
+
+const bridge = createBridge({ mqtt: { url: 'mqtt://localhost:1883' }, logger })
+```
+
+- The bridge logs nothing with `debug` itself. The extra lines of `YA_MODBUS_DEBUG=1` go to `warn` and `error` (see [Polling Logs](#polling-logs)).
+- `logger` is only for `createBridge()`. A config file cannot have it, and the CLI logs to the console.
+- An error while a serial port or TCP connection is closed is still written to `console.error`, by the package `@ya-modbus/transport`.
+
 ## Architecture
 
 See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for complete bridge architecture including:

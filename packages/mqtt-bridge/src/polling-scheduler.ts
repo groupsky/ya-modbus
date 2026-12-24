@@ -4,7 +4,14 @@ import { checkWrites, WriteError } from './device-writes.js'
 import { FixedOrderLines } from './fixed-poll-order.js'
 import { readPartial } from './partial-read.js'
 import { connectionKey, pollOrderConflict } from './poll-lines.js'
-import type { DataCallback, DataInfo, DeviceConfig, ErrorCallback, ReadCallback } from './types.js'
+import type {
+  DataCallback,
+  DataInfo,
+  DeviceConfig,
+  ErrorCallback,
+  Logger,
+  ReadCallback,
+} from './types.js'
 import { DEFAULT_POLLING_INTERVAL } from './utils/device-validation.js'
 
 /** A device in the scheduler, with its driver, its poll settings and the state of its poll chain */
@@ -71,7 +78,8 @@ export class PollingScheduler {
   constructor(
     private onData: DataCallback,
     private onError: ErrorCallback,
-    private onRead?: ReadCallback
+    private onRead?: ReadCallback,
+    private readonly logger: Logger = console
   ) {}
 
   /**
@@ -202,7 +210,7 @@ export class PollingScheduler {
           device.lastFailureCount = 0
           this.onData(deviceId, data, { readMs, afterWrite: true, ...this.failedInfo(device) })
         } catch (error) {
-          console.warn(
+          this.logger.warn(
             `Failed to read device ${deviceId} after a write, the next poll reads it: ${error instanceof Error ? error.message : String(error)}`
           )
         }
@@ -320,7 +328,7 @@ export class PollingScheduler {
       device.staticValues = { ...device.staticValues, ...data }
       device.failedStaticIds = failed
     } catch (error) {
-      console.warn(
+      this.logger.warn(
         `Failed to read static data points of device ${deviceId} (${ids.join(', ')}), trying again on the next poll:`,
         error
       )
@@ -413,7 +421,7 @@ export class PollingScheduler {
       )
     } catch (callbackError) {
       // Error callback threw - log but state already updated
-      console.error(
+      this.logger.error(
         `Error in error callback for device ${deviceId}:`,
         callbackError instanceof Error ? callbackError : new Error(String(callbackError))
       )
@@ -447,7 +455,7 @@ export class PollingScheduler {
         this.onData(deviceId, read.data, { readMs: read.readMs, ...this.failedInfo(device) })
       } catch (callbackError) {
         // Data callback threw - log but don't count as polling failure
-        console.error(
+        this.logger.error(
           `Error in data callback for device ${deviceId}:`,
           callbackError instanceof Error ? callbackError : new Error(String(callbackError))
         )

@@ -55,7 +55,7 @@ describe('DriverLoader serial settings', () => {
   }
 
   beforeEach(() => {
-    jest.spyOn(console, 'log').mockImplementation(() => undefined)
+    jest.spyOn(console, 'info').mockImplementation(() => undefined)
     connectRTUBuffered = jest.fn(() => Promise.resolve())
     jest.requireMock<jest.Mock>('modbus-serial').mockImplementation(() => ({
       isOpen: true,
@@ -131,7 +131,7 @@ describe('DriverLoader serial settings', () => {
 
       await loader.loadDriver('ya-modbus-driver-test', rtu(settings), 'meter')
 
-      expect(console.log).toHaveBeenCalledWith(
+      expect(console.info).toHaveBeenCalledWith(
         'Device meter uses /dev/ttyUSB0: baud rate 9600, data bits 8, parity odd, stop bits 1, ' +
           `inter-device delay ${delay} ms`
       )

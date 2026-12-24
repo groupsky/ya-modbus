@@ -1,3 +1,16 @@
+/**
+ * Takes the log messages of the bridge. `console` is one. A method gets the text, and for some
+ * messages the error as the second argument.
+ *
+ * The bridge has no `debug` messages: what `YA_MODBUS_DEBUG=1` adds goes to `warn` and `error`.
+ */
+export interface Logger {
+  debug(message: string, error?: unknown): void
+  info(message: string, error?: unknown): void
+  warn(message: string, error?: unknown): void
+  error(message: string, error?: unknown): void
+}
+
 export interface MqttBridgeConfig {
   mqtt: {
     url: string
@@ -19,6 +32,11 @@ export interface MqttBridgeConfig {
    */
   statsLog?: boolean
   devices?: DeviceConfig[]
+  /**
+   * Gets the log messages of the bridge (default: `console`). Only for `createBridge()`: a config
+   * file cannot have it.
+   */
+  logger?: Logger
 }
 
 export interface BridgeStatus {

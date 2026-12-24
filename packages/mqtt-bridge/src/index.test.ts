@@ -1,4 +1,5 @@
 import type { EventEmitter } from 'events'
+import { inspect } from 'node:util'
 
 import { describe, it, expect, jest, beforeEach } from '@jest/globals'
 import type { DeviceDriver } from '@ya-modbus/driver-types'
@@ -1528,7 +1529,9 @@ describe('createBridge', () => {
         expect(errorSpy).toHaveBeenCalledWith(
           'Polling error for device device1 (failure 2): Timed out'
         )
-        expect(errorSpy).toHaveBeenCalledWith(error)
+        // The same text that console.error(error) writes: the stack and the cause
+        expect(errorSpy).toHaveBeenLastCalledWith(inspect(error))
+        expect(errorSpy.mock.lastCall?.[0]).toContain('[cause]: Error: socket closed')
       })
 
       it('should put the same text in the status errors as in the log line', () => {

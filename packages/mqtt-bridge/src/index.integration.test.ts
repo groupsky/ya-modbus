@@ -593,7 +593,7 @@ describe('MQTT Bridge Integration Tests', () => {
     )
 
     test('should go back to connected state on the next successful read', async () => {
-      const logSpy = jest.spyOn(console, 'log').mockImplementation(() => undefined)
+      const logSpy = jest.spyOn(console, 'info').mockImplementation(() => undefined)
       await withBridgeAndMockDriver(broker, async (bridge, mocks) => {
         // Record the state of every status message the broker gets, in order
         const states: unknown[] = []
