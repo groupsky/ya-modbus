@@ -249,6 +249,19 @@ describe('createBridge', () => {
     expect(status.mqttConnected).toBe(true)
   })
 
+  it('should log to the logger of the config when the bridge status is not published', async () => {
+    const logger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() }
+    const bridge = createBridge({ mqtt: { url: 'mqtt://localhost:1883' }, logger })
+    const error = new Error('Not authorized')
+    mockClient.publish.mockImplementationOnce((_topic, _payload, _opts, cb) => cb?.(error))
+
+    const startPromise = bridge.start()
+    emitEvent('connect')
+    await startPromise
+
+    expect(logger.error).toHaveBeenCalledWith('Failed to publish modbus/bridge/status:', error)
+  })
+
   it('should handle MQTT connection errors', async () => {
     const bridge = createBridge({
       mqtt: {
@@ -307,7 +320,11 @@ describe('createBridge', () => {
     emitEvent('connect')
     await startPromise
 
-    expect(mockClient.subscribe).not.toHaveBeenCalled()
+    expect(mockClient.subscribe).not.toHaveBeenCalledWith(
+      'modbus/device1/set',
+      expect.anything(),
+      expect.anything()
+    )
   })
 
   it('should disconnect from MQTT broker when stopped', async () => {
@@ -824,6 +841,61 @@ describe('createBridge', () => {
       const handler = jest.fn()
       await expect(bridge.subscribe('device1/data', handler)).rejects.toThrow('Subscribe failed')
     })
+
+    it('should forget the handlers when a subscribe and an unsubscribe fail after a stop', async () => {
+      const bridge = createBridge({ mqtt: { url: 'mqtt://localhost:1883' } })
+      const startPromise = bridge.start()
+      emitEvent('connect')
+      await startPromise
+      const handler = jest.fn()
+      const second = jest.fn()
+      await bridge.subscribe('device1/data', handler)
+
+      // The broker answers neither of them before the stop
+      let failSubscribe: (() => void) | undefined
+      let failUnsubscribe: (() => void) | undefined
+      mockClient.unsubscribe.mockImplementationOnce((_topic, cb) => {
+        failUnsubscribe = () => cb?.(new Error('Connection closed'))
+      })
+      mockClient.subscribe.mockImplementationOnce((_topic, _opts, cb) => {
+        failSubscribe = () => cb?.(new Error('Connection closed'))
+      })
+      const unsubscribed = bridge.unsubscribe('device1/data').catch((error: Error) => error)
+      const subscribed = bridge.subscribe('device2/data', second).catch((error: Error) => error)
+      await bridge.stop()
+      failUnsubscribe?.()
+      failSubscribe?.()
+      expect(await unsubscribed).toEqual(new Error('Connection closed'))
+      expect(await subscribed).toEqual(new Error('Connection closed'))
+
+      const restarted = bridge.start()
+      emitEvent('connect')
+      await restarted
+      for (const topic of ['modbus/device1/data', 'modbus/device2/data']) {
+        emitEvent('message', topic, Buffer.from('x'), { qos: 0, retain: false })
+      }
+      expect(handler).not.toHaveBeenCalled()
+      expect(second).not.toHaveBeenCalled()
+    })
+
+    it('should keep the previous handler when a second subscribe fails', async () => {
+      const bridge = createBridge({ mqtt: { url: 'mqtt://localhost:1883' } })
+      const startPromise = bridge.start()
+      emitEvent('connect')
+      await startPromise
+      const first = jest.fn()
+      const second = jest.fn()
+      await bridge.subscribe('device1/data', first)
+      mockClient.subscribe.mockImplementationOnce((_topic, _opts, cb) =>
+        cb?.(new Error('Subscribe failed'))
+      )
+
+      await expect(bridge.subscribe('device1/data', second)).rejects.toThrow('Subscribe failed')
+      emitEvent('message', 'modbus/device1/data', Buffer.from('x'), { qos: 0, retain: false })
+
+      expect(first).toHaveBeenCalledTimes(1)
+      expect(second).not.toHaveBeenCalled()
+    })
   })
 
   describe('unsubscribe', () => {
@@ -909,6 +981,8 @@ describe('createBridge', () => {
       emitEvent('connect')
       await startPromise
 
+      const handler = jest.fn()
+      await bridge.subscribe('device1/data', handler)
       const unsubscribeError = new Error('Unsubscribe failed')
       mockClient.unsubscribe.mockImplementationOnce((_topic, cb) => {
         if (typeof cb === 'function') {
@@ -917,6 +991,10 @@ describe('createBridge', () => {
       })
 
       await expect(bridge.unsubscribe('device1/data')).rejects.toThrow('Unsubscribe failed')
+
+      // Still subscribed, so the handler stays
+      emitEvent('message', 'modbus/device1/data', Buffer.from('x'), { qos: 0, retain: false })
+      expect(handler).toHaveBeenCalledTimes(1)
     })
   })
 

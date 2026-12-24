@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.1.69](https://github.com/groupsky/ya-modbus/compare/ya-modbus-bridge@0.1.68...ya-modbus-bridge@0.1.69) (2026-12-24)
+
+**Note:** Version bump only for package ya-modbus-bridge
+
+## [0.1.68](https://github.com/groupsky/ya-modbus/compare/ya-modbus-bridge@0.1.67...ya-modbus-bridge@0.1.68) (2026-12-24)
+
+**Note:** Version bump only for package ya-modbus-bridge
+
+## [0.1.67](https://github.com/groupsky/ya-modbus/compare/ya-modbus-bridge@0.1.66...ya-modbus-bridge@0.1.67) (2026-12-24)
+
+**Note:** Version bump only for package ya-modbus-bridge
+
 ## [0.1.66](https://github.com/groupsky/ya-modbus/compare/ya-modbus-bridge@0.1.65...ya-modbus-bridge@0.1.66) (2026-12-23)
 
 **Note:** Version bump only for package ya-modbus-bridge

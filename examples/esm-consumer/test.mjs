@@ -215,7 +215,7 @@ async function main() {
   console.log('  Created driver.name:', driver.name)
 
   console.log('\n✅ All ES Module imports successful!')
-  console.log('✅ All 11 packages loaded and verified!')
+  console.log('✅ All packages loaded and verified!')
 }
 
 main().catch((error) => {
