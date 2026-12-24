@@ -347,8 +347,51 @@ describe('SlaveTransport', () => {
       expect(result).toBeInstanceOf(Buffer)
       expect(mockClient.readHoldingRegisters).toHaveBeenCalledTimes(3)
       expect(logger).toHaveBeenCalledTimes(2)
-      expect(logger).toHaveBeenNthCalledWith(1, 1, expect.objectContaining({ message: 'Error 1' }))
-      expect(logger).toHaveBeenNthCalledWith(2, 2, expect.objectContaining({ message: 'Error 2' }))
+      const request = 'FC03 read holding registers, address 0 (0x0000), count 1'
+      expect(logger.mock.calls).toEqual([
+        [1, expect.objectContaining({ message: 'Error 1' }), request],
+        [2, expect.objectContaining({ message: 'Error 2' }), request],
+      ])
+    })
+
+    it.each<[string, (transport: SlaveTransport) => Promise<unknown>]>([
+      ['FC01 read coils, address 16 (0x0010), count 3', (t) => t.readCoils(16, 3)],
+      [
+        'FC02 read discrete inputs, address 16 (0x0010), count 3',
+        (t) => t.readDiscreteInputs(16, 3),
+      ],
+      [
+        'FC03 read holding registers, address 16 (0x0010), count 3',
+        (t) => t.readHoldingRegisters(16, 3),
+      ],
+      [
+        'FC04 read input registers, address 16 (0x0010), count 3',
+        (t) => t.readInputRegisters(16, 3),
+      ],
+      ['FC05 write single coil, address 16 (0x0010), count 1', (t) => t.writeSingleCoil(16, true)],
+      [
+        'FC06 write single register, address 16 (0x0010), count 1',
+        (t) => t.writeSingleRegister(16, 7),
+      ],
+      [
+        'FC15 write multiple coils, address 16 (0x0010), count 8',
+        (t) => t.writeMultipleCoils(16, Buffer.from([5])),
+      ],
+      [
+        'FC16 write multiple registers, address 16 (0x0010), count 2',
+        (t) => t.writeMultipleRegisters(16, Buffer.alloc(4)),
+      ],
+    ])('should tell the logger which request failed: %s', async (request, send) => {
+      const logger = jest.fn()
+      mockClient.setID.mockImplementation(() => {
+        throw new Error('Failed')
+      })
+
+      await expect(send(new SlaveTransport(1, mockClient, mutex, 2, logger))).rejects.toThrow(
+        'Failed'
+      )
+
+      expect(logger.mock.calls).toEqual([[1, expect.any(Error), request]])
     })
   })
 

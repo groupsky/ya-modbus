@@ -118,7 +118,8 @@ describe('DriverLoader with devices on one port', () => {
 
       expect(console.warn).toHaveBeenCalledTimes(1)
       expect(console.warn).toHaveBeenCalledWith(
-        'Device meter: request failed (try 1), sending it again: Timed out'
+        'Device meter: request failed (try 1), sending it again: Timed out ' +
+          '(slave 1, FC03 read holding registers, address 0 (0x0000), count 1)'
       )
     }
   )

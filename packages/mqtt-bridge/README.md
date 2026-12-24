@@ -100,7 +100,7 @@ The `ya-modbus-bridge` command-line tool provides the following commands:
 - `--mqtt-client-id <id>` - MQTT client identifier
 - `--mqtt-username <username>` - MQTT authentication username
 - `--mqtt-password <password>` - MQTT authentication password
-- `--mqtt-reconnect-period <ms>` - Reconnection interval in milliseconds. Use `0` to disable automatic reconnects.
+- `--mqtt-reconnect-period <ms>` - Reconnection interval in milliseconds, after the first successful connection. Use `0` to disable automatic reconnects.
 - `--topic-prefix <prefix>` - Topic prefix for all MQTT topics (default: modbus)
 - `--state-dir <path>` - Not used yet: the bridge keeps no state on disk, and it warns at startup when this is set
 - `--stats-interval <seconds>` - Publish device stats every N seconds (default: off). See [Device Stats](#device-stats)
@@ -254,7 +254,7 @@ Each key must be one of the options below. A key that is not an option there is 
 - `mqtt.clientId` (optional) - MQTT client identifier. Default: the MQTT client creates a random one
 - `mqtt.username` (optional) - Authentication username. Default: none
 - `mqtt.password` (optional) - Authentication password. Default: none
-- `mqtt.reconnectPeriod` (optional) - Time between reconnect attempts in milliseconds (0-86400000, default: 5000). Use `0` to disable automatic reconnects.
+- `mqtt.reconnectPeriod` (optional) - Time between reconnect attempts in milliseconds (0-86400000, default: 5000). Use `0` to disable automatic reconnects. It applies only after the first successful connection, see [Broker Down at Start](#broker-down-at-start).
 - `topicPrefix` (optional) - Topic prefix for all MQTT topics (default: `modbus`). It can have more than one level, for example `home/modbus`: the data of device `meter1` then goes to `home/modbus/meter1/data`. It must not be empty. It must not start or end with `/`, and must not contain `//`. It must not contain `+`, `#`, `$` or the null character.
 - `stateDir` (optional) - Not used yet: the bridge keeps no state on disk, and it warns at startup when this is set.
 - `statsInterval` (optional) - Seconds between the messages on `{topicPrefix}/{deviceId}/stats` (0-86400, default: not set). Without it, or with `0`, the bridge publishes no stats. See [Device Stats](#device-stats).
@@ -287,7 +287,7 @@ The fields depend on `type`. A field that does not belong to the type is an erro
 - `stopBits` (optional) - Stop bits: 1 or 2. Default: from the driver
 - `timeout` (optional) - Time to wait for a response in milliseconds (1-86400000, default: 1000)
 - `attempts` (optional) - Times each Modbus request is sent before it fails (1-10, default: 3). `1` sends it once, with no retry. This is not `polling.maxRetries`, which counts failed reads
-- `retryDelay` (optional) - Pause in milliseconds between the attempts of a request (0-60000, default: 100)
+- `retryDelay` (optional) - Pause in milliseconds between the attempts of one Modbus request (0-60000, default: 100). This is not `polling.retryDelay`, which is the wait before the next read after a failed read
 - `interDeviceDelay` (optional) - Pause in milliseconds before a request to this device when the previous request on the port went to another device (0-60000, default: 150). Some meters do not answer a request that comes too soon after another meter's reply: a DDS519MR misses it after 50 ms and answers after 100 ms. The pause counts from the end of the previous request. The bridge waits only when the device changes, not between the requests of one device. `0` turns the pause off.
 - `pollOrder` (optional) - `"arrival"` (default) or `"fixed"`: the order in which the devices on the port take turns. All devices on one port must have the same value. See [Fixed Poll Order](#fixed-poll-order).
 
@@ -306,8 +306,8 @@ Device meter1 uses /dev/ttyUSB0: baud rate 9600, data bits 8, parity odd, stop b
 - `port` (optional) - TCP port (1-65535, default: 502)
 - `slaveId` (required) - Modbus slave ID (0-247)
 - `timeout` (optional) - Time to wait for a response, and for the TCP connection to open, in milliseconds (1-86400000, default: 1000)
-- `attempts` (optional) - Times each Modbus request is sent before it fails (1-10, default: 3). `1` sends it once, with no retry
-- `retryDelay` (optional) - Pause in milliseconds between the attempts of a request (0-60000, default: 100)
+- `attempts` (optional) - Times each Modbus request is sent before it fails (1-10, default: 3). `1` sends it once, with no retry. This is not `polling.maxRetries`, which counts failed reads
+- `retryDelay` (optional) - Pause in milliseconds between the attempts of one Modbus request (0-60000, default: 100). This is not `polling.retryDelay`, which is the wait before the next read after a failed read
 - `pollOrder` (optional) - `"arrival"` (default) or `"fixed"`: the order in which the devices on the host and port take turns. All devices on one host and port must have the same value. See [Fixed Poll Order](#fixed-poll-order).
 
 **Polling configuration:**
@@ -317,8 +317,8 @@ Device meter1 uses /dev/ttyUSB0: baud rate 9600, data bits 8, parity odd, stop b
   - `"interval"` - Wait `interval` ms after each read (normal behavior)
   - `"continuous"` - Poll immediately after receiving response (minimal 1ms delay)
     In this mode `interval` is not used for reads that work. It is only the default for `retryDelay`, so you can leave it out.
-- `retryDelay` (optional) - Time to wait in milliseconds after a failed read, until `maxRetries` reads failed in a row (100-86400000, default: `interval`). See [Failed Reads and Backoff](#failed-reads-and-backoff).
-- `maxRetries` (optional) - Number of consecutive failed reads after which the device goes to the `error` state (0-100, default: 3). From then on, the bridge polls the device less often: it waits `retryBackoff` ms, then more, instead of `retryDelay` ms. It is not a limit: the bridge never stops polling. See [Failed Reads and Backoff](#failed-reads-and-backoff).
+- `retryDelay` (optional) - Time to wait in milliseconds after a failed read, until `maxRetries` reads failed in a row (100-86400000, default: `interval`). This is not `connection.retryDelay`, which is the pause between the attempts of one Modbus request inside a read. See [Failed Reads and Backoff](#failed-reads-and-backoff).
+- `maxRetries` (optional) - Number of consecutive failed reads after which the device goes to the `error` state (0-100, default: 3). From then on, the bridge polls the device less often: it waits `retryBackoff` ms, then more, instead of `retryDelay` ms. It is not a limit: the bridge never stops polling. This is not `connection.attempts`, which says how many times one Modbus request is sent. See [Failed Reads and Backoff](#failed-reads-and-backoff).
 - `retryBackoff` (optional) - Time to wait in milliseconds when the device enters the `error` state (1-86400000, default: 2 × `retryDelay`). The wait doubles with every further failed read, up to `maxRetryBackoff`.
 - `maxRetryBackoff` (optional) - Longest wait between reads in milliseconds while the device is in the `error` state (1-86400000, default: 60000, or `retryBackoff` if that is longer). It must not be smaller than `retryBackoff`. The bridge refuses to add a device with a smaller value.
 
@@ -418,10 +418,22 @@ Device ex9em-1 failed 3 polls in a row and is now polled less often: the wait st
 To also see the full error with its stack and cause on every failed read, start the bridge with the environment variable `YA_MODBUS_DEBUG=1`. Then the bridge also writes one line to stderr for each request that the transport sends again after it failed:
 
 ```
-Device meter1: request failed (try 1), sending it again: Timed out
+Device meter1: request failed (try 1), sending it again: Timed out (slave 1, FC03 read holding registers, address 0 (0x0000), count 2)
 ```
 
 A read that works on a later try is not a failed read, but each failed try can wait the whole `timeout`. Many of these lines explain a slow bus.
+
+### Broker Down at Start
+
+The bridge does not retry its first connection to the broker. When the broker is down, refuses the login, or does not answer the login for 30 seconds, the CLI prints the error and exits with code 1, and `bridge.start()` rejects:
+
+```
+Error: connect ECONNREFUSED 127.0.0.1:1883
+```
+
+`mqtt.reconnectPeriod` applies only after a successful connection: when the connection is lost later, the bridge connects again by itself. There is one exception: when the broker, or a proxy in front of it, takes the first connection and closes it without an answer, there is no error, and the bridge tries again every `reconnectPeriod`.
+
+When the bridge and the broker start at the same time, for example after a reboot, let a supervisor start the bridge again until the broker is there. Docker does it with `--restart unless-stopped`. The [systemd unit](./systemd/INSTALL.md) does it with `Restart=on-failure`: it waits 5 seconds between the starts, and gives up after 5 starts within 300 seconds. With a broker that is down, that is after about half a minute. If the broker can take longer to start, raise `StartLimitBurst` in the unit, or set `StartLimitIntervalSec=0` for no limit.
 
 ### Loading Devices
 
@@ -494,6 +506,14 @@ The systemd service runs it as `ExecStartPre` (see [systemd/INSTALL.md](./system
 ### Common Configuration Errors
 
 The CLI prints a config error as `Error: Invalid configuration: <path>: <message>`. The path shows where the problem is. A problem at the top level of the file has no path: `Error: Invalid configuration: <message>`. In `devices.1.polling.interval`, `1` is the second device, because counting starts at 0. If there are several problems, they are all in the message, separated by commas.
+
+**File that is not valid JSON**
+
+```
+Error: config file ./config.json is not valid JSON: Unexpected end of JSON input
+```
+
+The message names the file and what is wrong in it. Often a comma, a quote or a closing bracket is missing, or there is a comma after the last item. The text after `is not valid JSON:` comes from Node.js, and for some errors it gives the position in the file or shows the text around it.
 
 **Unknown key**
 
