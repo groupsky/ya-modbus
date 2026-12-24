@@ -48,7 +48,7 @@ Each consumer example MUST:
 
 - Include ALL publishable packages (except bin-only) in dependencies
 - Import from ALL packages (except bin-only) in test file
-- Test both named and default/namespace imports
+- Import named exports, or the whole module object (`import * as`, `require()`). NEVER a default import: no package has a default export
 - Pass TypeScript compilation (TypeScript consumers only)
 - Execute successfully at runtime
 

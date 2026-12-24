@@ -13,13 +13,19 @@ Required scripts:
 ```json
 {
   "scripts": {
-    "build": "tsc --build",
+    "build": "npm run build:esm && npm run build:cjs && npm run build:package-json",
+    "build:esm": "../../node_modules/.bin/tsc -p tsconfig.esm.json",
+    "build:cjs": "../../node_modules/.bin/tsc -p tsconfig.cjs.json",
+    "build:package-json": "echo '{\"type\":\"module\"}' > dist/esm/package.json && echo '{\"type\":\"commonjs\"}' > dist/cjs/package.json",
+    "typecheck": "../../node_modules/.bin/tsc --noEmit",
     "clean": "rm -rf dist",
     "test": "jest",
     "lint": "eslint ."
   }
 }
 ```
+
+See `packages/driver-xymd1` for the tsconfig files that these scripts use.
 
 ### 2. jest.config.cjs
 
@@ -104,19 +110,32 @@ Create a README.md with:
 
 ### Add to Root Jest Configuration
 
-Add your package to the `projects` array in `/jest.config.js`:
+Add the folder name of your package to the `packages` array in `/jest.config.js`:
 
 ```javascript
-module.exports = {
-  projects: [
-    '<rootDir>/packages/your-package-name',
-    // ... other packages
-  ],
-  // ... rest of config
-}
+const packages = [
+  // ... other packages
+  'your-package-name',
+]
 ```
 
 **CRITICAL**: This is required for tests to run when executing `npm test` from the root.
+
+### Add to the Lint Configuration
+
+Add your package to `paths` in `/tsconfig.lint-base.json`. ESLint and the typecheck without a build find the package there.
+
+There is no root `tsconfig.json` to update: `npm run build` and `npm run typecheck` use the tsconfig files of each package.
+
+## Typecheck
+
+In a fresh checkout, after `npm ci`, one command typechecks a package and its tests. It needs no build:
+
+```bash
+npx tsc -p packages/your-package-name/tsconfig.lint.json
+```
+
+`npm run typecheck` in a package reads the built types of the packages it depends on. Run `npm run build` at the root first. Without it, the typecheck fails with `Cannot find module '@ya-modbus/driver-types'`.
 
 ## Verification Checklist
 

@@ -17,7 +17,7 @@ import {
 } from '@ya-modbus/transport'
 
 import { DRIVER_NAME_RULE, getDriverPackageCandidates } from './driver-name.js'
-import type { DeviceConfig, DeviceConnection, RTUConnection } from './types.js'
+import type { DeviceConfig, DeviceConnection, Logger, RTUConnection } from './types.js'
 
 /** Loads a driver package by name; the default is `loadDriver` from `@ya-modbus/driver-loader`. Tests pass a fake. */
 type LoadDriverFunction = typeof loadDriverPackage
@@ -70,11 +70,12 @@ const DEFAULT_INTER_DEVICE_DELAY_MS = 150
  * Log of requests that the transport sends again, with YA_MODBUS_DEBUG=1. Without it, a request
  * that works on a later try is not seen, even when every try waits for the timeout.
  */
-function retryLogger(device: string): RetryLogger | undefined {
+function retryLogger(logger: Logger, device: string, slaveId: number): RetryLogger | undefined {
   if (process.env['YA_MODBUS_DEBUG'] !== '1') return undefined
-  return (attempt, error) => {
-    console.warn(
-      `Device ${device}: request failed (try ${attempt}), sending it again: ${error.message}`
+  return (attempt, error, request) => {
+    logger.warn(
+      `Device ${device}: request failed (try ${attempt}), sending it again: ${error.message} ` +
+        `(slave ${slaveId}, ${request})`
     )
   }
 }
@@ -185,7 +186,11 @@ export class DriverLoader {
   private readonly loadDriverFn: LoadDriverFunction
   private readonly transportManager: TransportManager
 
-  constructor(loadDriverFn?: LoadDriverFunction, transportManager?: TransportManager) {
+  constructor(
+    loadDriverFn?: LoadDriverFunction,
+    transportManager?: TransportManager,
+    private readonly logger: Logger = console
+  ) {
     this.loadDriverFn = loadDriverFn ?? loadDriverPackage
     this.transportManager = transportManager ?? new TransportManager({ startLost: true })
   }
@@ -242,14 +247,14 @@ export class DriverLoader {
     const loadedDriver = selectModel(loaded.loadedDriver, packageName, model)
 
     const device = deviceId ?? packageName
-    if (packageName !== driverName) console.log(`Device ${device} uses driver ${packageName}`)
+    if (packageName !== driverName) this.logger.info(`Device ${device} uses driver ${packageName}`)
     let config: TransportConfig
     if (connection.type === 'rtu') {
       config = {
         ...toRTUConfig(connection, loadedDriver, packageName),
-        logger: retryLogger(device),
+        logger: retryLogger(this.logger, device, connection.slaveId),
       }
-      console.log(
+      this.logger.info(
         `Device ${device} uses ${config.port}: baud rate ${config.baudRate}, ` +
           `data bits ${config.dataBits}, parity ${config.parity}, stop bits ${config.stopBits}, ` +
           `inter-device delay ${config.interDeviceDelay} ms`
@@ -262,7 +267,7 @@ export class DriverLoader {
         timeout: connection.timeout,
         maxRetries: connection.attempts,
         retryDelay: connection.retryDelay,
-        logger: retryLogger(device),
+        logger: retryLogger(this.logger, device, connection.slaveId),
       }
     }
 

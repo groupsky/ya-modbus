@@ -6,6 +6,8 @@ import {
   createTestBridgeConfig,
   startTestBroker,
   waitForPublish,
+  waitForSubscribe,
+  withTimeout,
   withBridgeAndMockDriver,
   type TestBroker,
 } from './utils/test-utils.js'
@@ -89,7 +91,11 @@ describe('Bridge availability', () => {
     broker = await startTestBroker()
   })
 
+  let old: mqtt.MqttClient | undefined
+
   afterEach(async () => {
+    old?.end(true)
+    old = undefined
     await broker.close()
   })
 
@@ -120,6 +126,92 @@ describe('Bridge availability', () => {
       client.conn.destroy()
 
       expect(await readRetained(broker.url, 'modbus/bridge/status')).toBe('offline')
+    } finally {
+      await bridge.stop()
+    }
+  })
+
+  test('a late last-will of an old session does not leave the bridge status offline', async () => {
+    // The host of the old bridge lost its power: the broker notices it only after the keepalive
+    const oldSession = await new Promise<Client>((resolve) => {
+      broker.broker.once('clientReady', resolve)
+      old = mqtt.connect(broker.url, {
+        reconnectPeriod: 0,
+        will: {
+          topic: 'modbus/bridge/status',
+          payload: Buffer.from('offline'),
+          qos: 1,
+          retain: true,
+        },
+      })
+    })
+    const bridge = createBridge(createTestBridgeConfig(broker))
+    const online = waitForPublish(broker, 'modbus/bridge/status')
+    const subscribed = waitForSubscribe(broker, 'modbus/bridge/status')
+    await bridge.start()
+    await online
+    await subscribed
+
+    const statuses: string[] = []
+    const corrected = new Promise<void>((resolve) => {
+      broker.broker.on('publish', (packet) => {
+        if (packet.topic !== 'modbus/bridge/status') return
+        statuses.push(packet.payload.toString())
+        if (statuses.length === 2) resolve()
+      })
+    })
+    oldSession.conn.destroy()
+    await withTimeout(corrected, 2000, () => `Only got ${statuses.join(', ')}`)
+
+    expect(statuses).toEqual(['offline', 'online'])
+    expect(await readRetained(broker.url, 'modbus/bridge/status')).toBe('online')
+
+    // Its own offline is not corrected
+    await bridge.stop()
+    expect(await readRetained(broker.url, 'modbus/bridge/status')).toBe('offline')
+  })
+
+  test('a user of the bridge who subscribes to the bridge status gets the retained value', async () => {
+    const bridge = createBridge(createTestBridgeConfig(broker))
+    const subscribed = waitForSubscribe(broker, 'modbus/bridge/status')
+    await bridge.start()
+    try {
+      await subscribed
+      const status = new Promise<string>((resolve) => {
+        void bridge.subscribe('bridge/status', ({ payload, retain }) => {
+          if (retain) resolve(payload.toString())
+        })
+      })
+
+      expect(await withTimeout(status, 1000, 'No retained status')).toBe('online')
+    } finally {
+      await bridge.stop()
+    }
+  })
+
+  test('a user of the bridge cannot turn the correction off with unsubscribe', async () => {
+    const bridge = createBridge(createTestBridgeConfig(broker))
+    const subscribed = waitForSubscribe(broker, 'modbus/bridge/status')
+    await bridge.start()
+    try {
+      await subscribed
+      const seen: string[] = []
+      await bridge.subscribe('bridge/status', ({ payload }) => seen.push(payload.toString()))
+      await bridge.unsubscribe('bridge/status')
+      seen.length = 0
+
+      const corrected = new Promise<void>((resolve) => {
+        let offline = false
+        broker.broker.on('publish', ({ topic, payload }) => {
+          if (topic !== 'modbus/bridge/status') return
+          if (payload.toString() === 'offline') offline = true
+          else if (offline) resolve()
+        })
+      })
+      await bridge.publish('bridge/status', 'offline', { retain: true })
+      await withTimeout(corrected, 1000, 'The status stayed offline')
+
+      expect(seen).toEqual([])
     } finally {
       await bridge.stop()
     }

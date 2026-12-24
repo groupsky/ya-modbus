@@ -68,6 +68,17 @@ describe('loadConfig', () => {
     )
   })
 
+  it.each(['', '{ "mqtt": ', '{ mqtt: {} }'])(
+    'should name the file when it is not valid JSON: %p',
+    async (content) => {
+      mockedReadFile.mockResolvedValue(content)
+
+      await expect(loadConfig('./config.json')).rejects.toThrow(
+        /^config file \.\/config\.json is not valid JSON: .+/
+      )
+    }
+  )
+
   it('should accept mqtts protocol', async () => {
     const configJson = JSON.stringify({
       mqtt: {

@@ -1,6 +1,6 @@
 {
   "name": "@ya-modbus/device-profiler",
-  "version": "0.12.26",
+  "version": "0.12.27",
   "description": "Device profiler for discovering Modbus register maps",
   "license": "GPL-3.0-or-later",
   "type": "module",
@@ -53,7 +53,7 @@
   "dependencies": {
     "@ya-modbus/driver-loader": "^0.12.9",
     "@ya-modbus/driver-types": "^0.10.2",
-    "@ya-modbus/transport": "^0.17.6",
+    "@ya-modbus/transport": "^0.18.0",
     "chalk": "^6.0.1",
     "cli-table3": "^0.6.3",
     "commander": "^15.1.0",
