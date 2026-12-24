@@ -192,8 +192,8 @@ export function createBridge(
     logger.error(`Polling error for device ${deviceId} (failure ${failureCount}): ${error.message}`)
     if (process.env['YA_MODBUS_DEBUG'] === '1') {
       // The console shows the error in colors on a terminal; another logger gets it as text
-      if (config.logger) config.logger.error(inspect(error))
-      else console.error(error)
+      if (logger === console) console.error(error)
+      else logger.error(inspect(error))
     }
 
     // Same limit after which the polling scheduler switches to retryBackoff
