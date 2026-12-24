@@ -932,6 +932,8 @@ describe('createBridge', () => {
       emitEvent('connect')
       await startPromise
 
+      const handler = jest.fn()
+      await bridge.subscribe('device1/data', handler)
       const unsubscribeError = new Error('Unsubscribe failed')
       mockClient.unsubscribe.mockImplementationOnce((_topic, cb) => {
         if (typeof cb === 'function') {
@@ -940,6 +942,10 @@ describe('createBridge', () => {
       })
 
       await expect(bridge.unsubscribe('device1/data')).rejects.toThrow('Unsubscribe failed')
+
+      // Still subscribed, so the handler stays
+      emitEvent('message', 'modbus/device1/data', Buffer.from('x'), { qos: 0, retain: false })
+      expect(handler).toHaveBeenCalledTimes(1)
     })
   })
 

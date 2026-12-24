@@ -250,12 +250,12 @@ describe('MQTT Bridge Integration Tests', () => {
 
     test('should keep the handler of a subscribe right after an unsubscribe', async () => {
       await withBridge(createTestBridgeConfig(broker), async (bridge) => {
-        const first = createMessageCollector()
-        const second = createMessageCollector()
-        await subscribeAndWait(bridge, broker, 'test/topic', first.handler)
+        const collector = createMessageCollector()
+        await subscribeAndWait(bridge, broker, 'test/topic', collector.handler)
 
+        // The same handler again: the answer to the unsubscribe must not remove it
         const unsubscribed = bridge.unsubscribe('test/topic')
-        await bridge.subscribe('test/topic', second.handler)
+        await bridge.subscribe('test/topic', collector.handler)
         await unsubscribed
         const received = new Promise<void>((resolve) => {
           void bridge.subscribe('test/end', () => resolve())
@@ -264,8 +264,7 @@ describe('MQTT Bridge Integration Tests', () => {
         await publishAndWait(bridge, broker, 'test/end', 'end', { retain: true })
         await received
 
-        expect(first.messages).toEqual([])
-        expect(second.messages).toEqual(['Hello'])
+        expect(collector.messages).toEqual(['Hello'])
       })
     })
 

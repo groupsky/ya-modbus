@@ -547,13 +547,18 @@ export function createBridge(
           return
         }
 
+        // Before the answer of the broker, so a subscribe() that comes before it keeps its handler
         const handler = subscriptions.get(fullTopic)
+        subscriptions.delete(fullTopic)
+
         client.unsubscribe(fullTopic, (error) => {
           if (error) {
+            // Still subscribed. Not after a stop, which forgot the subscriptions.
+            if (handler && !stopping && !subscriptions.has(fullTopic)) {
+              subscriptions.set(fullTopic, handler)
+            }
             reject(error)
           } else {
-            // Not the handler of a subscribe() that came before the answer of the broker
-            if (subscriptions.get(fullTopic) === handler) subscriptions.delete(fullTopic)
             resolve()
           }
         })
