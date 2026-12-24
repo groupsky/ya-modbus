@@ -829,6 +829,42 @@ describe('createBridge', () => {
       await expect(bridge.subscribe('device1/data', handler)).rejects.toThrow('Subscribe failed')
     })
 
+    it('should forget the handlers when a subscribe and an unsubscribe fail after a stop', async () => {
+      const bridge = createBridge({ mqtt: { url: 'mqtt://localhost:1883' } })
+      const startPromise = bridge.start()
+      emitEvent('connect')
+      await startPromise
+      const handler = jest.fn()
+      const second = jest.fn()
+      await bridge.subscribe('device1/data', handler)
+
+      // The broker answers neither of them before the stop
+      let failSubscribe: (() => void) | undefined
+      let failUnsubscribe: (() => void) | undefined
+      mockClient.unsubscribe.mockImplementationOnce((_topic, cb) => {
+        failUnsubscribe = () => cb?.(new Error('Connection closed'))
+      })
+      mockClient.subscribe.mockImplementationOnce((_topic, _opts, cb) => {
+        failSubscribe = () => cb?.(new Error('Connection closed'))
+      })
+      const unsubscribed = bridge.unsubscribe('device1/data').catch((error: Error) => error)
+      const subscribed = bridge.subscribe('device2/data', second).catch((error: Error) => error)
+      await bridge.stop()
+      failUnsubscribe?.()
+      failSubscribe?.()
+      expect(await unsubscribed).toEqual(new Error('Connection closed'))
+      expect(await subscribed).toEqual(new Error('Connection closed'))
+
+      const restarted = bridge.start()
+      emitEvent('connect')
+      await restarted
+      for (const topic of ['modbus/device1/data', 'modbus/device2/data']) {
+        emitEvent('message', topic, Buffer.from('x'), { qos: 0, retain: false })
+      }
+      expect(handler).not.toHaveBeenCalled()
+      expect(second).not.toHaveBeenCalled()
+    })
+
     it('should keep the previous handler when a second subscribe fails', async () => {
       const bridge = createBridge({ mqtt: { url: 'mqtt://localhost:1883' } })
       const startPromise = bridge.start()
