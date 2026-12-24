@@ -63,7 +63,8 @@ export interface PollingConfig {
   mode?: 'interval' | 'continuous'
   /**
    * Time to wait after a failed read, in milliseconds (100-86400000, default: `interval`), until
-   * `maxRetries` reads failed in a row. Then `retryBackoff` takes over.
+   * `maxRetries` reads failed in a row. Then `retryBackoff` takes over. Not the same as
+   * `connection.retryDelay`, the pause between the attempts of one Modbus request.
    */
   retryDelay?: number
   /**
@@ -148,7 +149,10 @@ export interface RTUConnection {
    * with no retry. Not the same as `polling.maxRetries`, which counts failed reads.
    */
   attempts?: number
-  /** Pause in milliseconds between the attempts of a request (0-60000, default: 100) */
+  /**
+   * Pause in milliseconds between the attempts of one Modbus request (0-60000, default: 100). Not
+   * the same as `polling.retryDelay`, which is the wait before the next read after a failed read.
+   */
   retryDelay?: number
   /**
    * Pause in milliseconds before a request to this device when the previous request on the
@@ -177,7 +181,10 @@ export interface TCPConnection {
    * with no retry. Not the same as `polling.maxRetries`, which counts failed reads.
    */
   attempts?: number
-  /** Pause in milliseconds between the attempts of a request (0-60000, default: 100) */
+  /**
+   * Pause in milliseconds between the attempts of one Modbus request (0-60000, default: 100). Not
+   * the same as `polling.retryDelay`, which is the wait before the next read after a failed read.
+   */
   retryDelay?: number
   /**
    * Order in which the devices on this line (the same serial port, or the same TCP host and
