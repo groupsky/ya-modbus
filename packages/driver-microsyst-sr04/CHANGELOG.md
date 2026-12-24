@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.3.16](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-microsyst-sr04@0.3.15...@ya-modbus/driver-microsyst-sr04@0.3.16) (2026-12-23)
+
+**Note:** Version bump only for package @ya-modbus/driver-microsyst-sr04
+
 ## [0.3.15](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-microsyst-sr04@0.3.14...@ya-modbus/driver-microsyst-sr04@0.3.15) (2026-12-23)
 
 **Note:** Version bump only for package @ya-modbus/driver-microsyst-sr04
