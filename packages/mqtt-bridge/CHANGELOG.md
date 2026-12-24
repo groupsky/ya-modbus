@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.39.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.38.2...@ya-modbus/mqtt-bridge@0.39.0) (2026-12-24)
+
+### Features
+
+* **mqtt-bridge:** accept a logger instead of writing to the console ([#942](https://github.com/groupsky/ya-modbus/issues/942)) ([f0033cd](https://github.com/groupsky/ya-modbus/commit/f0033cdaf842a88be2c0953b5288f5463e2991e8)), closes [#941](https://github.com/groupsky/ya-modbus/issues/941) [#813](https://github.com/groupsky/ya-modbus/issues/813)
+
 ## [0.38.2](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.38.1...@ya-modbus/mqtt-bridge@0.38.2) (2026-12-24)
 
 ### Bug Fixes
