@@ -82,7 +82,7 @@ Current state of the monorepo:
 
 ```
 @ya-modbus/cli: 1.5.0
-@ya-modbus/core: 2.3.1
+@ya-modbus/transport: 2.3.1
 @ya-modbus/driver-abc: 0.4.0
 ```
 
@@ -90,7 +90,7 @@ If you make changes only to `@ya-modbus/driver-abc`:
 
 ```
 @ya-modbus/cli: 1.5.0        (unchanged - NOT published)
-@ya-modbus/core: 2.3.1       (unchanged - NOT published)
+@ya-modbus/transport: 2.3.1  (unchanged - NOT published)
 @ya-modbus/driver-abc: 0.5.0 (changed - published)
 ```
 
@@ -149,11 +149,11 @@ git commit -m "fix(driver-abc): correct CRC validation in frame parsing"
 **Breaking change (MAJOR bump):**
 
 ```bash
-git commit -m "feat(core)!: redesign connection manager API
+git commit -m "feat(transport)!: require a timeout in createTransport
 
-BREAKING CHANGE: ConnectionManager.connect() now returns Promise<Connection>
-instead of Connection. Update all usages to await the promise."
-# Result: @ya-modbus/core 2.3.1 → 3.0.0
+BREAKING CHANGE: createTransport() has no default timeout.
+Pass a timeout in every call."
+# Result: @ya-modbus/transport 2.3.1 → 3.0.0
 ```
 
 **Documentation only (NO RELEASE):**
@@ -214,8 +214,8 @@ git commit -m "docs(driver-abc): fix typo in API documentation"
 **Scenario 2: Tests and documentation changed**
 
 ```bash
-git commit -m "test(core): add unit tests for connection manager"
-git commit -m "docs(core): document connection manager API"
+git commit -m "test(transport): add unit tests for retries"
+git commit -m "docs(transport): document the retry options"
 ```
 
 **Result:** No packages published (all changes match ignored patterns)

@@ -83,7 +83,12 @@ CRITICAL: When creating a new package, update these root files:
 1. **jest.config.js** - Add the folder name to the packages array (tests won't run from root otherwise)
 2. **tsconfig.lint-base.json** - Add package to paths mapping (ESLint won't resolve imports)
 
-NOTE: No longer need to update root tsconfig.json - packages handle their own build configurations.
+There is no root tsconfig.json: `lerna run` builds and typechecks each package with its own tsconfig files.
+
+### Typecheck
+
+- Fresh checkout, no build: `npx tsc -p packages/<name>/tsconfig.lint.json` typechecks one package and its tests against the sources of the other packages. `npm run typecheck:tests` does it for all packages
+- `npm run typecheck` in a package reads the built types of the packages it depends on. RUN `npm run build` at the root BEFORE it. Without the build it fails with "Cannot find module '@ya-modbus/driver-types'"
 
 ### Naming Patterns
 

@@ -3,6 +3,28 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.38.2](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.38.1...@ya-modbus/mqtt-bridge@0.38.2) (2026-12-24)
+
+### Bug Fixes
+
+* **mqtt-bridge:** correct a late last-will of an old session ([#929](https://github.com/groupsky/ya-modbus/issues/929)) ([d7ca858](https://github.com/groupsky/ya-modbus/commit/d7ca85825d20fd0c8d1594fcce04a3f2a124f114)), closes [#889](https://github.com/groupsky/ya-modbus/issues/889)
+
+## [0.38.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.38.0...@ya-modbus/mqtt-bridge@0.38.1) (2026-12-24)
+
+**Note:** Version bump only for package @ya-modbus/mqtt-bridge
+
+# [0.38.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.37.20...@ya-modbus/mqtt-bridge@0.38.0) (2026-12-23)
+
+### Features
+
+* **transport:** name the request in the retry logs of the bridge ([#927](https://github.com/groupsky/ya-modbus/issues/927)) ([1ca163b](https://github.com/groupsky/ya-modbus/commit/1ca163b7663cbbdc693a7c893b053f924df1872a)), closes [#839](https://github.com/groupsky/ya-modbus/issues/839)
+
+## [0.37.20](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.37.19...@ya-modbus/mqtt-bridge@0.37.20) (2026-12-23)
+
+### Bug Fixes
+
+* **mqtt-bridge:** name the config file that is not valid JSON ([#926](https://github.com/groupsky/ya-modbus/issues/926)) ([e7a0ff2](https://github.com/groupsky/ya-modbus/commit/e7a0ff2ab32794594473ed68c12b7ff4ff9961fd)), closes [#806](https://github.com/groupsky/ya-modbus/issues/806)
+
 ## [0.37.19](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.37.18...@ya-modbus/mqtt-bridge@0.37.19) (2026-12-23)
 
 ### Bug Fixes

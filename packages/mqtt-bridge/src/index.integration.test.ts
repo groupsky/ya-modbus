@@ -248,6 +248,26 @@ describe('MQTT Bridge Integration Tests', () => {
       })
     })
 
+    test('should keep the handler of a subscribe right after an unsubscribe', async () => {
+      await withBridge(createTestBridgeConfig(broker), async (bridge) => {
+        const collector = createMessageCollector()
+        await subscribeAndWait(bridge, broker, 'test/topic', collector.handler)
+
+        // The same handler again: the answer to the unsubscribe must not remove it
+        const unsubscribed = bridge.unsubscribe('test/topic')
+        await bridge.subscribe('test/topic', collector.handler)
+        await unsubscribed
+        const received = new Promise<void>((resolve) => {
+          void bridge.subscribe('test/end', () => resolve())
+        })
+        await publishAndWait(bridge, broker, 'test/topic', 'Hello')
+        await publishAndWait(bridge, broker, 'test/end', 'end', { retain: true })
+        await received
+
+        expect(collector.messages).toEqual(['Hello'])
+      })
+    })
+
     test('should handle retained messages', async () => {
       await withBridge(createTestBridgeConfig(broker), async (bridge) => {
         // Publish a retained message before subscribing
