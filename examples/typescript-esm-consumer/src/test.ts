@@ -176,7 +176,7 @@ async function main() {
   console.log('  dataType value:', dataType)
 
   console.log('\n✅ All TypeScript ESM imports successful with full type safety!')
-  console.log('✅ All 11 packages loaded and verified!')
+  console.log('✅ All packages loaded and verified!')
 }
 
 main().catch((error: Error) => {
