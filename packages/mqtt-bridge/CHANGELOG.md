@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.38.2](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.38.1...@ya-modbus/mqtt-bridge@0.38.2) (2026-12-24)
+
+### Bug Fixes
+
+* **mqtt-bridge:** correct a late last-will of an old session ([#929](https://github.com/groupsky/ya-modbus/issues/929)) ([d7ca858](https://github.com/groupsky/ya-modbus/commit/d7ca85825d20fd0c8d1594fcce04a3f2a124f114)), closes [#889](https://github.com/groupsky/ya-modbus/issues/889)
+
 ## [0.38.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.38.0...@ya-modbus/mqtt-bridge@0.38.1) (2026-12-24)
 
 **Note:** Version bump only for package @ya-modbus/mqtt-bridge
