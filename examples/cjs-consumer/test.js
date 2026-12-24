@@ -196,7 +196,7 @@ async function main() {
 
   console.log('\n✅ All CommonJS imports successful!')
   console.log('✅ No .default workaround required!')
-  console.log('✅ All 11 packages loaded and verified!')
+  console.log('✅ All packages loaded and verified!')
 }
 
 main().catch((error) => {

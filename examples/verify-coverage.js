@@ -6,7 +6,9 @@
  * Dynamically discovers all publishable packages in the monorepo and verifies:
  * 1. All consumer examples include all packages as dependencies
  * 2. All test files import from all packages
- * 3. Both default and named imports are tested where applicable
+ *
+ * It also prints how each test file imports each package: named exports, or the whole module
+ * object (`import * as` or `require()`). No package has a default export.
  *
  * This ensures examples stay in sync as packages are added/removed.
  *
@@ -138,21 +140,11 @@ function extractImports(filePath) {
 }
 
 /**
- * Check if test file tests both default and named imports for packages that export both
+ * Find how a test file imports each package: named exports, or the whole module object
  */
 function checkImportTypes(filePath) {
   const content = fs.readFileSync(filePath, 'utf8')
   const results = {}
-
-  // Check for default imports: import pkg from 'package'
-  const defaultImports = [
-    ...content.matchAll(/import\s+(\w+)\s+from\s+['"](@ya-modbus\/[^'"]+)['"]/g),
-  ]
-  for (const match of defaultImports) {
-    const [, varName, pkgName] = match
-    if (!results[pkgName]) results[pkgName] = { default: false, named: false }
-    results[pkgName].default = true
-  }
 
   // Check for named imports: import { ... } from 'package'
   const namedImports = [
@@ -160,7 +152,7 @@ function checkImportTypes(filePath) {
   ]
   for (const match of namedImports) {
     const pkgName = match[1]
-    if (!results[pkgName]) results[pkgName] = { default: false, named: false }
+    if (!results[pkgName]) results[pkgName] = { namespace: false, named: false }
     results[pkgName].named = true
   }
 
@@ -170,7 +162,7 @@ function checkImportTypes(filePath) {
   ]
   for (const match of typeOnlyImports) {
     const pkgName = match[1]
-    if (!results[pkgName]) results[pkgName] = { default: false, named: false }
+    if (!results[pkgName]) results[pkgName] = { namespace: false, named: false }
     results[pkgName].named = true
   }
 
@@ -180,22 +172,19 @@ function checkImportTypes(filePath) {
   ]
   for (const match of namespaceImports) {
     const pkgName = match[1]
-    if (!results[pkgName]) results[pkgName] = { default: false, named: false }
-    // Namespace imports access both default and named
-    results[pkgName].default = true
-    results[pkgName].named = true
+    if (!results[pkgName]) results[pkgName] = { namespace: false, named: false }
+    results[pkgName].namespace = true
   }
 
   // Check CommonJS patterns
-  // const pkg = require('package') - could be default
-  const cjsDefaultStyle = [
+  // const pkg = require('package') - the whole module object
+  const cjsNamespaceStyle = [
     ...content.matchAll(/const\s+(\w+)\s+=\s+require\(['"](@ya-modbus\/[^'"]+)['"]\)/g),
   ]
-  for (const match of cjsDefaultStyle) {
+  for (const match of cjsNamespaceStyle) {
     const [, varName, pkgName] = match
-    if (!results[pkgName]) results[pkgName] = { default: false, named: false }
-    // In CommonJS, this gets the whole module object
-    results[pkgName].default = true
+    if (!results[pkgName]) results[pkgName] = { namespace: false, named: false }
+    results[pkgName].namespace = true
   }
 
   // const { ... } = require('package') - named
@@ -204,7 +193,7 @@ function checkImportTypes(filePath) {
   ]
   for (const match of cjsNamedStyle) {
     const pkgName = match[1]
-    if (!results[pkgName]) results[pkgName] = { default: false, named: false }
+    if (!results[pkgName]) results[pkgName] = { namespace: false, named: false }
     results[pkgName].named = true
   }
 
@@ -298,13 +287,13 @@ function main() {
       console.log(`${COLORS.GREEN}✓ All packages imported in test file${skipMsg}${COLORS.NC}`)
     }
 
-    // Check import types (default vs named)
+    // Print the import types (named exports or module object)
     const importTypes = checkImportTypes(testFile)
     console.log(`${COLORS.GREEN}✓ Import types verified:${COLORS.NC}`)
     Object.entries(importTypes).forEach(([pkg, types]) => {
       const typeStr = []
       if (types.named) typeStr.push('named')
-      if (types.default) typeStr.push('default/namespace')
+      if (types.namespace) typeStr.push('namespace object')
       console.log(`  - ${pkg}: ${typeStr.join(', ')}`)
     })
 

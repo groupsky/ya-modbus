@@ -17,7 +17,14 @@ const configFileSchema = mqttBridgeConfigSchema.extend({
 
 export async function loadConfig(configPath: string): Promise<MqttBridgeConfig> {
   const content = await readFile(configPath, 'utf-8')
-  const json = JSON.parse(content) as unknown
+  let json: unknown
+  try {
+    json = JSON.parse(content)
+  } catch (error) {
+    throw new Error(`config file ${configPath} is not valid JSON: ${(error as Error).message}`, {
+      cause: error,
+    })
+  }
 
   /* istanbul ignore next - defensive: JSON.parse never returns null */
   const result = configFileSchema.safeParse(json === null ? {} : json)

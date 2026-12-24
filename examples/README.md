@@ -140,7 +140,7 @@ This script dynamically discovers all publishable packages and verifies:
 - All consumer examples include all packages in `dependencies`
 - All test files import from all packages
 
-It also prints which import patterns (named, default/namespace) each test file uses. This output is informational and does not fail the check.
+It also prints which import patterns (named, namespace object) each test file uses. This output is informational and does not fail the check.
 
 ### Run Individual Example
 
@@ -162,18 +162,7 @@ Each example verifies:
 
 ### Package Coverage
 
-All examples test **all 10 publishable packages** from the monorepo:
-
-- **@ya-modbus/cli** - Command-line interface
-- **@ya-modbus/device-profiler** - Device profiling utilities
-- **@ya-modbus/driver-ex9em** - EX9EM device driver
-- **@ya-modbus/driver-loader** - Dynamic driver loading
-- **@ya-modbus/driver-sdk** - SDK utilities and functions
-- **@ya-modbus/driver-types** - TypeScript type definitions
-- **@ya-modbus/driver-xymd1** - XY-MD1 device driver
-- **@ya-modbus/emulator** - Modbus device emulator
-- **@ya-modbus/mqtt-bridge** - MQTT bridge service
-- **@ya-modbus/transport** - Transport layer (TCP/RTU)
+All examples test every publishable package that can be imported. Run `node verify-coverage.js` for the current list. The JavaScript consumers list the type-only `@ya-modbus/driver-types` as a dependency but do not import it.
 
 Package coverage is **verified dynamically** - when you add a new package, `verify-coverage.js` will detect it and require it to be tested.
 
@@ -233,6 +222,8 @@ Examples use `file:` protocol to depend on local packages:
 ```
 
 This ensures examples test the actual built packages (from `dist/` directories), not the source code.
+
+The examples have no tracked lock file: it lists the linked packages with their versions, so each release or new package would make it stale.
 
 ## Troubleshooting
 
