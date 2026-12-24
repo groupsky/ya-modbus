@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.10.3](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-types@0.10.2...@ya-modbus/driver-types@0.10.3) (2026-12-24)
+
+### Bug Fixes
+
+* leave the build info of tsc out of the npm packages ([#935](https://github.com/groupsky/ya-modbus/issues/935)) ([960cb4a](https://github.com/groupsky/ya-modbus/commit/960cb4a5a114a31b5216955a7d7c31a8e3078f0d)), closes [#714](https://github.com/groupsky/ya-modbus/issues/714)
+
 ## [0.10.2](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-types@0.10.1...@ya-modbus/driver-types@0.10.2) (2026-12-23)
 
 ### Bug Fixes

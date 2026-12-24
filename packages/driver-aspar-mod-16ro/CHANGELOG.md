@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.3.16](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-aspar-mod-16ro@0.3.15...@ya-modbus/driver-aspar-mod-16ro@0.3.16) (2026-12-24)
+
+### Bug Fixes
+
+* leave the build info of tsc out of the npm packages ([#935](https://github.com/groupsky/ya-modbus/issues/935)) ([960cb4a](https://github.com/groupsky/ya-modbus/commit/960cb4a5a114a31b5216955a7d7c31a8e3078f0d)), closes [#714](https://github.com/groupsky/ya-modbus/issues/714)
+
 ## [0.3.15](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-aspar-mod-16ro@0.3.14...@ya-modbus/driver-aspar-mod-16ro@0.3.15) (2026-12-23)
 
 **Note:** Version bump only for package @ya-modbus/driver-aspar-mod-16ro

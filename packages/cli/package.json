@@ -1,6 +1,6 @@
 {
   "name": "@ya-modbus/cli",
-  "version": "0.21.10",
+  "version": "0.21.11",
   "description": "CLI tool for testing and developing Modbus device drivers",
   "type": "module",
   "keywords": [
@@ -64,9 +64,9 @@
     "node": ">=22.12.0 <26.4.0"
   },
   "dependencies": {
-    "@ya-modbus/driver-loader": "^0.12.9",
-    "@ya-modbus/driver-types": "^0.10.2",
-    "@ya-modbus/transport": "^0.18.0",
+    "@ya-modbus/driver-loader": "^0.12.10",
+    "@ya-modbus/driver-types": "^0.10.3",
+    "@ya-modbus/transport": "^0.18.1",
     "chalk": "^6.0.1",
     "cli-table3": "^0.6.3",
     "commander": "^15.1.0",

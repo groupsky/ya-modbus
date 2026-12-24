@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.1.28](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-514@0.1.27...@ya-modbus/driver-or-we-514@0.1.28) (2026-12-24)
+
+### Bug Fixes
+
+* leave the build info of tsc out of the npm packages ([#935](https://github.com/groupsky/ya-modbus/issues/935)) ([960cb4a](https://github.com/groupsky/ya-modbus/commit/960cb4a5a114a31b5216955a7d7c31a8e3078f0d)), closes [#714](https://github.com/groupsky/ya-modbus/issues/714)
+
 ## [0.1.27](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-514@0.1.26...@ya-modbus/driver-or-we-514@0.1.27) (2026-12-23)
 
 **Note:** Version bump only for package @ya-modbus/driver-or-we-514
