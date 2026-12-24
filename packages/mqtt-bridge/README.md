@@ -425,15 +425,15 @@ A read that works on a later try is not a failed read, but each failed try can w
 
 ### Broker Down at Start
 
-The bridge does not retry its first connection to the broker. When the broker is down, or refuses the login, the CLI prints the error and exits with code 1, and `bridge.start()` rejects:
+The bridge does not retry its first connection to the broker. When the broker is down, refuses the login, or does not answer the login for 30 seconds, the CLI prints the error and exits with code 1, and `bridge.start()` rejects:
 
 ```
 Error: connect ECONNREFUSED 127.0.0.1:1883
 ```
 
-`mqtt.reconnectPeriod` applies only after a successful connection: when the connection is lost later, the bridge connects again by itself.
+`mqtt.reconnectPeriod` applies only after a successful connection: when the connection is lost later, the bridge connects again by itself. There is one exception: when the broker, or a proxy in front of it, takes the first connection and closes it without an answer, there is no error, and the bridge tries again every `reconnectPeriod`.
 
-When the bridge and the broker start at the same time, for example after a reboot, let a supervisor start the bridge again until the broker is there. Docker does it with `--restart unless-stopped`. The [systemd unit](./systemd/INSTALL.md) does it with `Restart=on-failure`: it waits 5 seconds between the starts, and gives up after 5 starts in 300 seconds. If the broker can take longer to start, raise `StartLimitBurst` in the unit, or set `StartLimitIntervalSec=0` for no limit.
+When the bridge and the broker start at the same time, for example after a reboot, let a supervisor start the bridge again until the broker is there. Docker does it with `--restart unless-stopped`. The [systemd unit](./systemd/INSTALL.md) does it with `Restart=on-failure`: it waits 5 seconds between the starts, and gives up after 5 starts within 300 seconds. With a broker that is down, that is after about half a minute. If the broker can take longer to start, raise `StartLimitBurst` in the unit, or set `StartLimitIntervalSec=0` for no limit.
 
 ### Loading Devices
 
