@@ -31,8 +31,8 @@ run_example() {
 
   cd "$example_dir"
 
-  # Install dependencies
-  if ! npm install --silent > /dev/null 2>&1; then
+  # Install dependencies. No lock file: it would be stale after each release of a linked package
+  if ! npm install --no-package-lock --silent > /dev/null 2>&1; then
     echo -e "${RED}✗ Failed to install dependencies${NC}"
     FAILED_EXAMPLES+=("$example_name (install)")
     cd "$SCRIPT_DIR"

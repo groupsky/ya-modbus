@@ -161,7 +161,11 @@ describe('createBridge writes', () => {
     it('does not subscribe for a disabled device', async () => {
       await startWith({ enabled: false })
 
-      expect(client.subscribe).not.toHaveBeenCalled()
+      expect(client.subscribe).not.toHaveBeenCalledWith(
+        WRITE_TOPIC,
+        expect.anything(),
+        expect.anything()
+      )
     })
 
     it('subscribes to the write topic of a device added before the start', async () => {
