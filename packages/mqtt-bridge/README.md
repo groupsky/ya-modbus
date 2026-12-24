@@ -594,14 +594,14 @@ Error: Invalid configuration: mqtt.url: URL must start with mqtt://, mqtts://, w
 
 All topics start with `topicPrefix` (default: `modbus`).
 
-| Topic                                 | Direction         | QoS              | Retained | Payload                                                            |
-| ------------------------------------- | ----------------- | ---------------- | -------- | ------------------------------------------------------------------ |
-| `{topicPrefix}/bridge/status`         | bridge publishes  | 0 (last-will: 1) | yes      | `online` or `offline`, see [Bridge Status](#bridge-status)         |
-| `{topicPrefix}/{deviceId}/data`       | bridge publishes  | 0                | no       | JSON, see [Data Messages](#data-messages)                          |
-| `{topicPrefix}/{deviceId}/status`     | bridge publishes  | 0                | yes      | JSON, see [Device States](#device-states)                          |
-| `{topicPrefix}/{deviceId}/stats`      | bridge publishes  | 0                | no       | JSON, only with `statsInterval`, see [Device Stats](#device-stats) |
-| `{topicPrefix}/{deviceId}/set`        | bridge subscribes | 0 (subscription) | ignored  | JSON, see [Writing Data Points](#writing-data-points)              |
-| `{topicPrefix}/{deviceId}/set/result` | bridge publishes  | 0                | no       | JSON, see [Writing Data Points](#writing-data-points)              |
+| Topic                                 | Direction                       | QoS              | Retained | Payload                                                            |
+| ------------------------------------- | ------------------------------- | ---------------- | -------- | ------------------------------------------------------------------ |
+| `{topicPrefix}/bridge/status`         | bridge publishes and subscribes | 0 (last-will: 1) | yes      | `online` or `offline`, see [Bridge Status](#bridge-status)         |
+| `{topicPrefix}/{deviceId}/data`       | bridge publishes                | 0                | no       | JSON, see [Data Messages](#data-messages)                          |
+| `{topicPrefix}/{deviceId}/status`     | bridge publishes                | 0                | yes      | JSON, see [Device States](#device-states)                          |
+| `{topicPrefix}/{deviceId}/stats`      | bridge publishes                | 0                | no       | JSON, only with `statsInterval`, see [Device Stats](#device-stats) |
+| `{topicPrefix}/{deviceId}/set`        | bridge subscribes               | 0 (subscription) | ignored  | JSON, see [Writing Data Points](#writing-data-points)              |
+| `{topicPrefix}/{deviceId}/set/result` | bridge publishes                | 0                | no       | JSON, see [Writing Data Points](#writing-data-points)              |
 
 The bridge uses no other topics.
 
@@ -635,6 +635,10 @@ The bridge publishes `online` or `offline` (plain text, not JSON) to `{topicPref
 - `offline` - when the connection is lost without a clean stop (crash, power loss, network down). The bridge registers this message as its MQTT last-will, and the broker publishes it (QoS 1, retained) when it notices the lost connection. This takes up to 1.5 times the MQTT keepalive (60 seconds by default), or less when the network connection closes.
 
 A stop closes the devices first, and then the MQTT connection. It does not wait for the broker without end. When the bridge is not connected, it closes the connection at once. When it is connected but the broker does not answer, it cuts the connection after 2 seconds. The broker then publishes the last-will, unless it already got the clean disconnect. A second `SIGINT` or `SIGTERM` ends the CLI at once with exit code 1, without a clean stop. The same signal again in the first 0.3 seconds counts as the same signal, because under `npx` one Ctrl-C can arrive twice.
+
+The bridge also subscribes to this topic. After a power loss, the broker can publish the last-will of the old connection when the bridge is already running again. When the bridge gets an `offline` while it is running, it publishes `online` again. A broker with access rules must let the bridge read this topic. If it does not, the bridge logs an error and works without the correction, but some brokers close the connection when a client subscribes to a topic that it must not read.
+
+Two bridges must not share one `topicPrefix`. They would write to the same status topic, and it would say `online` while one of them is stopped. Give each bridge its own `topicPrefix`.
 
 The retained device status (see [Device States](#device-states)) is the last state the bridge published. It stays on the broker after the bridge stops, so read it together with the bridge status: when the bridge is `offline`, the state of the devices is not known.
 
