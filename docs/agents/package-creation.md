@@ -74,13 +74,13 @@ Root configs have `esModuleInterop: true` which synthesizes default exports for 
 
 All packages require 95% coverage (branches, functions, lines, statements).
 
-See: packages/driver-xymd1/jest.config.cjs (coverageThreshold section) for required configuration.
+See: packages/driver-xymd1/jest.config.cjs (coverageThreshold section) for required configuration. It counts when Jest runs in the package folder. The root jest.config.js takes it out of the projects and checks its own threshold over all packages.
 
 ### Root Configuration Updates
 
 CRITICAL: When creating a new package, update these root files:
 
-1. **jest.config.js** - Add package to projects array (tests won't run from root otherwise)
+1. **jest.config.js** - Add the folder name to the packages array (tests won't run from root otherwise)
 2. **tsconfig.lint-base.json** - Add package to paths mapping (ESLint won't resolve imports)
 
 There is no root tsconfig.json: `lerna run` builds and typechecks each package with its own tsconfig files.
