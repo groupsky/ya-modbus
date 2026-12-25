@@ -219,9 +219,21 @@ const emulator = new ModbusEmulator({
 [VERBOSE] WRITE slave=1 func=0x06 addr=0x0005 count=1 values=[0x9ABC]
 [VERBOSE] WRITE slave=2 func=0x10 addr=0x0010 count=3 values=[0xAABB, 0xCCDD, 0xEEFF]
 [VERBOSE] IDENTIFY slave=1
+[VERBOSE] EXCEPTION slave=1 func=0x03 addr=0xFFFF count=2 code=0x03 (Illegal Data Value)
+[VERBOSE] EXCEPTION slave=9 func=0x03 addr=0x0000 count=2 code=0x0B (no device with this slave ID)
+[VERBOSE] IGNORED slave=2 func=0x03 addr=0x0000 count=2 (too soon after another slave)
 ```
 
 `IDENTIFY` is a Read Device Identification request (0x2B) to a device that has an `identification`.
+
+A request that cannot be served prints one line too:
+
+- `EXCEPTION`: the emulator answers with an exception (see [Exception Codes](#exception-codes)). A request to a slave ID that has no device prints this line also on RTU, where the client gets no answer.
+- `IGNORED`: the device does not answer because of `minGapAfterOtherSlave` (see [Pause after another slave](#pause-after-another-slave)).
+
+The line has no `addr` and `count` when the request is too short or its function code is not a read or a write of registers or coils.
+
+On the TCP and RTU transports some exceptions print no `EXCEPTION` line, because they do not come from the emulated device: the requests that `modbus-serial` answers itself, for example a function code that it does not handle (see [Supported Function Codes](#supported-function-codes)), and every exception 0x04. Coils are logged one by one (see [Known Limitations](#known-limitations)).
 
 On the TCP transport, a client connection that fails, for example because the client resets it, is logged as `[VERBOSE] ERROR TCP socket: read ECONNRESET`. The emulator keeps serving.
 

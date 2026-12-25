@@ -24,6 +24,15 @@ describe('VerboseLogger', () => {
       expect(consoleLogSpy).not.toHaveBeenCalled()
     })
 
+    test('does not log exceptions and ignored requests when disabled', () => {
+      const logger = new VerboseLogger(false)
+
+      logger.logException(1, Buffer.from([1, 0x03]), 0x01)
+      logger.logIgnored(1, Buffer.from([1, 0x03]))
+
+      expect(consoleLogSpy).not.toHaveBeenCalled()
+    })
+
     test('does not log an identification when disabled', () => {
       new VerboseLogger(false).logIdentify(1)
 

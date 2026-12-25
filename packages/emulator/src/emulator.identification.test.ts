@@ -124,7 +124,9 @@ describe.each(['tcp', 'rtu'] as const)('Read Device Identification on %s', (tran
 
   it('answers with exception 0x01 for a device without an identification', async () => {
     await expect(identify(3)).rejects.toMatchObject({ modbusCode: 0x01 })
-    expect(logSpy).not.toHaveBeenCalled()
+    expect(logSpy.mock.calls).toEqual([
+      ['[VERBOSE] EXCEPTION slave=3 func=0x2B code=0x01 (Illegal Function)'],
+    ])
   })
 
   it('treats a slave ID without a device like a read does', async () => {
@@ -132,13 +134,22 @@ describe.each(['tcp', 'rtu'] as const)('Read Device Identification on %s', (tran
 
     await expect(identify(NO_DEVICE)).rejects.toMatchObject(expected)
     await expect(client.readHoldingRegisters(0, 1)).rejects.toMatchObject(expected)
-    expect(logSpy).not.toHaveBeenCalled()
+    // Issue #310: also on RTU, where the client gets no answer
+    expect(logSpy.mock.calls).toEqual([
+      ['[VERBOSE] EXCEPTION slave=9 func=0x2B code=0x0B (no device with this slave ID)'],
+      [
+        '[VERBOSE] EXCEPTION slave=9 func=0x03 addr=0x0000 count=1 code=0x0B (no device with this slave ID)',
+      ],
+    ])
   })
 
   it('does not answer when the request comes too soon after another slave', async () => {
     await identify(2)
 
     await expect(identify(4)).rejects.toMatchObject({ errno: 'ETIMEDOUT' })
+    expect(logSpy).toHaveBeenLastCalledWith(
+      '[VERBOSE] IGNORED slave=4 func=0x2B (too soon after another slave)'
+    )
   })
 })
 
