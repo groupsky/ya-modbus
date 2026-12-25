@@ -311,7 +311,7 @@ describe('TcpTransport', () => {
     it('should reject stop() when closing the server fails after stop() during initialization', async () => {
       const { ServerTCP } = await import('modbus-serial')
       const server = createEmitterServer()
-      server.close.mockImplementation((cb) => cb(new Error('Failed to close server')))
+      server.close.mockImplementationOnce((cb) => cb(new Error('Failed to close server')))
       ;(ServerTCP as any).mockImplementationOnce(() => server)
 
       const testTransport = new TcpTransport({ host: 'localhost', port: 8502 })
@@ -321,6 +321,10 @@ describe('TcpTransport', () => {
 
       expect(start.status).toBe('rejected')
       expect(stop).toEqual({ status: 'rejected', reason: new Error('Failed to close server') })
+
+      // The server still holds the port, so the next stop() tries again
+      await expect(testTransport.stop()).resolves.toBeUndefined()
+      expect(server.close).toHaveBeenCalledTimes(2)
     })
 
     it('should reject start() and remove listeners on port binding error', async () => {
@@ -392,11 +396,20 @@ describe('TcpTransport', () => {
       const testTransport = new TcpTransport({ host: 'localhost', port: 502 })
       await testTransport.start()
 
-      await expect(testTransport.stop()).rejects.toThrow('Failed to close server')
+      // Issue #272: both of two calls at the same time reject
+      const failed = { status: 'rejected', reason: new Error('Failed to close server') }
+      await expect(
+        Promise.allSettled([testTransport.stop(), testTransport.stop()])
+      ).resolves.toEqual([failed, failed])
+      expect(server.close).toHaveBeenCalledTimes(1)
 
       // The server is still running, so it keeps its error listeners
       expect(server.listenerCount('serverError')).toBe(1)
       expect(server.listenerCount('socketError')).toBe(1)
+
+      // A later stop() tries again
+      server.close.mockImplementation((cb) => cb(null))
+      await expect(testTransport.stop()).resolves.toBeUndefined()
     })
 
     describe('errors after start() succeeded', () => {

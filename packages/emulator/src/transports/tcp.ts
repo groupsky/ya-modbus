@@ -75,8 +75,7 @@ function closeWhenInitialized(server: ServerTCP): Promise<void> {
 /**
  * Every start() creates a new ServerTCP and never reuses an earlier one, so listeners added
  * to it cannot pile up across start/stop cycles. stop() forgets the server once it is closed.
- * The server of a start() that stop() cancelled is forgotten at once, and stop() waits until
- * it is closed (see closeWhenInitialized).
+ * stop() during start() waits until the port is released (see closeWhenInitialized).
  *
  * start() and stop() remove the 'initialized' listener they added. The 'serverError' and
  * 'socketError' listeners stay on a running server until it is closed, and the server keeps
@@ -94,6 +93,7 @@ export class TcpTransport extends BaseTransport {
   private initReject?: (reason: Error) => void
   private initTimeout?: NodeJS.Timeout
   private port?: number
+  private stopping?: Promise<void>
 
   constructor(
     config: TcpTransportConfig,
@@ -104,6 +104,10 @@ export class TcpTransport extends BaseTransport {
   }
 
   async start(): Promise<void> {
+    if (this.stopping) {
+      throw new Error('Transport is stopping')
+    }
+
     if (this.started) {
       throw new Error('Transport already started')
     }
@@ -177,59 +181,55 @@ export class TcpTransport extends BaseTransport {
     })
   }
 
-  async stop(): Promise<void> {
-    // Clear initialization timeout if pending
-    if (this.initTimeout) {
-      clearTimeout(this.initTimeout)
-      delete this.initTimeout
+  /**
+   * Closes the server. A call while an earlier one is still pending returns the promise of that
+   * call. When closing fails, the transport stays started, so a later stop() tries again.
+   */
+  stop(): Promise<void> {
+    if (!this.server) {
+      return Promise.resolve()
     }
+    this.stopping ??= this.closeServer(this.server).finally(() => {
+      delete this.stopping
+    })
+    return this.stopping
+  }
+
+  private async closeServer(server: ServerTCP): Promise<void> {
+    if (this.started) {
+      await new Promise<void>((resolve, reject) => {
+        server.close((err) => (err ? reject(err) : resolve()))
+      })
+      // A running server keeps its error listeners until it is closed
+      removeListeners(server, ...ERROR_EVENTS)
+    } else {
+      this.cancelStart(server)
+      // The server of a start() that is still pending is binding the port (issue #545)
+      try {
+        await closeWhenInitialized(server)
+      } catch (err) {
+        // The server listens and could not be closed
+        this.started = true
+        this.port = boundPort(server, this.config.port)
+        throw err
+      }
+    }
+
+    this.started = false
+    delete this.server
+    delete this.port
+  }
+
+  private cancelStart(server: ServerTCP): void {
+    clearTimeout(this.initTimeout)
+    delete this.initTimeout
 
     // Clean up event listeners FIRST to prevent race condition (issue #294)
     // This ensures 'initialized' can't fire after we reject the Promise
-    if (this.server) {
-      removeListeners(this.server, 'initialized')
-      // A running server keeps its error listeners until it is closed
-      if (!this.started) {
-        removeListeners(this.server, ...ERROR_EVENTS)
-      }
-    }
+    removeListeners(server, 'initialized', ...ERROR_EVENTS)
 
-    // If initialization is pending, reject it
-    if (this.initReject) {
-      this.initReject(new Error('Transport stopped during initialization'))
-      delete this.initReject
-    }
-
-    if (!this.server) {
-      return
-    }
-
-    // The server of a start() that is still pending is binding the port (issue #545)
-    if (!this.started) {
-      const pendingServer = this.server
-      delete this.server
-      return closeWhenInitialized(pendingServer)
-    }
-
-    return new Promise<void>((resolve, reject) => {
-      const server = this.server
-      if (!server) {
-        resolve()
-        return
-      }
-
-      server.close((err) => {
-        if (err) {
-          reject(err)
-        } else {
-          removeListeners(server, ...ERROR_EVENTS)
-          this.started = false
-          delete this.server
-          delete this.port
-          resolve()
-        }
-      })
-    })
+    this.initReject?.(new Error('Transport stopped during initialization'))
+    delete this.initReject
   }
 
   /**

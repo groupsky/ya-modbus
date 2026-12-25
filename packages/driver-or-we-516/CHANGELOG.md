@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.2.54](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-516@0.2.53...@ya-modbus/driver-or-we-516@0.2.54) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-or-we-516
+
+## [0.2.53](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-516@0.2.52...@ya-modbus/driver-or-we-516@0.2.53) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-or-we-516
+
 ## [0.2.52](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-516@0.2.51...@ya-modbus/driver-or-we-516@0.2.52) (2026-12-25)
 
 **Note:** Version bump only for package @ya-modbus/driver-or-we-516
