@@ -23,4 +23,8 @@ describe('driver-sdk exports', () => {
     expect(driverSdk.formatRangeError).toBeDefined()
     expect(driverSdk.formatEnumError).toBeDefined()
   })
+
+  it('should export the block read', () => {
+    expect(driverSdk.readBlocks).toBeDefined()
+  })
 })
