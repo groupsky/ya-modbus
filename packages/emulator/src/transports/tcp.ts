@@ -117,12 +117,13 @@ export class TcpTransport extends BaseTransport {
       throw new Error('Transport already starting')
     }
 
+    const { host } = this.config
     const serviceVector = createServiceVector(() => this.requestHandler)
 
     // ServerTCP uses `options.port || 502`, so port 0 would become 502. The string '0' passes that
     // check, and net.Server.listen() takes it as port 0: the system picks a free port.
     const options = {
-      host: this.config.host,
+      host,
       port: (this.config.port === 0 ? '0' : this.config.port) as number,
       unitID: 255, // Listen to all unit IDs
     }
@@ -143,7 +144,9 @@ export class TcpTransport extends BaseTransport {
         delete this.initTimeout
         removeListeners(server, 'initialized', ...ERROR_EVENTS)
         delete this.server
-        reject(new Error('TCP server initialization timeout after 10s'))
+        reject(
+          new Error(`TCP server initialization timeout after 10s (${host}:${this.config.port})`)
+        )
       }, INIT_TIMEOUT_MS)
 
       server.on('initialized', () => {
@@ -171,7 +174,7 @@ export class TcpTransport extends BaseTransport {
           delete this.server
           reject(err)
         } else {
-          console.error('TCP transport error:', err)
+          console.error(`TCP transport error on ${host}:${this.port}:`, err)
         }
       })
       emitter.on('socketError', (err: Error) => this.logger?.logError('TCP socket', err))
