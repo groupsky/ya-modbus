@@ -20,14 +20,64 @@ export interface RtuTransportConfig {
   lock?: boolean
 }
 
+const OPEN_TIMEOUT_MS = 10000
+
+/**
+ * Close a server. A port that is closed already counts as closed: serialport closes the port by
+ * itself when the adapter is unplugged, and it also gives the port up when closing it fails.
+ * ServerSerial.close() would fail with 'Port is not open' then, on every call.
+ */
+function closePort(server: ServerSerial): Promise<void> {
+  const { getPort } = server as unknown as { getPort?: () => { isOpen: boolean } }
+  if (getPort?.call(server).isOpen === false) {
+    return Promise.resolve()
+  }
+  return new Promise<void>((resolve, reject) => {
+    server.close((err) => (err ? reject(err) : resolve()))
+  })
+}
+
+/**
+ * Close a server whose start() was cancelled by stop().
+ *
+ * A serial port that is still opening cannot be closed. So the server is closed once its port
+ * is open, and the returned promise resolves when the port is released (issue #297). It also
+ * resolves when the port fails to open, and after a timeout, so that a port which never answers
+ * cannot block stop() for longer. A port that opens after the timeout is still closed.
+ */
+function closeWhenOpened(server: ServerSerial, opened: Promise<boolean>): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    let timedOut = false
+    const timeout = setTimeout(() => {
+      timedOut = true
+      resolve()
+    }, OPEN_TIMEOUT_MS)
+
+    opened
+      .then((isOpen) => {
+        clearTimeout(timeout)
+        return isOpen ? closePort(server) : undefined
+      })
+      .catch((err: unknown) => {
+        if (timedOut) {
+          // stop() has resolved already, so nothing else reports that the port stays open
+          console.error('RTU transport error:', err)
+        }
+        throw err
+      })
+      .then(resolve, reject)
+  })
+}
+
 /**
  * Every start() creates a new ServerSerial and never reuses an earlier one, so listeners added
  * to it cannot pile up across start/stop cycles. stop() forgets the server once it is closed.
+ * stop() during start() waits until the port is released (see closeWhenOpened).
  *
- * start() and stop() remove the 'error' listener they added. The listeners that modbus-serial
- * registers on the serial port and its parser stream are not reachable from here, and its
- * close() removes only the 'data' listener. They are released together with the server once
- * nothing references it. Reusing a server instance would also require removing them
+ * stop() and a failed start() remove the 'error' listener that start() added. The listeners that
+ * modbus-serial registers on the serial port and its parser stream are not reachable from here,
+ * and its close() removes only the 'data' listener. They are released together with the server
+ * once nothing references it. Reusing a server instance would also require removing them
  * (see #253).
  */
 export class RtuTransport extends BaseTransport {
@@ -36,6 +86,9 @@ export class RtuTransport extends BaseTransport {
   private server?: ServerSerial
   private started = false
   private initReject?: (reason: Error) => void
+  // Tells whether the port of the last start() opened. Pending while the port is opening.
+  private opened: Promise<boolean> = Promise.resolve(false)
+  private stopping?: Promise<void>
 
   constructor(config: RtuTransportConfig) {
     super()
@@ -43,6 +96,10 @@ export class RtuTransport extends BaseTransport {
   }
 
   async start(): Promise<void> {
+    if (this.stopping) {
+      throw new Error('Transport is stopping')
+    }
+
     if (this.started) {
       throw new Error('Transport already started')
     }
@@ -70,6 +127,9 @@ export class RtuTransport extends BaseTransport {
       }).filter(([, value]) => value !== undefined)
     ) as unknown as ConstructorParameters<typeof ServerSerial>[1]
 
+    let reportOpened!: (isOpen: boolean) => void
+    this.opened = new Promise<boolean>((resolve) => (reportOpened = resolve))
+
     // Create and start server
     return new Promise<void>((resolve, reject) => {
       const server = new ServerSerial(
@@ -77,16 +137,10 @@ export class RtuTransport extends BaseTransport {
         {
           ...options,
           openCallback: (err: Error | null) => {
-            if (this.server !== server) {
-              // stop() cancelled this start() while the port was opening (issue #297).
-              // Close a port that opened anyway, otherwise it stays open and locked.
-              if (!err) {
-                server.close((closeErr) => {
-                  if (closeErr) {
-                    console.error('RTU transport error:', closeErr)
-                  }
-                })
-              }
+            reportOpened(!err)
+            // stop() cancelled this start() while the port was opening, and closes the port
+            // (issue #297)
+            if (this.initReject !== reject) {
               return
             }
 
@@ -94,6 +148,7 @@ export class RtuTransport extends BaseTransport {
             if (err) {
               // Clean up error listener to prevent memory leak (issue #280)
               EventEmitter.prototype.removeAllListeners.call(server, 'error')
+              delete this.server
               reject(err)
             } else {
               this.started = true
@@ -118,46 +173,41 @@ export class RtuTransport extends BaseTransport {
     })
   }
 
-  async stop(): Promise<void> {
+  /**
+   * Closes the server. A call while an earlier one is still pending returns the promise of that
+   * call. When closing fails, the transport stays started, so a later stop() tries again.
+   */
+  stop(): Promise<void> {
+    if (!this.server) {
+      return Promise.resolve()
+    }
+    this.stopping ??= this.closeServer(this.server).finally(() => {
+      delete this.stopping
+    })
+    return this.stopping
+  }
+
+  private async closeServer(server: ServerSerial): Promise<void> {
+    if (this.started) {
+      await closePort(server)
+    } else {
+      // If initialization is pending, reject it (issue #297)
+      this.initReject?.(new Error('Transport stopped during initialization'))
+      delete this.initReject
+      try {
+        await closeWhenOpened(server, this.opened)
+      } catch (err) {
+        // The port is open and could not be closed
+        this.started = true
+        throw err
+      }
+    }
+
     // Clean up event listeners to prevent memory leaks (issue #253)
     // Use EventEmitter.prototype since modbus-serial doesn't expose these methods in types
-    if (this.server) {
-      EventEmitter.prototype.removeAllListeners.call(this.server, 'error')
-    }
-
-    // If initialization is pending, reject it (issue #297)
-    if (this.initReject) {
-      this.initReject(new Error('Transport stopped during initialization'))
-      delete this.initReject
-    }
-
-    if (!this.server) {
-      return
-    }
-
-    // The port of a server that has not started is not closed here. Forgetting the server
-    // makes openCallback close the port if it opens later.
-    if (!this.started) {
-      delete this.server
-      return
-    }
-
-    return new Promise<void>((resolve, reject) => {
-      if (!this.server) {
-        resolve()
-        return
-      }
-
-      this.server.close((err) => {
-        if (err) {
-          reject(err)
-        } else {
-          this.started = false
-          delete this.server
-          resolve()
-        }
-      })
-    })
+    EventEmitter.prototype.removeAllListeners.call(server, 'error')
+    this.started = false
+    delete this.server
   }
 
   send(_slaveId: number, _response: Buffer): Promise<void> {
