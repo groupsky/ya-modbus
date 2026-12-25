@@ -22,8 +22,11 @@ describe('Write Command', () => {
   let mockCreateDriver: jest.MockedFunction<any>
   let consoleLogSpy: jest.SpyInstance
   let consoleWarnSpy: jest.SpyInstance
+  let consoleErrorSpy: jest.SpyInstance
 
   beforeEach(() => {
+    process.exitCode = undefined
+    consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation()
     consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation()
     jest.clearAllMocks()
 
@@ -92,6 +95,8 @@ describe('Write Command', () => {
   })
 
   afterEach(() => {
+    process.exitCode = undefined
+    consoleErrorSpy.mockRestore()
     consoleWarnSpy.mockRestore()
     consoleLogSpy.mockRestore()
   })
@@ -216,9 +221,11 @@ describe('Write Command', () => {
     expect(mockDriver.readDataPoint).toHaveBeenCalledWith('setpoint')
 
     expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('Verification: OK'))
+    expect(consoleErrorSpy).not.toHaveBeenCalled()
+    expect(process.exitCode).toBeUndefined()
   })
 
-  test('should warn if verification fails', async () => {
+  test('should fail if the value read back is different', async () => {
     const options = {
       port: '/dev/ttyUSB0',
       slaveId: 1,
@@ -237,7 +244,9 @@ describe('Write Command', () => {
 
     await writeCommand(options)
 
-    expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('MISMATCH'))
+    expect(consoleErrorSpy).toHaveBeenCalledWith(expect.stringContaining('MISMATCH'))
+    expect(consoleLogSpy).not.toHaveBeenCalledWith(expect.stringContaining('MISMATCH'))
+    expect(process.exitCode).toBe(1)
   })
 
   test('should write boolean values', async () => {
@@ -567,6 +576,8 @@ describe('Write Command', () => {
     expect(consoleLogSpy).toHaveBeenCalledWith(
       expect.stringContaining('Cannot verify write-only data point')
     )
+    expect(consoleErrorSpy).not.toHaveBeenCalled()
+    expect(process.exitCode).toBeUndefined()
   })
 
   test('should handle verification read error', async () => {
@@ -584,9 +595,10 @@ describe('Write Command', () => {
 
     await writeCommand(options)
 
-    expect(consoleLogSpy).toHaveBeenCalledWith(
+    expect(consoleErrorSpy).toHaveBeenCalledWith(
       expect.stringContaining('Verification failed: Verification read failed')
     )
+    expect(process.exitCode).toBe(1)
   })
 
   test('should handle unknown data point type in parseValue', async () => {
@@ -749,6 +761,8 @@ describe('Write Command', () => {
     await writeCommand(options)
 
     expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('Verification: OK'))
+    expect(consoleErrorSpy).not.toHaveBeenCalled()
+    expect(process.exitCode).toBeUndefined()
   })
 
   test('should verify float values with relative error tolerance for large values', async () => {
@@ -779,6 +793,8 @@ describe('Write Command', () => {
     await writeCommand(options)
 
     expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('Verification: OK'))
+    expect(consoleErrorSpy).not.toHaveBeenCalled()
+    expect(process.exitCode).toBeUndefined()
   })
 
   test('should detect verification mismatch for float values with large relative error', async () => {
@@ -797,7 +813,9 @@ describe('Write Command', () => {
 
     await writeCommand(options)
 
-    expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('MISMATCH'))
+    expect(consoleErrorSpy).toHaveBeenCalledWith(expect.stringContaining('MISMATCH'))
+    expect(consoleLogSpy).not.toHaveBeenCalledWith(expect.stringContaining('MISMATCH'))
+    expect(process.exitCode).toBe(1)
   })
 
   test('should verify float values near zero with absolute error tolerance', async () => {
@@ -817,6 +835,8 @@ describe('Write Command', () => {
     await writeCommand(options)
 
     expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('Verification: OK'))
+    expect(consoleErrorSpy).not.toHaveBeenCalled()
+    expect(process.exitCode).toBeUndefined()
   })
 
   test('should handle write-only data point in confirmation flow (no current value)', async () => {
@@ -870,6 +890,8 @@ describe('Write Command', () => {
     await writeCommand(options)
 
     expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('Verification: OK'))
+    expect(consoleErrorSpy).not.toHaveBeenCalled()
+    expect(process.exitCode).toBeUndefined()
     expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('read back 10'))
   })
 
@@ -888,9 +910,11 @@ describe('Write Command', () => {
 
     await writeCommand(options)
 
-    expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('MISMATCH'))
-    expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('expected 10'))
-    expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('got 15'))
+    expect(consoleErrorSpy).toHaveBeenCalledWith(expect.stringContaining('MISMATCH'))
+    expect(consoleLogSpy).not.toHaveBeenCalledWith(expect.stringContaining('MISMATCH'))
+    expect(process.exitCode).toBe(1)
+    expect(consoleErrorSpy).toHaveBeenCalledWith(expect.stringContaining('expected 10'))
+    expect(consoleErrorSpy).toHaveBeenCalledWith(expect.stringContaining('got 15'))
   })
 
   test('should reject both --port and --host before loading the driver or connecting', async () => {
