@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.17.12](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.17.11...@ya-modbus/emulator@0.17.12) (2026-12-25)
+
+### Bug Fixes
+
+* **emulator:** name the host and port in the TCP errors ([#961](https://github.com/groupsky/ya-modbus/issues/961)) ([4156910](https://github.com/groupsky/ya-modbus/commit/4156910dc852a026152da054d22bb2a606a6f8e5)), closes [#276](https://github.com/groupsky/ya-modbus/issues/276)
+
 ## [0.17.11](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.17.10...@ya-modbus/emulator@0.17.11) (2026-12-25)
 
 ### Bug Fixes
