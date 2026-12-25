@@ -142,40 +142,42 @@ export async function runProfileScan(options: ProfileScanOptions): Promise<void>
       })
     }
 
-    if (isTable) {
-      console.log('\n')
-      console.log('Scan complete!')
-      console.log()
-      console.log(formatSummary(results))
-    } else {
-      const report = REPORT_FORMATTERS[format](results, {
-        type: types.length === 1 ? (types[0] as RegisterType) : types,
-        startAddress,
-        endAddress,
-        batchSize: batchSize ?? DEFAULT_BATCH_SIZE,
-        port: port ?? '',
-      })
-
-      if (outputFile === undefined) {
-        console.log(report)
+    // An error in one of the two outputs must not cost the other one
+    try {
+      if (isTable) {
+        console.log('\n')
+        console.log('Scan complete!')
+        console.log()
+        console.log(formatSummary(results))
       } else {
-        await writeReportFile(outputFile, report)
-        const failed = results.filter((result) => !result.success).length
+        const report = REPORT_FORMATTERS[format](results, {
+          type: types.length === 1 ? (types[0] as RegisterType) : types,
+          startAddress,
+          endAddress,
+          batchSize: batchSize ?? DEFAULT_BATCH_SIZE,
+          port: port ?? '',
+        })
+
+        if (outputFile === undefined) {
+          console.log(report)
+        } else {
+          await writeReportFile(outputFile, report)
+          const failed = results.filter((result) => !result.success).length
+          console.error(
+            `Wrote ${results.length} ${types.some(isBitType) ? describeTypes(types) : 'registers'} (${results.length - failed} ok, ${failed} failed) to ${outputFile}`
+          )
+        }
+      }
+    } finally {
+      if (emulatorConfig !== undefined) {
+        const { file, slaveId } = emulatorConfig
+        const count = await writeEmulatorConfig(file, results, slaveId)
+        const left = results.length - count
         console.error(
-          `Wrote ${results.length} ${types.some(isBitType) ? describeTypes(types) : 'registers'} (${results.length - failed} ok, ${failed} failed) to ${outputFile}`
+          `Wrote an emulator config with ${count} values to ${file}` +
+            (left > 0 ? `. ${left} could not be read and are left out: the emulator answers 0` : '')
         )
       }
-    }
-
-    if (emulatorConfig !== undefined) {
-      // After the result, so that an error here does not cost it
-      const { file, slaveId } = emulatorConfig
-      const count = await writeEmulatorConfig(file, results, slaveId)
-      const left = results.length - count
-      console.error(
-        `Wrote an emulator config with ${count} values to ${file}` +
-          (left > 0 ? `. ${left} could not be read and are left out: the emulator answers 0` : '')
-      )
     }
   } finally {
     await transport.close()

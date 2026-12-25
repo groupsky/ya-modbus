@@ -4,8 +4,6 @@
  * CLI program for device profiler
  */
 
-import { resolve } from 'node:path'
-
 import { getCallerPackageInfo } from '@ya-modbus/driver-loader'
 import type { DataBits, Parity, StopBits } from '@ya-modbus/driver-types'
 import { createTransport } from '@ya-modbus/transport'
@@ -14,7 +12,7 @@ import { Command, Option } from 'commander'
 import { runProfileScan } from './cli.js'
 import { MAX_PORT, MIN_PORT } from './constants.js'
 import { assertEmulatorConfigName } from './emulator-config.js'
-import { assertOutputWritable } from './output-file.js'
+import { assertOutputWritable, isSameFile } from './output-file.js'
 import { OUTPUT_FORMATS, resolveOutput, type OutputFormat } from './output-format.js'
 import { RegisterType } from './read-tester.js'
 import { parseInteger, validateOptions } from './validation.js'
@@ -87,10 +85,10 @@ program
       }
       if (options.emulatorConfig !== undefined) {
         assertEmulatorConfigName(options.emulatorConfig)
-        if (output.file !== undefined && resolve(output.file) === resolve(options.emulatorConfig)) {
+        await assertOutputWritable(options.emulatorConfig)
+        if (output.file !== undefined && (await isSameFile(output.file, options.emulatorConfig))) {
           throw new Error('--output and --emulator-config must be two different files')
         }
-        await assertOutputWritable(options.emulatorConfig)
       }
 
       let transport: Awaited<ReturnType<typeof createTransport>>

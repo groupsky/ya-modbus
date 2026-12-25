@@ -3,7 +3,6 @@
  */
 
 import { writeFile } from 'node:fs/promises'
-import { extname } from 'node:path'
 
 import { dump } from 'js-yaml'
 
@@ -11,8 +10,8 @@ import { RegisterType } from './read-tester.js'
 import type { ScanResult } from './register-scanner.js'
 import { decodeValue } from './register-value.js'
 
-/** File name extensions that the emulator can read */
-const EXTENSIONS = ['.yaml', '.yml', '.json']
+/** File names that the emulator can read. It does not know the extensions in capital letters. */
+const FILE_NAME = /\.(yaml|yml|json)$/
 
 /** Where the emulator listens. A loopback address and a port that needs no root rights. */
 const TRANSPORT = { type: 'tcp', host: '127.0.0.1', port: 5020 }
@@ -35,8 +34,7 @@ const HEADER = `# Config for ya-modbus-emulator, made from a scan with ya-modbus
  * @throws Error if the extension is not .yaml, .yml or .json
  */
 export function assertEmulatorConfigName(file: string): void {
-  // The emulator compares the extension in lower case only
-  if (!EXTENSIONS.includes(extname(file))) {
+  if (!FILE_NAME.test(file)) {
     throw new Error(
       `The emulator cannot read a config file named "${file}". Use a .yaml, .yml or .json file name`
     )
@@ -84,7 +82,7 @@ export async function writeEmulatorConfig(
   }
 
   const config = buildEmulatorConfig(results, slaveId)
-  const text = extname(file) === '.json' ? `${JSON.stringify(config, null, 2)}\n` : toYaml(config)
+  const text = file.endsWith('.json') ? `${JSON.stringify(config, null, 2)}\n` : toYaml(config)
   try {
     await writeFile(file, text)
   } catch (error) {

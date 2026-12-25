@@ -68,7 +68,10 @@ describe('scan of an emulated device', () => {
     sockets = []
     refuse = () => undefined
     log = jest.spyOn(console, 'log').mockImplementation()
-    jest.spyOn(process.stdout, 'write').mockImplementation(() => true)
+    jest.spyOn(process.stdout, 'write').mockImplementation(((_text: string, done?: () => void) => {
+      done?.()
+      return true
+    }) as typeof process.stdout.write)
 
     emulator = new ModbusEmulator({ transport: 'tcp', host: HOST, port: 0 })
     emulator.addDevice({ slaveId: 1, registers: REGISTERS })
@@ -345,6 +348,27 @@ devices:
         expect(consoleError).toHaveBeenCalledWith(
           'Error:',
           expect.stringContaining(`Cannot write to ${file}: ENOENT`)
+        )
+        expect(process.exit).toHaveBeenCalledWith(1)
+      })
+
+      it('writes the config also when the --output file cannot be written', async () => {
+        const outputDirectory = await mkdtemp(join(directory, 'output-'))
+        const output = join(outputDirectory, 'scan.json')
+        const file = join(directory, 'device.json')
+        refuse = () => {
+          rmSync(outputDirectory, { recursive: true, force: true })
+          return undefined
+        }
+
+        await profile(`--type coil --end 1 --output ${output} --emulator-config ${file}`)
+
+        expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject({
+          devices: [{ registers: { coils: { 0: true, 1: false } } }],
+        })
+        expect(consoleError).toHaveBeenCalledWith(
+          'Error:',
+          expect.stringContaining(`Cannot write to ${output}: ENOENT`)
         )
         expect(process.exit).toHaveBeenCalledWith(1)
       })

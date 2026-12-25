@@ -369,6 +369,8 @@ Scan the real device once with `--emulator-config`. The profiler writes the valu
      --type holding input --start 0 --end 100 --emulator-config device.yaml
    ```
 
+   Add `--baud`, `--parity` and the other serial settings of your device when they are not the defaults.
+
    The result is printed as usual, or written to the `--output` file. The config file is one more file, and its extension must be `.yaml`, `.yml` or `.json`. An existing file is overwritten.
 
 2. Start the emulator with the file. It listens on `127.0.0.1`, TCP port 5020:
@@ -377,14 +379,19 @@ Scan the real device once with `--emulator-config`. The profiler writes the valu
    npx ya-modbus-emulator --config device.yaml
    ```
 
-3. Read the emulated device with the driver, in a second terminal:
+3. Read the emulated device with the driver, in a second terminal. In the directory of your own driver (build it first):
 
    ```bash
+   npx ya-modbus read --host 127.0.0.1 --tcp-port 5020 --slave-id 1 --all
+   ```
+
+   With a driver from npm, install it together with the command line tool:
+
+   ```bash
+   npm install ya-modbus @ya-modbus/driver-ex9em
    npx ya-modbus read --host 127.0.0.1 --tcp-port 5020 --slave-id 1 \
      --driver @ya-modbus/driver-ex9em --all
    ```
-
-   In the directory of your own driver, leave out `--driver`.
 
 The file looks like this:
 
