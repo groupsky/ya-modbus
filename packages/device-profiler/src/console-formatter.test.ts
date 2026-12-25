@@ -38,6 +38,10 @@ describe('formatProgress', () => {
     expect(output).toContain('0%')
   })
 
+  it('should not show 100% before the last register', () => {
+    expect(formatProgress(65535, 65536)).toBe('Progress: 65535/65536 (99%)')
+  })
+
   it('should show no time without the elapsed time', () => {
     expect(formatProgress(120, 1000)).toBe('Progress: 120/1000 (12%)')
   })

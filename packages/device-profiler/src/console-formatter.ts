@@ -43,7 +43,9 @@ function formatDuration(seconds: number): string {
  * @returns Formatted progress string
  */
 export function formatProgress(current: number, total: number, elapsedMs?: number): string {
-  const percentage = total > 0 ? Math.round((current / total) * 100) : 0
+  const rounded = total > 0 ? Math.round((current / total) * 100) : 0
+  // 100% means that the scan is done
+  const percentage = current < total ? Math.min(rounded, 99) : rounded
   const progress = `Progress: ${current}/${total} (${percentage}%)`
   if (elapsedMs === undefined) return progress
 
