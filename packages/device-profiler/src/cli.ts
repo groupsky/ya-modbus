@@ -142,8 +142,7 @@ export async function runProfileScan(options: ProfileScanOptions): Promise<void>
       })
     }
 
-    // An error in one of the two outputs must not cost the other one
-    try {
+    const writeResult = async (): Promise<void> => {
       if (isTable) {
         console.log('\n')
         console.log('Scan complete!')
@@ -168,17 +167,30 @@ export async function runProfileScan(options: ProfileScanOptions): Promise<void>
           )
         }
       }
-    } finally {
-      if (emulatorConfig !== undefined) {
-        const { file, slaveId } = emulatorConfig
-        const count = await writeEmulatorConfig(file, results, slaveId)
-        const left = results.length - count
-        console.error(
-          `Wrote an emulator config with ${count} values to ${file}` +
-            (left > 0 ? `. ${left} could not be read and are left out: the emulator answers 0` : '')
-        )
-      }
     }
+
+    const recordValues = async (): Promise<void> => {
+      if (emulatorConfig === undefined) return
+      // The caller exits right after an error. Wait until the printed result reached a slow pipe.
+      await new Promise<void>((resolve) => process.stdout.write('', () => resolve()))
+      const { file, slaveId } = emulatorConfig
+      const count = await writeEmulatorConfig(file, results, slaveId)
+      const left = results.length - count
+      console.error(
+        `Wrote an emulator config with ${count} values to ${file}` +
+          (left > 0 ? `. ${left} could not be read and are left out: the emulator answers 0` : '')
+      )
+    }
+
+    // An error in one of the two outputs must not cost the other one
+    const errors: Error[] = []
+    for (const write of [writeResult, recordValues]) {
+      await write().catch((error: Error) => errors.push(error))
+    }
+    if (errors.length > 1) {
+      throw new AggregateError(errors, errors.map(({ message }) => message).join('\n'))
+    }
+    if (errors[0]) throw errors[0]
   } finally {
     await transport.close()
   }

@@ -352,6 +352,45 @@ devices:
         expect(process.exit).toHaveBeenCalledWith(1)
       })
 
+      // The process exits after the error, and what is still on its way to a pipe is lost
+      it('waits until the result is printed before it gives the error', async () => {
+        const events: string[] = []
+        const slowPipe = ((_text: string, done?: () => void) => {
+          if (done) {
+            setTimeout(() => {
+              events.push('printed')
+              done()
+            }, 50)
+          }
+          return false
+        }) as typeof process.stdout.write
+        jest.mocked(process.stdout.write).mockImplementation(slowPipe)
+        jest.mocked(process.exit).mockImplementation((() => events.push('exit')) as () => never)
+        refuse = () => ILLEGAL_FUNCTION
+
+        await scan(`--type coil --end 0 --emulator-config ${join(directory, 'device.yaml')}`)
+
+        expect(events).toEqual(['printed', 'exit'])
+      })
+
+      it('gives both errors when both files cannot be written', async () => {
+        const outputDirectory = await mkdtemp(join(directory, 'output-'))
+        const [output, file] = ['scan.json', 'device.json'].map((name) =>
+          join(outputDirectory, name)
+        ) as [string, string]
+        refuse = () => {
+          rmSync(outputDirectory, { recursive: true, force: true })
+          return undefined
+        }
+
+        await profile(`--type coil --end 1 --output ${output} --emulator-config ${file}`)
+
+        const message = String(consoleError.mock.calls[0]?.[1])
+        expect(message).toContain(`Cannot write to ${output}: ENOENT`)
+        expect(message).toContain(`Cannot write to ${file}: ENOENT`)
+        expect(process.exit).toHaveBeenCalledWith(1)
+      })
+
       it('writes the config also when the --output file cannot be written', async () => {
         const outputDirectory = await mkdtemp(join(directory, 'output-'))
         const output = join(outputDirectory, 'scan.json')
