@@ -629,6 +629,26 @@ describe('runProfileScan', () => {
       expect(mockConsoleError).toHaveBeenCalledWith(`Wrote 2 registers (1 ok, 1 failed) to ${file}`)
     })
 
+    it.each([
+      { type: RegisterType.Coil, summary: 'Wrote 2 coils (2 ok, 0 failed)' },
+      { type: RegisterType.Discrete, summary: 'Wrote 2 discrete inputs (2 ok, 0 failed)' },
+    ])('should name type $type in the summary', async ({ type, summary }) => {
+      const file = join(directory, 'scan.json')
+      const read = jest.fn().mockResolvedValue(Buffer.from([0x01]))
+      const transport = { ...createTransport(read), readCoils: read, readDiscreteInputs: read }
+
+      await runProfileScan({
+        transport,
+        type,
+        startAddress: 0,
+        endAddress: 1,
+        format: 'json',
+        outputFile: file,
+      })
+
+      expect(mockConsoleError).toHaveBeenCalledWith(`${summary} to ${file}`)
+    })
+
     describe('when the file cannot be written after the scan', () => {
       let stdout: string[]
       let missingDirectoryFile: string

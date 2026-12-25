@@ -2,11 +2,11 @@
  * Register scanner with batch reading and automatic fallback
  */
 
-import type { Transport } from '@ya-modbus/driver-types'
 import type { ErrorType } from '@ya-modbus/transport'
 
-import { BYTES_PER_REGISTER, DEFAULT_BATCH_SIZE, MIN_BATCH_SIZE } from './constants.js'
-import { testRead, RegisterType } from './read-tester.js'
+import { DEFAULT_BATCH_SIZE, MIN_BATCH_SIZE } from './constants.js'
+import { testRead, type ReadTransport, type RegisterType } from './read-tester.js'
+import { extractValue } from './register-value.js'
 
 /**
  * Result of scanning a single register
@@ -18,7 +18,7 @@ export interface ScanResult {
   type: RegisterType
   /** Whether the read was successful */
   success: boolean
-  /** Register value if successful (2 bytes) */
+  /** Value if successful: 2 bytes for a register, 1 byte (0 or 1) for a coil or discrete input */
   value?: Buffer
   /** Time taken for the read operation in milliseconds (average of the batch for registers read in one batch) */
   timing: number
@@ -33,7 +33,7 @@ export interface ScanResult {
  */
 export interface ScanOptions {
   /** Modbus transport */
-  transport: Transport
+  transport: ReadTransport
   /** Register type to scan */
   type: RegisterType
   /** Starting register address */
@@ -89,10 +89,7 @@ export async function scanRegisters(options: ScanOptions): Promise<void> {
       // Batch read succeeded, split results
       for (let i = 0; i < count; i++) {
         const regAddress = address + i
-        const value = batchResult.data.subarray(
-          i * BYTES_PER_REGISTER,
-          (i + 1) * BYTES_PER_REGISTER
-        )
+        const value = extractValue(type, batchResult.data, i)
 
         const result: ScanResult = {
           address: regAddress,
@@ -122,7 +119,9 @@ export async function scanRegisters(options: ScanOptions): Promise<void> {
           address: regAddress,
           type,
           success: individualResult.success,
-          ...(individualResult.data !== undefined && { value: individualResult.data }),
+          ...(individualResult.data !== undefined && {
+            value: extractValue(type, individualResult.data, 0),
+          }),
           timing: individualResult.timing,
           ...(individualResult.error !== undefined && { error: individualResult.error }),
           ...(individualResult.errorType !== undefined && {

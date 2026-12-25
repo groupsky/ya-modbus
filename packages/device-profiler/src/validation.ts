@@ -6,6 +6,7 @@ import { InvalidArgumentError } from 'commander'
 
 import {
   MAX_BATCH_SIZE,
+  MAX_BIT_BATCH_SIZE,
   MAX_REGISTER_ADDRESS,
   MAX_SLAVE_ID,
   MAX_TIMEOUT_MS,
@@ -14,12 +15,15 @@ import {
   MIN_SLAVE_ID,
   MIN_TIMEOUT_MS,
 } from './constants.js'
+import type { RegisterType } from './read-tester.js'
+import { isBitType } from './register-value.js'
 
 /**
- * Numeric options that must be valid before a scan starts
+ * Options that must be valid before a scan starts
  */
 export interface ProfileOptions {
   slaveId: number
+  type: RegisterType
   start: number
   end: number
   batch: number
@@ -73,7 +77,7 @@ export function validateOptions(options: ProfileOptions): void {
     'batch size',
     options.batch,
     MIN_BATCH_SIZE,
-    MAX_BATCH_SIZE,
+    isBitType(options.type) ? MAX_BIT_BATCH_SIZE : MAX_BATCH_SIZE,
     ' (Modbus limit for one read)'
   )
   assertInRange('timeout', options.timeout, MIN_TIMEOUT_MS, MAX_TIMEOUT_MS, ' milliseconds')

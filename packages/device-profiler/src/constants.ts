@@ -26,6 +26,9 @@ export const MIN_BATCH_SIZE = 1
 /** Maximum registers in one FC03/FC04 read (Modbus specification) */
 export const MAX_BATCH_SIZE = 125
 
+/** Maximum coils or discrete inputs in one FC01/FC02 read (Modbus specification) */
+export const MAX_BIT_BATCH_SIZE = 2000
+
 /** Minimum response timeout in milliseconds */
 export const MIN_TIMEOUT_MS = 1
 
