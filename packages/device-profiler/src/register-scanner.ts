@@ -20,7 +20,7 @@ export interface ScanResult {
   success: boolean
   /** Register value if successful (2 bytes) */
   value?: Buffer
-  /** Time taken for the read operation in milliseconds */
+  /** Time taken for the read operation in milliseconds (average of the batch for registers read in one batch) */
   timing: number
   /** Error message if failed */
   error?: string
@@ -99,6 +99,7 @@ export async function scanRegisters(options: ScanOptions): Promise<void> {
           type,
           success: true,
           value,
+          // An average: only the time of the whole batch is known
           timing: batchResult.timing / count,
         }
 
