@@ -18,7 +18,13 @@ Uses independent versioning - each package maintains its own version.
 
 Conventional commit types determine version bump. SEE docs/agents/git.md for commit message format.
 
-ONLY changed packages (and their dependents) get a new version. Unchanged packages remain at current version.
+ONLY changed packages, and packages that have them in `dependencies` (directly or not), get a new version. `devDependencies` do NOT count (`graphType` in `lerna.json`).
+
+Changed files decide IF a package is released, the commit type decides the bump. A `chore:` commit that changes a source file or `package.json` of a package releases it.
+
+A version without a change of its own ("Version bump only") gets a tag and an npm version, but NO GitHub release (`skipBumpOnlyReleases`).
+
+Workspace packages in `devDependencies` MUST have the range `*`: lerna does not update them. In `dependencies` use a caret range: lerna keeps it current. `scripts/release-config.test.mjs` checks this.
 
 lerna writes the `CHANGELOG.md` files. Prettier ignores them (`.prettierignore`): NEVER format or edit them by hand.
 

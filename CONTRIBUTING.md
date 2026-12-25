@@ -585,7 +585,7 @@ See `docs/NEW-PACKAGE.md` for the steps, and `docs/agents/package-creation.md` f
 }
 ```
 
-Use a version range that matches the version of the local package. npm then links the local package instead of downloading it.
+In `dependencies`, use a version range that matches the version of the local package. In `devDependencies`, use `*` for local packages. npm then links the local package instead of downloading it. See [Internal Dependencies](docs/NEW-PACKAGE.md#internal-dependencies).
 
 **External dependencies:**
 

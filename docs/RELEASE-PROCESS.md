@@ -21,7 +21,7 @@ Key features:
 
 - **Independent versioning**: Each package maintains its own semantic version
 - **Conventional commits**: Commit messages determine version bumps automatically
-- **Selective publishing**: Only changed packages (and their dependents) are published
+- **Selective publishing**: Only changed packages, and the packages that need them at runtime, are published
 - **Preview packages**: Test PR changes with temporary preview packages via pkg.pr.new
 - **Ignored patterns**: Tests, docs, and config changes don't trigger releases
 
@@ -35,7 +35,7 @@ Production releases are published to npm with the `latest` dist-tag and are auto
 
 - Automatically triggered on push to `main`
 - Creates git tags for each released package (e.g., `@ya-modbus/cli@1.2.3`)
-- Creates GitHub releases with automatically generated changelogs
+- Creates a GitHub release with the changelog for each version that has a change of its own (see [Dependent Packages](#dependent-packages))
 - Publishes to npm with `latest` dist-tag
 - Version changes are committed back to `main`
 - Includes cryptographic provenance attestations
@@ -106,12 +106,40 @@ If you make changes only to `@ya-modbus/driver-abc`:
 
 Lerna-Lite automatically detects which packages have changed since the last release by:
 
-1. Comparing current commits to the last git tag for each package
-2. Analyzing conventional commit messages
-3. Checking if changes match ignored patterns
-4. Including dependent packages if their dependencies changed
+1. Listing the files changed since the last release
+2. Leaving out files that match an ignored pattern
+3. Adding the packages that have a changed package in their `dependencies`
 
-**Important:** If a package hasn't changed, it won't be published even if other packages in the monorepo are being released.
+The commit messages then decide how big the version bump is.
+
+**Important:** If a package and its `dependencies` did not change, it is not published, even if other packages in the monorepo are released.
+
+### Dependent Packages
+
+A new version of a package also gives a new version (PATCH) to each package that has it in `dependencies`, directly or through another package. The dependent then requires the new version. If nothing else changed in the dependent, its changelog says "Version bump only", and it gets a git tag and an npm version, but no GitHub release.
+
+`devDependencies` do not count: users never install them. A change in `@ya-modbus/emulator`, for example, gives no new version to the drivers that use it in their tests.
+
+These settings in `/lerna.json` do this:
+
+| Setting                                      | Effect                                              |
+| -------------------------------------------- | --------------------------------------------------- |
+| `command.version.graphType: "dependencies"`  | `lerna version` ignores `devDependencies`           |
+| `command.changed.graphType: "dependencies"`  | `lerna changed` lists the same packages             |
+| `command.version.skipBumpOnlyReleases: true` | No GitHub release for a "Version bump only" version |
+
+lerna no longer updates the version ranges in `devDependencies`. So a workspace package in `devDependencies` always has the range `*`, which matches each version in the workspace:
+
+```json
+{
+  "devDependencies": {
+    "@ya-modbus/cli": "*",
+    "@ya-modbus/emulator": "*"
+  }
+}
+```
+
+With a range like `^0.20.0`, npm would install an old copy from the registry as soon as the workspace version no longer matches. In `dependencies`, keep a caret range: lerna updates it. `scripts/release-config.test.mjs` checks the settings and the ranges.
 
 ## Version Bumping Rules
 
@@ -124,11 +152,12 @@ Lerna-Lite uses [conventional commits](https://www.conventionalcommits.org/) to 
 | `feat:`            | MINOR        | 0.1.0 → 0.2.0 |
 | `fix:`             | PATCH        | 0.1.0 → 0.1.1 |
 | `perf:`            | PATCH        | 0.1.0 → 0.1.1 |
-| `BREAKING CHANGE:` | MAJOR        | 0.1.0 → 1.0.0 |
-| `docs:`            | NO RELEASE   | -             |
-| `chore:`           | NO RELEASE   | -             |
-| `test:`            | NO RELEASE   | -             |
-| `ci:`              | NO RELEASE   | -             |
+| `BREAKING CHANGE:` | MAJOR        | 1.2.0 → 2.0.0 |
+| Any other type     | PATCH        | 0.1.0 → 0.1.1 |
+
+- Before version 1.0.0, a breaking change gives a MINOR bump: 0.1.0 → 0.2.0.
+- The commit type alone does not prevent a release. The changed files decide: a `chore:` or `refactor:` commit that changes a source file or `package.json` of a package releases it. Such commits are not in the changelog, so the version says "Version bump only" and gets no GitHub release.
+- A commit that changes only ignored files releases nothing, whatever its type (see [Ignored Changes](#ignored-changes)).
 
 ### Examples
 
@@ -236,7 +265,7 @@ git commit -m "chore(driver-abc): update tsconfig.json for stricter checks"
 git commit -m "chore(driver-abc): update jest config"
 ```
 
-**Result:** No packages published (config files are ignored, and `chore:` doesn't trigger releases anyway)
+**Result:** No packages published (these config files match ignored patterns)
 
 ### Why Ignore These Patterns?
 
@@ -254,7 +283,7 @@ Before committing, you can check if your changes will trigger a release:
 npx lerna changed
 ```
 
-This command shows which packages have changes that would trigger a release.
+This command lists the packages that would get a new version, including the dependent packages.
 
 ## How to Trigger Releases
 
@@ -265,7 +294,6 @@ Production releases are **fully automated** and require no manual intervention.
 **Prerequisites:**
 
 - Changes merged to `main` branch
-- Changes must include commits that warrant a release (see [Version Bumping Rules](#version-bumping-rules))
 - Changes must not be only ignored files (see [Ignored Changes](#ignored-changes))
 
 **Process:**
@@ -377,7 +405,7 @@ Understanding the release process helps troubleshoot issues and set expectations
    - Updates package.json files
    - Creates git tags (e.g., `@ya-modbus/cli@1.6.0`)
    - Generates changelogs
-   - Creates GitHub releases
+   - Creates GitHub releases for the versions that have a change of their own
    - Commits version changes to `main`
 8. **Publish** (runs also when nothing was versioned):
    - Skipped when `main` moved on during the run; the run for the newer commit publishes
@@ -426,22 +454,23 @@ Understanding the release process helps troubleshoot issues and set expectations
    - Solution: Check if changes match ignored patterns (see [Ignored Changes](#ignored-changes))
    - Run: `npx lerna changed` to see which packages would be published
 
-2. **Commits don't match conventional format**
-   - Solution: Ensure commits follow conventional commits format
-   - Example: `feat(cli): add command` not `Added new command`
-   - See: [Version Bumping Rules](#version-bumping-rules)
+2. **Only a development dependency changed**
+   - A package gets no new version when a package in its `devDependencies` changes
+   - See: [Dependent Packages](#dependent-packages)
 
-3. **Commit types don't trigger releases**
-   - Solution: Check if commits are `docs:`, `test:`, or `chore:` which don't trigger releases
-   - Use `feat:`, `fix:`, or `perf:` for package changes
-
-4. **Changes already released**
+3. **Changes already released**
    - Solution: Check if another workflow already published these changes
    - Review git tags: `git tag -l`
 
+### No GitHub Release for a Version
+
+**Symptom:** A version is on npm and has a git tag, but there is no GitHub release.
+
+**Reason:** The version has no change of its own, and its changelog says "Version bump only". See [Dependent Packages](#dependent-packages).
+
 ### Publish Failed After Versioning
 
-**Symptom:** "Publish to npm" step failed. Tags and GitHub releases exist, but some versions are not on npm.
+**Symptom:** "Publish to npm" step failed. The release commit and tags exist, but some versions are not on npm.
 
 **Solution:** Run the Release workflow manually on `main` right away, before more PRs are merged. The next release run also publishes a missing version, but only if it does not bump that package again. Re-running the failed run does not help.
 

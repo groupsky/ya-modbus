@@ -396,6 +396,8 @@ Document in driver implementation, enforce via function composition.
 }
 ```
 
+This example is for a driver in its own repository. In this monorepo, set the range of workspace packages in `devDependencies` to `*`, see [Internal Dependencies](NEW-PACKAGE.md#internal-dependencies).
+
 **Naming conventions**:
 
 - **Monorepo**: `@ya-modbus/driver-<name>` (e.g., `@ya-modbus/driver-ex9em`)

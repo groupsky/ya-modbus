@@ -198,7 +198,7 @@ If npm publish fails with 401 in GitHub Actions:
 
 ### Publish Failed After Versioning
 
-If the "Publish to npm" step fails (for example a transient npm or sigstore error), the release commit, tags and GitHub releases already exist, but some versions are not on npm. The step retries the publish once. If it still fails:
+If the "Publish to npm" step fails (for example a transient npm or sigstore error), the release commit and tags already exist, but some versions are not on npm. The step retries the publish once. If it still fails:
 
 - Run the workflow manually on `main` right away, before more PRs are merged: Actions → Release → Run workflow (or `gh workflow run release.yml --ref main`)
 - Without that, the next release run publishes the missing version only if it does not bump that package again. A new bump publishes the newer version and leaves the old one as a gap on npm
