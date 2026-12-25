@@ -1,10 +1,16 @@
 name: Release
 
 on:
-  push:
-    branches: [main]
-  # Manual run on main: publishes versions that a failed run left unpublished
+  # Once a day, early morning in Europe. Not on the full hour: GitHub delays or
+  # drops scheduled runs when many start at the same time
+  schedule:
+    - cron: '23 3 * * *'
+  # Manual run on main: for an urgent fix, or to repair a failed release
   workflow_dispatch:
+    inputs:
+      attempt:
+        description: 'Leave at 1. The workflow counts here when it starts again because main moved on'
+        default: '1'
 
 permissions:
   contents: write # For creating tags and pushing commits
@@ -18,23 +24,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: npm
-    # Job level, so a run skipped by the `if` below never takes the group and
-    # never replaces a waiting release run.
     concurrency:
       group: release-${{ github.ref }}
       cancel-in-progress: false
-    # The release commit is pushed with a deploy key, and such a push starts
-    # this workflow again. Skip it, so the release can not loop.
-    # Branch protection should require CI to pass before merge
-    if: |
-      github.ref == 'refs/heads/main' &&
-      !startsWith(github.event.head_commit.message, 'chore(release):') &&
-      github.event.head_commit.author.username != 'github-actions[bot]'
+    if: github.ref == 'refs/heads/main'
+    outputs:
+      restart: ${{ steps.version.outputs.restart }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
         with:
+          # The newest main, also when the run waited for another one or is run again
+          ref: main
           # Fetch all history and tags for lerna to detect changes
           fetch-depth: 0
           # No git credential stays on disk. The deploy key is loaded only in
@@ -56,20 +58,29 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Without work, the steps below are skipped and the run ends green
+      - name: Check if there is something to release
+        id: check
+        run: node scripts/release-needed.mjs
+
       - name: Build packages
+        if: steps.check.outputs.needed == 'true'
         run: npm run build
 
       # The serial port tests use socat pseudo-terminal pairs
       - name: Install socat
+        if: steps.check.outputs.needed == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y socat
 
       - name: Run tests
+        if: steps.check.outputs.needed == 'true'
         run: npm run test:ci
 
       - name: Version packages
         id: version
+        if: steps.check.outputs.needed == 'true'
         run: |
           # Push over SSH with the write deploy key, which can bypass the main
           # ruleset. The key lives only in this step, in an ssh-agent that is
@@ -83,41 +94,20 @@ jobs:
           echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" >> ~/.ssh/known_hosts
           git remote set-url origin "git@github.com:${GITHUB_REPOSITORY}.git"
 
-          # Capture current tags before versioning
-          TAGS_BEFORE=$(git tag | wc -l)
-
-          # Exits 0 when nothing changed or when main moved on (EBEHIND).
-          # Any other error, such as a rejected push, stops the job, so a
-          # version that is not on main is never published.
-          npx lerna version --yes --no-private --no-commit-hooks --sync-workspace-lock
-
-          # Check if any new tags were created
-          TAGS_AFTER=$(git tag | wc -l)
-          TAGS_CREATED=$((TAGS_AFTER - TAGS_BEFORE))
-
-          if [ $TAGS_CREATED -eq 0 ]; then
-            echo "has_changes=false" >> $GITHUB_OUTPUT
-            echo "ℹ️ No packages to release - no changes detected"
-          else
-            echo "has_changes=true" >> $GITHUB_OUTPUT
-            echo "✅ Created $TAGS_CREATED version tag(s)"
-          fi
+          # Any error, such as a rejected push, stops the job, so a version that
+          # is not on main is never published
+          scripts/release-version.sh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}
+          ATTEMPT: ${{ inputs.attempt || '1' }}
 
       - name: Publish to npm
+        if: steps.check.outputs.needed == 'true' && steps.version.outputs.restart != 'true'
         # Runs also when nothing was versioned: from-package publishes every
         # non-private package whose package.json version is not on npm yet,
         # so it also publishes what an earlier failed run left unpublished.
         run: |
-          # Publish only what lerna versioned on the latest main. When main
-          # moved on (EBEHIND), the run for the newer commit publishes.
-          if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
-            echo "ℹ️ main moved on, skipping publish in this run"
-            exit 0
-          fi
-
           # lerna-lite publish does not check for uncommitted changes
           git diff --exit-code --stat HEAD
 
@@ -129,32 +119,42 @@ jobs:
             npx lerna publish from-package --yes --no-private
           }
 
-      - name: No changes detected
-        if: steps.version.outputs.has_changes == 'false'
-        run: |
-          echo "ℹ️ No packages have changes that warrant a release."
-          echo ""
-          echo "This can happen when:"
-          echo "  - Only ignored files changed (tests, docs, config)"
-          echo "  - Recent release already published the changes"
-          echo ""
-          echo "See lerna.json ignoreChanges for patterns that skip releases."
-
       - name: Release summary
-        if: steps.version.outputs.has_changes == 'true'
+        if: steps.version.outputs.versioned == 'true'
         run: |
-          echo "## 🚀 Production Release Published" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Packages have been published to npm with the \`latest\` dist-tag." >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "See the [Releases](https://github.com/${{ github.repository }}/releases) page for details." >> $GITHUB_STEP_SUMMARY
+          {
+            echo "## 🚀 Production Release Published"
+            echo ""
+            echo "Packages have been published to npm with the \`latest\` dist-tag."
+            echo ""
+            echo "See the [Releases](https://github.com/${{ github.repository }}/releases) page for details."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # A new run instead of a loop in the job above: the deploy key then never
+  # shares a step with the install, the build and the tests.
+  restart:
+    name: Start Again From The Newest Main
+    needs: release
+    if: needs.release.outputs.restart == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # Start this workflow
+    steps:
+      - name: Start the next attempt
+        run: gh workflow run release.yml --ref main -f attempt=$((ATTEMPT + 1))
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          ATTEMPT: ${{ inputs.attempt || '1' }}
 
   # Container image of the bridge, tagged with the package version. Separate job,
-  # so a failure here never fails the npm release.
+  # so a failure here never fails the npm release. Runs also when nothing was
+  # released, so it repairs an image that an earlier run did not push.
   image:
     name: Publish Bridge Image
     needs: release
-    if: needs.release.result == 'success'
+    if: needs.release.result == 'success' && needs.release.outputs.restart != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -233,3 +233,31 @@ jobs:
             ${{ env.IMAGE }}:latest
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
+
+  # Nobody watches a scheduled run. A job that reaches its time limit counts as
+  # cancelled, so a run that a person or a newer waiting run cancels is reported too.
+  report-failure:
+    name: Report Failed Run
+    needs: [release, restart, image]
+    if: |
+      always() && github.ref == 'refs/heads/main' &&
+      (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Open an issue or comment on the open one
+        run: scripts/report-release-failure.sh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RESULTS: release ${{ needs.release.result }}, restart ${{ needs.restart.result }}, image ${{ needs.image.result }}
