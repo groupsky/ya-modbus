@@ -1,6 +1,6 @@
 import type { Transport } from '@ya-modbus/driver-types'
+import { ErrorType } from '@ya-modbus/transport'
 
-import { ErrorType } from './error-classifier.js'
 import { RegisterType } from './read-tester.js'
 import { scanRegisters, type ScanResult } from './register-scanner.js'
 

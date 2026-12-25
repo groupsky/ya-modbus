@@ -3,9 +3,9 @@
  */
 
 import type { Transport } from '@ya-modbus/driver-types'
+import type { ErrorType } from '@ya-modbus/transport'
 
 import { BYTES_PER_REGISTER, DEFAULT_BATCH_SIZE, MIN_BATCH_SIZE } from './constants.js'
-import type { ErrorType } from './error-classifier.js'
 import { testRead, RegisterType } from './read-tester.js'
 
 /**
