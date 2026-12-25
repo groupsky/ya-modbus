@@ -20,7 +20,6 @@ export function parseParity(spec: string): Parity[] {
     spec,
     label: 'parity',
     formatExamples: ['"none,even,odd"'],
-    skipEmptyParts: false, // Throw error on empty parts for explicit validation
     parseSingle: (value, context) => {
       const normalized = value.toLowerCase()
 

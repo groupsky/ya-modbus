@@ -73,4 +73,12 @@ describe('parseIdRange', () => {
   test('should throw error for whitespace-only string', () => {
     expect(() => parseIdRange('  ')).toThrow(/empty string/i)
   })
+
+  test.each(['1,,3', ',1,3', '1,3,'])('should skip the empty part of "%s"', (spec) => {
+    expect(parseIdRange(spec)).toEqual([1, 3])
+  })
+
+  test.each([',', ' , ,'])('should throw error for "%s", a list without a value', (spec) => {
+    expect(() => parseIdRange(spec)).toThrow(`Invalid ID specification: no value in "${spec}"`)
+  })
 })
