@@ -466,6 +466,23 @@ teardown() {
   assert_output_contains "error: required option '-p, --port <path>' not specified"
 }
 
+@test "discover fails when the serial port does not exist" {
+  local flags
+  for flags in "" "--silent" "--format json" "--silent --format json"; do
+    # shellcheck disable=SC2086 # each flag is its own argument
+    run node "$CLI_BIN" discover \
+      --port /tmp/ya-modbus-no-such-port \
+      --driver @ya-modbus/driver-ex9em \
+      --id 1 \
+      $flags
+
+    assert_failure
+    [ "$status" -eq 1 ]
+    assert_output_contains "Error: No such file or directory, cannot open /tmp/ya-modbus-no-such-port"
+    assert_output_not_contains "Discovery complete"
+  done
+}
+
 @test "read command logs verbose READ operation to emulator" {
   # Start emulator with verbose logging enabled
   run start_test_emulator "fixtures/emulators/port1-single-device.json" "--verbose"
