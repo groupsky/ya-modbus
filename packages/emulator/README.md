@@ -166,7 +166,7 @@ Options:
   -b, --baud-rate <rate>   Serial baud rate (default: 9600)
   --parity <type>          Serial parity: none|even|odd (default: none)
   --no-lock                Disable serial port locking (enabled by default)
-  -s, --slave-id <id>      Slave ID (required if no config file)
+  -s, --slave-id <id>      Slave ID, 1-247 (required if no config file)
   -v, --verbose            Enable verbose logging
   -q, --quiet              Suppress all output except errors
   -V, --version            output the version number
@@ -383,6 +383,19 @@ On the TCP and RTU transports, `modbus-serial` answers some requests itself, for
 The memory transport also answers with exception 0x03 for a coil request outside the limits in the table of function codes, and for a Write Single Coil with a value other than 0xFF00 or 0x0000.
 
 ## Configuration
+
+### Valid Values
+
+The emulator checks these values, no matter if they come from code, a config file or a CLI flag. A value that is not valid throws an error that names the value and what is allowed. The CLI prints it and exits with code 1.
+
+| Setting    | CLI flag      | Valid values                                                                      |
+| ---------- | ------------- | --------------------------------------------------------------------------------- |
+| `slaveId`  | `--slave-id`  | A whole number from 1 to 247                                                      |
+| `port`     | `--port`      | TCP: a whole number from 0 to 65535 (0 picks a free port). RTU: a path, not empty |
+| `baudRate` | `--baud-rate` | A whole number above 0. Which rates work depends on the serial adapter            |
+| `parity`   | `--parity`    | `none`, `even` or `odd`                                                           |
+| `dataBits` |               | `7` or `8`                                                                        |
+| `stopBits` |               | `1` or `2`                                                                        |
 
 ### Timing Behaviors
 
