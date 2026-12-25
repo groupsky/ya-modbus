@@ -7,8 +7,10 @@ set -euo pipefail
 
 TITLE="Release run failed"
 
-# Only issues that this workflow opened: anyone can open one with the same title
-number=$(gh issue list --state open --app github-actions --limit 100 --json number,title \
+# Only issues that a workflow opened: anyone can open one with the same title.
+# Not "gh issue list --app": it does not find the issues of github-actions
+number=$(gh api --method GET "repos/$GH_REPO/issues" \
+  -f creator='github-actions[bot]' -f state=open -f per_page=100 \
   --jq "map(select(.title == \"$TITLE\"))[0].number // empty")
 
 if [ -n "$number" ]; then

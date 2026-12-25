@@ -425,7 +425,7 @@ Understanding the release process helps troubleshoot issues and set expectations
    - Includes provenance attestations
 9. **Success**: Packages available on npm
 10. **Container image**: The bridge image is pushed if the image of the current version does not exist yet
-11. **Failure**: When a job of the run fails or reaches its time limit, the workflow opens the issue "Release run failed" with a link to the run. If that issue is already open, the workflow comments on it
+11. **Failure**: When a job of the run fails, reaches its time limit or is cancelled, the workflow opens the issue "Release run failed" with a link to the run. If that issue is already open, the workflow comments on it
 
 ### Preview Package Flow
 

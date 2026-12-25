@@ -200,12 +200,12 @@ If npm publish fails with 401 in GitHub Actions:
 
 If the "Publish to npm" step fails (for example a transient npm or sigstore error), the release commit and tags already exist, but some versions are not on npm. The step retries the publish once. If it still fails:
 
-- Start the workflow by hand on `main` right away, before more PRs are merged: `gh workflow run release.yml` (or Actions → Release → Run workflow). "Re-run jobs" on the failed run does the same: each run checks out the newest `main`
+- Start the workflow by hand on `main` right away, before more PRs are merged: `gh workflow run release.yml` (or Actions → Release → Run workflow). Do not use "Re-run jobs" on the failed run: it also builds the newest `main`, but the provenance would name the commit of the failed run
 - Without that, the next daily run publishes the missing version only if it does not bump that package again. A new bump publishes the newer version and leaves the old one as a gap on npm
 
 The workflow publishes only versions whose release commit is on `main`. If another commit reached `main` before the release commit, nothing is released and the workflow starts again from the newest `main`.
 
-A repair builds from the latest `main`. Files that lerna ignores for versioning (for example README and `tsconfig*.json`) can differ from the tagged commit. The `gitHead` field and the provenance show the commit that was used.
+A repair builds from the latest `main`. Files that lerna ignores for versioning (for example README and `tsconfig*.json`) can differ from the tagged commit. The `gitHead` field on npm shows the commit that was used. The provenance names the commit that was the newest on `main` when the run was started, so in a normal release it is the one before the release commit.
 
 ### GitHub Release Creation Failures
 

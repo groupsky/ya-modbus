@@ -235,7 +235,7 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
 
   # Nobody watches a scheduled run. A job that reaches its time limit counts as
-  # cancelled.
+  # cancelled, so a run that a person or a newer waiting run cancels is reported too.
   report-failure:
     name: Report Failed Run
     needs: [release, restart, image]

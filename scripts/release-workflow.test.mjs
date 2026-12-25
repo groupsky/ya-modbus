@@ -309,20 +309,21 @@ suite('release scripts', { concurrency: 4 }, () => {
   })
 })
 
-/** Runs report-release-failure.sh with a fake gh that lists `openIssue` and writes its calls */
+/** Runs report-release-failure.sh with a fake gh that finds `openIssue` and writes its calls */
 function reportFailure(t, openIssue) {
   const root = mkdtempSync(join(tmpdir(), 'ya-modbus-report-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const calls = join(root, 'calls')
   writeFileSync(
     join(root, 'gh'),
-    `#!/bin/sh\nif [ "$2" = list ]; then echo '${openIssue}'; else echo "$@" >> '${calls}'; fi\n`,
+    `#!/bin/sh\necho "$@" >> '${calls}'\nif [ "$1" = api ]; then echo '${openIssue}'; fi\n`,
     { mode: 0o755 }
   )
   const { status, stderr } = spawnSync(resolve('scripts/report-release-failure.sh'), {
     env: {
       ...process.env,
       PATH: `${root}${delimiter}${process.env.PATH}`,
+      GH_REPO: 'example/example',
       RUN_URL: 'https://example.com/runs/1',
       RESULTS: 'release failure',
     },
@@ -334,12 +335,13 @@ function reportFailure(t, openIssue) {
 
 test('report-release-failure opens an issue with the link to the run', (t) => {
   const calls = reportFailure(t, '')
-  assert.match(calls, /^issue create --title Release run failed .*https:\/\/example\.com\/runs\/1/)
+  assert.match(calls, /^api .*repos\/example\/example\/issues .*creator=github-actions\[bot\]/)
+  assert.match(calls, /^issue create --title Release run failed .*https:\/\/example\.com\/runs\/1/m)
   assert.match(calls, /release failure/)
 })
 
 test('report-release-failure comments on the open issue', (t) => {
   const calls = reportFailure(t, '12')
-  assert.match(calls, /^issue comment 12 .*https:\/\/example\.com\/runs\/1/)
+  assert.match(calls, /^issue comment 12 .*https:\/\/example\.com\/runs\/1/m)
   assert.doesNotMatch(calls, /issue create/)
 })
