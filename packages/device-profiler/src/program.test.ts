@@ -96,7 +96,8 @@ describe('CLI Program - Integration Tests', () => {
           --type <type>          Register type: holding or input (default: "holding")
           --start <address>      Start register address (default: 0)
           --end <address>        End register address (default: 100)
-          --batch <size>         Batch size for reads (default: 10)
+          --batch <size>         Batch size for reads. Timing is the average of a batch;
+                                 use 1 for the time of each register (default: 10)
           --baud <rate>          Baud rate for RTU (default: 9600)
           --parity <parity>      Parity for RTU (choices: "none", "even", "odd",
                                  default: "none")
