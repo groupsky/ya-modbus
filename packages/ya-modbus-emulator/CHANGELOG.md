@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.1.23](https://github.com/groupsky/ya-modbus/compare/ya-modbus-emulator@0.1.22...ya-modbus-emulator@0.1.23) (2026-12-25)
+
+**Note:** Version bump only for package ya-modbus-emulator
+
+## [0.1.22](https://github.com/groupsky/ya-modbus/compare/ya-modbus-emulator@0.1.21...ya-modbus-emulator@0.1.22) (2026-12-25)
+
+**Note:** Version bump only for package ya-modbus-emulator
+
+## [0.1.21](https://github.com/groupsky/ya-modbus/compare/ya-modbus-emulator@0.1.20...ya-modbus-emulator@0.1.21) (2026-12-25)
+
+**Note:** Version bump only for package ya-modbus-emulator
+
 ## [0.1.20](https://github.com/groupsky/ya-modbus/compare/ya-modbus-emulator@0.1.19...ya-modbus-emulator@0.1.20) (2026-12-24)
 
 **Note:** Version bump only for package ya-modbus-emulator

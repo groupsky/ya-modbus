@@ -43,7 +43,12 @@ program
   .option('--type <type>', 'Register type: holding or input', 'holding')
   .option('--start <address>', 'Start register address', parseInteger, 0)
   .option('--end <address>', 'End register address', parseInteger, 100)
-  .option('--batch <size>', 'Batch size for reads', parseInteger, 10)
+  .option(
+    '--batch <size>',
+    'Batch size for reads. Timing is the average of a batch; use 1 for the time of each register',
+    parseInteger,
+    10
+  )
   .option('--baud <rate>', 'Baud rate for RTU', parseInteger, 9600)
   .addOption(
     new Option('--parity <parity>', 'Parity for RTU')

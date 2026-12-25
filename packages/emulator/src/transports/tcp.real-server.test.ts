@@ -5,7 +5,7 @@
  * real server binds one.
  */
 
-import { createServer, type AddressInfo } from 'node:net'
+import { createServer, type AddressInfo, type Server } from 'node:net'
 
 import { describe, it, expect, afterEach, jest } from '@jest/globals'
 import ModbusRTU from 'modbus-serial'
@@ -81,6 +81,31 @@ describe('TcpTransport with the real ServerTCP', () => {
     await expect(isPortFree(port)).resolves.toBe(true)
   })
 
+  it('resolves two stop() calls at the same time after the port is released', async () => {
+    // Issue #272: the second call rejected with "Server is not running."
+    const port = await getFreePort()
+    transport = new TcpTransport({ host: HOST, port })
+    await transport.start()
+
+    const firstStop = transport.stop()
+    await expect(transport.stop()).resolves.toBeUndefined()
+
+    await expect(isPortFree(port)).resolves.toBe(true)
+    await expect(firstStop).resolves.toBeUndefined()
+  })
+
+  it('rejects start() while stop() is pending', async () => {
+    const port = await getFreePort()
+    transport = new TcpTransport({ host: HOST, port })
+    await transport.start()
+
+    const stop = transport.stop()
+    await expect(transport.start()).rejects.toThrow('Transport is stopping')
+
+    await stop
+    await expect(transport.start()).resolves.toBeUndefined()
+  })
+
   describe('port 0', () => {
     // Issue #705: ServerTCP alone turns port 0 into 502
     it('listens on a free port that the system picks, and getPort() tells it', async () => {
@@ -110,6 +135,26 @@ describe('TcpTransport with the real ServerTCP', () => {
   })
 
   describe('errors of the server', () => {
+    it('names the host and the picked port in the message of an error after start()', async () => {
+      // Issue #276: with several emulators, the message did not say which one failed
+      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+      try {
+        transport = new TcpTransport({ host: HOST, port: 0 })
+        await transport.start()
+        const { server } = transport as unknown as { server: { _server: Server } }
+        const error = new Error('accept EMFILE')
+
+        server._server.emit('error', error)
+
+        expect(consoleErrorSpy).toHaveBeenCalledWith(
+          `TCP transport error on ${HOST}:${transport.getPort()}:`,
+          error
+        )
+      } finally {
+        consoleErrorSpy.mockRestore()
+      }
+    })
+
     it('rejects start() with EADDRINUSE when another server holds the port', async () => {
       // Issue #582: ServerTCP reports a failed listen() as 'serverError'. start() rejects with
       // that error and does not wait for the 10 s initialization timeout.
