@@ -160,7 +160,8 @@ describe('CLI Entry Point - Integration Tests', () => {
           --attempts <n>          Times each request is sent before it fails (default:
                                   3, use 1 for no retry)
           --retry-delay <ms>      Pause between attempts in milliseconds (default: 100)
-          --verbose               Print each retry of a failed request
+          --verbose               Print the loaded driver and each retry of a failed
+                                  request
 
         RTU Connection (choose this OR TCP):
           -p, --port <path>       Serial port for RTU (e.g., /dev/ttyUSB0, COM3)
@@ -188,7 +189,7 @@ describe('CLI Entry Point - Integration Tests', () => {
         Options:
           -h, --help              display help for command
 
-        Use --verbose to show retries. YA_MODBUS_DEBUG is for the MQTT bridge only.
+        Use --verbose to show the loaded driver and retries. YA_MODBUS_DEBUG is for the MQTT bridge only.
         "
       `)
     })
@@ -456,7 +457,8 @@ describe('CLI Entry Point - Integration Tests', () => {
           --attempts <n>          Times each request is sent before it fails (default:
                                   3, use 1 for no retry)
           --retry-delay <ms>      Pause between attempts in milliseconds (default: 100)
-          --verbose               Print each retry of a failed request
+          --verbose               Print the loaded driver and each retry of a failed
+                                  request
 
         RTU Connection (choose this OR TCP):
           -p, --port <path>       Serial port for RTU (e.g., /dev/ttyUSB0, COM3)
