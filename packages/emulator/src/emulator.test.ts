@@ -5,6 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach } from '@jest/globals'
 
 import { ModbusEmulator } from './emulator.js'
+import type { EmulatorConfig } from './types/config.js'
 
 describe('ModbusEmulator', () => {
   let emulator: ModbusEmulator
@@ -123,6 +124,38 @@ describe('ModbusEmulator', () => {
           transport: 'rtu',
         } as any)
       }).toThrow('RTU transport requires port')
+    })
+
+    it.each(['', '   '])('should throw for the RTU port %j', (port) => {
+      expect(() => new ModbusEmulator({ transport: 'rtu', port })).toThrow(
+        'RTU transport requires port (serial port path)'
+      )
+    })
+
+    it.each([
+      { baudRate: 12345, parity: 'none', dataBits: 7, stopBits: 1 },
+      { baudRate: 9600, parity: 'odd', dataBits: 8, stopBits: 2 },
+      // An empty key in a YAML config file is null
+      { baudRate: null, parity: null, dataBits: null, stopBits: null },
+    ])('should accept the serial settings %j', (settings) => {
+      const config = { transport: 'rtu', port: '/dev/pts/10', ...settings } as EmulatorConfig
+      expect(() => new ModbusEmulator(config)).not.toThrow()
+    })
+
+    it.each([
+      [{ baudRate: NaN }, 'Baud rate must be a whole number above 0, got NaN'],
+      [{ baudRate: 0 }, 'Baud rate must be a whole number above 0, got 0'],
+      [{ baudRate: -9600 }, 'Baud rate must be a whole number above 0, got -9600'],
+      [{ baudRate: 9600.5 }, 'Baud rate must be a whole number above 0, got 9600.5'],
+      [{ baudRate: '9600' }, 'Baud rate must be a whole number above 0, got "9600"'],
+      [{ parity: 'foo' }, 'Parity must be none, even or odd, got "foo"'],
+      [{ dataBits: 6 }, 'Data bits must be 7 or 8, got 6'],
+      [{ dataBits: '8' }, 'Data bits must be 7 or 8, got "8"'],
+      [{ stopBits: 3 }, 'Stop bits must be 1 or 2, got 3'],
+      [{ stopBits: 1.5 }, 'Stop bits must be 1 or 2, got 1.5'],
+    ])('should throw for the serial settings %j', (settings, message) => {
+      const config = { transport: 'rtu', port: '/dev/pts/10', ...settings } as EmulatorConfig
+      expect(() => new ModbusEmulator(config)).toThrow(message)
     })
 
     it('should create RTU transport with lock option', () => {

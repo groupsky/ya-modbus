@@ -5,6 +5,7 @@
 import { TimingSimulator } from './behaviors/timing.js'
 import type { DeviceConfig } from './types/config.js'
 import type { EmulatedDevice as IEmulatedDevice } from './types/device.js'
+import { validateSlaveId } from './utils/validate-config.js'
 
 // Modbus register address and value ranges
 const MIN_REGISTER_ADDRESS = 0
@@ -33,6 +34,7 @@ export class EmulatedDevice implements IEmulatedDevice {
   private timingSimulator?: TimingSimulator
 
   constructor(config: DeviceConfig) {
+    validateSlaveId(config.slaveId)
     this.slaveId = config.slaveId
 
     // Initialize timing behavior
