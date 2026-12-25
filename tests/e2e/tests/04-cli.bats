@@ -276,18 +276,31 @@ teardown() {
   assert_success
   EMULATOR_PID="$output"
 
-  # timeout stops a read that hangs, with exit code 124
-  run timeout 20 node "$CLI_BIN" read \
+  local timeout_ms
+  for timeout_ms in 1 500; do
+    # timeout stops a read that hangs, with exit code 124
+    run timeout 20 node "$CLI_BIN" read \
+      --port /tmp/ttyV1 \
+      --slave-id 9 \
+      --driver @ya-modbus/driver-ex9em \
+      --data-point voltage \
+      --timeout "$timeout_ms" \
+      --attempts 1
+
+    assert_failure
+    [ "$status" -eq 1 ]
+    assert_output_contains "Timed out"
+  done
+
+  # 500 ms is enough for a device that is there, so the slave ID was the reason
+  run node "$CLI_BIN" read \
     --port /tmp/ttyV1 \
-    --slave-id 9 \
+    --slave-id 1 \
     --driver @ya-modbus/driver-ex9em \
     --data-point voltage \
-    --timeout 1 \
+    --timeout 500 \
     --attempts 1
-
-  assert_failure
-  [ "$status" -eq 1 ]
-  assert_output_contains "Timed out"
+  assert_success
 }
 
 @test "read command gets the values of each device on a multi-device bus" {
