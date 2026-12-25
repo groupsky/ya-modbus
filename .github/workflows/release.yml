@@ -136,7 +136,6 @@ jobs:
           echo ""
           echo "This can happen when:"
           echo "  - Only ignored files changed (tests, docs, config)"
-          echo "  - Commits don't match conventional commit format"
           echo "  - Recent release already published the changes"
           echo ""
           echo "See lerna.json ignoreChanges for patterns that skip releases."

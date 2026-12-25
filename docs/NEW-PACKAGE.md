@@ -231,9 +231,18 @@ Reference other workspace packages:
 {
   "dependencies": {
     "@ya-modbus/driver-types": "^0.8.0"
+  },
+  "devDependencies": {
+    "@ya-modbus/cli": "*",
+    "@ya-modbus/emulator": "*"
   }
 }
 ```
+
+- `dependencies`: a caret range of the current version. The release updates it, and a new version of the dependency also releases your package.
+- `devDependencies`: always `*`. The release does not update these ranges, and a new version of a development dependency does not release your package.
+
+`npm run test:ci` fails when a workspace package in `devDependencies` has another range. See [Dependent Packages](RELEASE-PROCESS.md#dependent-packages) for the reasons.
 
 ## Package Types
 
