@@ -52,7 +52,7 @@ function addConnectionOptions(command: Command): Command {
         'Pause between attempts in milliseconds (default: 100)',
         parseWholeNumberOption
       )
-      .option('--verbose', 'Print each retry of a failed request')
+      .option('--verbose', 'Print the loaded driver and each retry of a failed request')
 
       // RTU Connection
       .optionsGroup('RTU Connection (choose this OR TCP):')
@@ -120,7 +120,7 @@ addConnectionOptions(program.command('read').description('Read data points from 
   .addOption(createFormatOption())
   .addHelpText(
     'after',
-    '\nUse --verbose to show retries. YA_MODBUS_DEBUG is for the MQTT bridge only.'
+    '\nUse --verbose to show the loaded driver and retries. YA_MODBUS_DEBUG is for the MQTT bridge only.'
   )
   .action(async (options: ReadOptions) => {
     try {
