@@ -14,7 +14,11 @@ import {
   ModbusExceptionError,
   READ_DEVICE_IDENTIFICATION,
 } from './utils/modbus-protocol-helpers.js'
-import { validateSerialSettings, validateTcpPort } from './utils/validate-config.js'
+import {
+  validateMaxConnections,
+  validateSerialSettings,
+  validateTcpPort,
+} from './utils/validate-config.js'
 import { VerboseLogger } from './verbose-logger.js'
 
 export class ModbusEmulator {
@@ -34,6 +38,11 @@ export class ModbusEmulator {
     }
 
     validateSerialSettings(config)
+    // An empty key in a YAML config file is null
+    const maxConnections = config.maxConnections ?? undefined
+    if (maxConnections !== undefined) {
+      validateMaxConnections(maxConnections)
+    }
 
     // Create transport based on config
     if (config.transport === 'memory') {
@@ -72,6 +81,7 @@ export class ModbusEmulator {
         {
           host: config.host,
           port: config.port,
+          ...(maxConnections !== undefined && { maxConnections }),
         },
         this.verboseLogger
       )
