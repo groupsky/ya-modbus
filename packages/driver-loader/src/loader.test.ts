@@ -41,6 +41,34 @@ describe('Driver Loader', () => {
     }
   })
 
+  test.each([
+    { driverPackage: '@org/ya-modbus-driver-meter', packageName: '@org/ya-modbus-driver-meter' },
+    { driverPackage: 'xymd1', packageName: 'ya-modbus-driver-xymd1' },
+  ])(
+    'should name the loaded package for the driver $driverPackage',
+    async ({ driverPackage, packageName }) => {
+      mockDeps.importModule = jest.fn((name: string) =>
+        name === packageName
+          ? Promise.resolve({ createDriver: jest.fn() })
+          : Promise.reject(notInstalled(name))
+      )
+
+      const driver = await loadDriver({ driverPackage }, mockDeps)
+
+      expect(driver).toMatchObject({ packageName, isLocal: false })
+    }
+  )
+
+  test('should name the package of the current directory and mark it as local', async () => {
+    const packageJson = { name: 'my-driver', keywords: ['ya-modbus-driver'], main: 'index.js' }
+    mockDeps.readFile = jest.fn().mockResolvedValue(JSON.stringify(packageJson))
+    mockDeps.importModule = jest.fn().mockResolvedValue({ createDriver: jest.fn() })
+
+    const driver = await loadDriver({}, mockDeps)
+
+    expect(driver).toMatchObject({ packageName: 'my-driver', isLocal: true })
+  })
+
   describe('auto-detection mode', () => {
     test('should throw error if package.json not found', async () => {
       const error = new Error('ENOENT') as NodeJS.ErrnoException

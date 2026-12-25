@@ -445,6 +445,13 @@ export async function withDriverInstance<T>(
   return await fn(driver)
 }
 
+/** Print which driver is in use, on stderr so that JSON on stdout stays valid */
+function printDriver(driver: DeviceDriver, { packageName, isLocal }: LoadedDriver): void {
+  const source = `${packageName ?? 'unknown package'}${isLocal ? ' from the current directory' : ''}`
+  const count = driver.dataPoints.length
+  console.warn(`Driver: ${source} (${driver.name}, ${count} data point${count === 1 ? '' : 's'})`)
+}
+
 /**
  * Execute a function with a driver instance, handling the complete workflow
  *
@@ -456,8 +463,9 @@ export async function withDriverInstance<T>(
  * 5. Validates merged options (catches invalid third-party driver defaults)
  * 6. Creates transport with merged configuration
  * 7. Creates driver instance
- * 8. Executes callback with driver and merged options
- * 9. Ensures cleanup (closes transport)
+ * 8. With `verbose`, prints which driver is in use
+ * 9. Executes callback with driver and merged options
+ * 10. Ensures cleanup (closes transport)
  *
  * @param options - Combined transport and driver options
  * @param fn - Function to execute with the driver (and optionally merged config)
@@ -540,6 +548,8 @@ export async function withDriver<T>(
         slaveId,
         options.device,
         async (driver) => {
+          if (options.verbose) printDriver(driver, driverMetadata)
+
           // Execute callback with driver, merged options and traffic counts
           return await fn(driver, resolvedOptions, stats)
         }

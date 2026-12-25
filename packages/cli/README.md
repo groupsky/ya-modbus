@@ -420,7 +420,7 @@ Use either `--port` (RTU) or `--host` (TCP), not both. The command fails with an
 - `--timeout <ms>` - Response timeout in milliseconds (default: 1000). With `--host`, also the longest time to open the TCP connection
 - `--attempts <n>` - Times each request is sent before it fails (default: 3). `1` sends it once, with no retry. A device that does not answer costs `attempts × timeout + (attempts - 1) × retry-delay` ms per request: 3.2 s with the defaults. On a serial port, the next request then waits one more `timeout`, so that a late reply cannot give it wrong values
 - `--retry-delay <ms>` - Pause between the attempts of a request in milliseconds (default: 100)
-- `--verbose` - Print each retry of a failed request on stderr, for example `Attempt 1 of 3 failed: Timed out (slave 1, FC03 read holding registers, address 0 (0x0000), count 2, timeout 1000 ms). Retrying in 100 ms`
+- `--verbose` - Print on stderr which driver is loaded, for example `Driver: @ya-modbus/driver-xymd1 (XY-MD1, 6 data points)` or `Driver: my-driver from the current directory (My Meter, 12 data points)`, and each retry of a failed request, for example `Attempt 1 of 3 failed: Timed out (slave 1, FC03 read holding registers, address 0 (0x0000), count 2, timeout 1000 ms). Retrying in 100 ms`
 - `--driver <package>` - Driver package name or short name (for example `xymd1`)
 - `--device <key>` - Device key for multi-device drivers (use `list-devices` to see available devices)
 
