@@ -62,6 +62,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.5",
+    "@ya-modbus/emulator": "*",
     "jest": "^30.2.0",
     "ts-jest": "^29.1.1",
     "typescript": "^5.7.2"

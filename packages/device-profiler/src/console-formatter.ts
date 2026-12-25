@@ -5,6 +5,7 @@
 import Table from 'cli-table3'
 
 import type { ScanResult } from './register-scanner.js'
+import { formatValue } from './register-value.js'
 
 function formatError(error: unknown): string {
   if (error == null) return '-'
@@ -70,7 +71,7 @@ export function formatSummary(results: ScanResult[]): string {
   })
 
   for (const result of results) {
-    const value = result.success && result.value ? result.value.toString('hex').toUpperCase() : '-'
+    const value = result.success && result.value ? formatValue(result.type, result.value) : '-'
 
     const status = result.success ? 'OK' : 'FAIL'
     const error = formatError(result.error)

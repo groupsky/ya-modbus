@@ -168,6 +168,28 @@ describe('scanRegisters', () => {
     })
   })
 
+  // The unused bits of the last byte must be 0, but a device can send anything there
+  it('should ignore the unused bits of a response', async () => {
+    const readCoils = jest
+      .fn()
+      .mockResolvedValueOnce(Buffer.from([0b11111101]))
+      .mockRejectedValueOnce(new Error('Modbus exception 2'))
+      .mockResolvedValueOnce(Buffer.from([0b11111110]))
+      .mockResolvedValueOnce(Buffer.from([0b11111111]))
+
+    const results: ScanResult[] = []
+    await scanRegisters({
+      transport: { readCoils } as unknown as Transport,
+      type: RegisterType.Coil,
+      startAddress: 0,
+      endAddress: 3,
+      batchSize: 2,
+      onResult: (result) => results.push(result),
+    })
+
+    expect(results.map(({ value }) => value)).toEqual([1, 0, 0, 1].map((bit) => Buffer.from([bit])))
+  })
+
   describe('edge cases', () => {
     it('should handle single register scan', async () => {
       const mockTransport: Transport = {

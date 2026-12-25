@@ -19,7 +19,7 @@ import { parseInteger, validateOptions } from './validation.js'
 interface CliOptions {
   port: string
   slaveId: number
-  type: string
+  type: RegisterType
   start: number
   end: number
   batch: number
@@ -40,12 +40,16 @@ program
   .version(getCallerPackageInfo().version)
   .requiredOption('--port <port>', 'Serial port (e.g., /dev/ttyUSB0) or TCP host:port')
   .requiredOption('--slave-id <id>', 'Modbus slave ID (1-247)', parseInteger)
-  .option('--type <type>', 'Register type: holding or input', 'holding')
+  .addOption(
+    new Option('--type <type>', 'Register type')
+      .choices(Object.values(RegisterType))
+      .default(RegisterType.Holding)
+  )
   .option('--start <address>', 'Start register address', parseInteger, 0)
   .option('--end <address>', 'End register address', parseInteger, 100)
   .option(
     '--batch <size>',
-    'Batch size for reads. Timing is the average of a batch; use 1 for the time of each register',
+    'Batch size for reads: up to 125 registers, or 2000 coils or discrete inputs. Timing is the average of a batch; use 1 for the time of each register',
     parseInteger,
     10
   )
@@ -73,8 +77,6 @@ program
       if (output.file !== undefined) {
         await assertOutputWritable(output.file)
       }
-
-      const registerType = options.type === 'input' ? RegisterType.Input : RegisterType.Holding
 
       let transport: Awaited<ReturnType<typeof createTransport>>
       // On a serial port, the request after a timeout waits until no late reply can come
@@ -116,7 +118,7 @@ program
 
       await runProfileScan({
         transport,
-        type: registerType,
+        type: options.type,
         startAddress: options.start,
         endAddress: options.end,
         batchSize: options.batch,
