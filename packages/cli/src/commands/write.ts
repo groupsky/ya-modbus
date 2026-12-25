@@ -104,14 +104,16 @@ export async function writeCommand(options: WriteOptions): Promise<void> {
         if (match) {
           console.log(chalk.green(`Verification: OK (read back ${String(readValue)})`))
         } else {
-          console.log(
+          process.exitCode = 1
+          console.error(
             chalk.red(
               `Verification: MISMATCH (expected ${String(parsedValue)}, got ${String(readValue)})`
             )
           )
         }
       } catch (error) {
-        console.log(chalk.red(`Verification failed: ${(error as Error).message}`))
+        process.exitCode = 1
+        console.error(chalk.red(`Verification failed: ${(error as Error).message}`))
       }
     }
   })

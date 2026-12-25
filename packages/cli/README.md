@@ -163,6 +163,11 @@ ya-modbus write \
   --verify
 ```
 
+`--verify` reads the value back after the write. When the value read back is
+different, or the read fails, the command prints the reason on stderr and the
+exit code is 1. A data point that can only be written cannot be verified: the
+command says so and the exit code stays 0.
+
 **Accepted values** depend on the type of the data point:
 
 | Type      | Accepted                                                         |
