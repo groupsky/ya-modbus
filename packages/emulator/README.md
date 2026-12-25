@@ -9,6 +9,7 @@ Software Modbus device emulator for testing device drivers without physical hard
 - **Edge case coverage**: Exception responses for unsupported function codes and, except on RTU, unknown slave IDs
 - **Multiple transports**: TCP, RTU (virtual/real serial ports), and in-memory
 - **Function codes**: Read and write holding registers and coils, read input registers and discrete inputs (see [Supported Function Codes](#supported-function-codes))
+- **Device identification**: Vendor, product, revision and model for `ya-modbus discover` (see [Device Identification](#device-identification))
 
 ## Installation
 
@@ -98,6 +99,17 @@ In tests, use `port: 0`: the system picks a free port, and `getTcpPort()` tells 
 const emulator = new ModbusEmulator({ transport: 'tcp', host: '127.0.0.1', port: 0 })
 await emulator.start()
 const port = emulator.getTcpPort() // for example 41237
+```
+
+By default there is no limit on the number of clients. With `maxConnections` the emulator serves at most that many clients at the same time and disconnects every further one. When a client leaves, a new one can connect:
+
+```typescript
+const emulator = new ModbusEmulator({
+  transport: 'tcp',
+  host: '127.0.0.1',
+  port: 5020,
+  maxConnections: 1, // like a device that serves one client only
+})
 ```
 
 ### RTU Transport (serial port)
@@ -206,11 +218,26 @@ const emulator = new ModbusEmulator({
 [VERBOSE] READ slave=1 func=0x03 addr=0x0000 count=2 values=[0x1234, 0x5678]
 [VERBOSE] WRITE slave=1 func=0x06 addr=0x0005 count=1 values=[0x9ABC]
 [VERBOSE] WRITE slave=2 func=0x10 addr=0x0010 count=3 values=[0xAABB, 0xCCDD, 0xEEFF]
+[VERBOSE] IDENTIFY slave=1
+[VERBOSE] EXCEPTION slave=1 func=0x10 addr=0xFFFF count=2 code=0x03 (Illegal Data Value)
+[VERBOSE] EXCEPTION slave=9 func=0x03 addr=0x0000 count=2 code=0x0B (no device with this slave ID)
+[VERBOSE] IGNORED slave=2 func=0x03 addr=0x0000 count=2 (too soon after another slave)
 ```
+
+`IDENTIFY` is a Read Device Identification request (0x2B) to a device that has an `identification`.
+
+A request that cannot be served prints one line too:
+
+- `EXCEPTION`: the emulator answers with an exception (see [Exception Codes](#exception-codes)). A request to a slave ID that has no device prints this line also on RTU, where the client gets no answer.
+- `IGNORED`: the device does not answer because of `minGapAfterOtherSlave` (see [Pause after another slave](#pause-after-another-slave)).
+
+The line has no `addr` and `count` when the request is too short or its function code is not a read or a write of registers or coils.
+
+On the TCP and RTU transports some exceptions print no `EXCEPTION` line, because they do not come from the emulated device: the requests that `modbus-serial` answers itself, for example a function code that it does not handle (see [Supported Function Codes](#supported-function-codes)), and every exception 0x04. Coils are logged one by one (see [Known Limitations](#known-limitations)).
 
 On the TCP transport, a client connection that fails, for example because the client resets it, is logged as `[VERBOSE] ERROR TCP socket: read ECONNRESET`. The emulator keeps serving.
 
-Each log entry includes:
+Each `READ` and `WRITE` entry includes:
 
 - **Operation type**: READ or WRITE
 - **Slave ID**: Which device handled the request
@@ -236,6 +263,7 @@ transport:
   type: tcp
   host: 0.0.0.0
   port: 502
+  # maxConnections: 1 # Disconnect further clients (default: no limit)
 
 devices:
   - slaveId: 1
@@ -346,43 +374,46 @@ See `examples/virtual-serial-test.md` for detailed virtual serial port testing g
 
 ## Supported Function Codes
 
-The emulator answers these function codes on every transport (memory, TCP and RTU):
+The emulator answers these function codes. 0x2B works on the TCP and RTU transports only, all others on every transport (memory, TCP and RTU):
 
-| Code | Function                 | Reads or writes                           |
-| ---- | ------------------------ | ----------------------------------------- |
-| 0x01 | Read Coils               | `coils` (up to 2000 per request)          |
-| 0x02 | Read Discrete Inputs     | `discreteInputs` (up to 2000 per request) |
-| 0x03 | Read Holding Registers   | `holding`                                 |
-| 0x04 | Read Input Registers     | `input`                                   |
-| 0x05 | Write Single Coil        | `coils`                                   |
-| 0x06 | Write Single Register    | `holding`                                 |
-| 0x0F | Write Multiple Coils     | `coils` (up to 1968 per request)          |
-| 0x10 | Write Multiple Registers | `holding`                                 |
+| Code | Function                   | Reads or writes                                                        |
+| ---- | -------------------------- | ---------------------------------------------------------------------- |
+| 0x01 | Read Coils                 | `coils` (up to 2000 per request)                                       |
+| 0x02 | Read Discrete Inputs       | `discreteInputs` (up to 2000 per request)                              |
+| 0x03 | Read Holding Registers     | `holding`                                                              |
+| 0x04 | Read Input Registers       | `input`                                                                |
+| 0x05 | Write Single Coil          | `coils`                                                                |
+| 0x06 | Write Single Register      | `holding`                                                              |
+| 0x0F | Write Multiple Coils       | `coils` (up to 1968 per request)                                       |
+| 0x10 | Write Multiple Registers   | `holding`                                                              |
+| 0x2B | Read Device Identification | `identification` (see [Device Identification](#device-identification)) |
 
-A coil or discrete input that is not configured reads as off. Discrete inputs are read-only. All other function codes are not supported, for example Read Device Identification (0x2B).
+A coil or discrete input that is not configured reads as off. Discrete inputs are read-only. All other function codes are not supported, for example Mask Write Register (0x16).
 
 Only the memory transport checks the limits of the coil requests (see the exception codes below). On the TCP and RTU transports `modbus-serial` splits the request into single-coil requests (see [Known Limitations](#known-limitations)) and does not check them. For example, a Write Single Coil with a value other than 0xFF00 switches the coil off.
 
 The emulator cannot serve some requests. The response depends on the transport:
 
-| Request                                                | Memory transport | TCP transport  | RTU transport                     |
-| ------------------------------------------------------ | ---------------- | -------------- | --------------------------------- |
-| Any other function code, for example 0x2B              | Exception 0x01   | Exception 0x01 | Exception 0x01                    |
-| Read or write request to a slave ID that has no device | Exception 0x0B   | Exception 0x0B | No response, the client times out |
+| Request                                                                     | Memory transport | TCP transport  | RTU transport                     |
+| --------------------------------------------------------------------------- | ---------------- | -------------- | --------------------------------- |
+| Any other function code, for example 0x16                                   | Exception 0x01   | Exception 0x01 | Exception 0x01                    |
+| Read Device Identification (0x2B) to a device without `identification`      | Exception 0x01   | Exception 0x01 | Exception 0x01                    |
+| Read Device Identification (0x2B) to a device with `identification`         | Exception 0x01   | Answered       | Answered                          |
+| Any request in the table of function codes to a slave ID that has no device | Exception 0x0B   | Exception 0x0B | No response, the client times out |
 
 The RTU transport behaves like a slave on a serial line, which ignores a request for an address that is not its own. The TCP transport behaves like a Modbus TCP gateway, which answers with exception 0x0B when the target device does not respond.
 
-On the TCP and RTU transports, `modbus-serial` answers some requests itself, for every slave ID, also for one that has no device: a function code that it does not handle gets exception 0x01, and a read with a quantity of 0 gets exception 0x02.
+On the TCP and RTU transports, `modbus-serial` answers some requests itself, for every slave ID, also for one that has no device: a function code that it does not handle gets exception 0x01, a Read Device Identification with a read code that does not exist gets exception 0x03, one for a single object with an ID from 0x07 to 0x7F gets exception 0x02, and a read with a quantity of 0 gets exception 0x02.
 
 ### Exception Codes
 
-| Code | Name                                    | Returned when                                                                                                                                                                   |
-| ---- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0x01 | Illegal Function                        | The function code is not supported                                                                                                                                              |
-| 0x02 | Illegal Data Address                    | TCP and RTU: modbus-serial rejects a read request with a quantity of 0. Memory transport: a coil request goes past address 65535                                                |
-| 0x03 | Illegal Data Value                      | All transports: a register write goes past address 65535. Memory transport: the request is too short for its function code, or the write data is shorter than its quantity says |
-| 0x04 | Slave Device Failure                    | TCP and RTU: a read of more than 125 registers, or a coil request that goes past address 65535                                                                                  |
-| 0x0B | Gateway Target Device Failed to Respond | Memory and TCP transports: the request is for a slave ID that has no device                                                                                                     |
+| Code | Name                                    | Returned when                                                                                                                                                                              |
+| ---- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0x01 | Illegal Function                        | The function code is not supported, or the device has no `identification`                                                                                                                  |
+| 0x02 | Illegal Data Address                    | TCP and RTU: modbus-serial rejects a read request with a quantity of 0, or the requested identification object is not configured. Memory transport: a coil request goes past address 65535 |
+| 0x03 | Illegal Data Value                      | All transports: a register write goes past address 65535. Memory transport: the request is too short for its function code, or the write data is shorter than its quantity says            |
+| 0x04 | Slave Device Failure                    | TCP and RTU: a read of more than 125 registers, or a coil request that goes past address 65535                                                                                             |
+| 0x0B | Gateway Target Device Failed to Respond | Memory and TCP transports: the request is for a slave ID that has no device                                                                                                                |
 
 The memory transport also answers with exception 0x03 for a coil request outside the limits in the table of function codes, and for a Write Single Coil with a value other than 0xFF00 or 0x0000.
 
@@ -392,14 +423,34 @@ The memory transport also answers with exception 0x03 for a coil request outside
 
 The emulator checks these values, no matter if they come from code, a config file or a CLI flag. A value that is not valid throws an error that says what is allowed. The CLI prints it and exits with code 1.
 
-| Setting    | CLI flag      | Valid values                                                                      |
-| ---------- | ------------- | --------------------------------------------------------------------------------- |
-| `slaveId`  | `--slave-id`  | A whole number from 1 to 247                                                      |
-| `port`     | `--port`      | TCP: a whole number from 0 to 65535 (0 picks a free port). RTU: a path, not empty |
-| `baudRate` | `--baud-rate` | A whole number above 0. Which rates work depends on the serial adapter            |
-| `parity`   | `--parity`    | `none`, `even` or `odd`                                                           |
-| `dataBits` |               | `7` or `8`                                                                        |
-| `stopBits` |               | `1` or `2`                                                                        |
+| Setting          | CLI flag      | Valid values                                                                      |
+| ---------------- | ------------- | --------------------------------------------------------------------------------- |
+| `slaveId`        | `--slave-id`  | A whole number from 1 to 247                                                      |
+| `port`           | `--port`      | TCP: a whole number from 0 to 65535 (0 picks a free port). RTU: a path, not empty |
+| `maxConnections` |               | TCP: a whole number of 1 or more. Not set: no limit                               |
+| `baudRate`       | `--baud-rate` | A whole number above 0. Which rates work depends on the serial adapter            |
+| `parity`         | `--parity`    | `none`, `even` or `odd`                                                           |
+| `dataBits`       |               | `7` or `8`                                                                        |
+| `stopBits`       |               | `1` or `2`                                                                        |
+
+### Device Identification
+
+`ya-modbus discover` and other tools ask a device for its name with Read Device Identification (function code 0x2B). With `identification` a device answers on the TCP and RTU transports:
+
+```yaml
+devices:
+  - slaveId: 1
+    identification:
+      vendorName: Example
+      productCode: EX-1
+      revision: '1.0' # Quotes, because it must be a text
+      modelName: Example 1 # Optional
+```
+
+- `vendorName`, `productCode` and `revision` are required. Every text has 1 to 58 printable ASCII characters.
+- A request for the model name of a device that has none gets exception 0x02.
+- A device without `identification` answers with exception 0x01, like many real devices.
+- The memory transport answers every such request with exception 0x01, also for a device with `identification`.
 
 ### Timing Behaviors
 

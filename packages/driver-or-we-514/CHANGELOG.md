@@ -3,6 +3,30 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.1.37](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-514@0.1.36...@ya-modbus/driver-or-we-514@0.1.37) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-or-we-514
+
+## [0.1.36](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-514@0.1.35...@ya-modbus/driver-or-we-514@0.1.36) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-or-we-514
+
+## [0.1.35](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-514@0.1.34...@ya-modbus/driver-or-we-514@0.1.35) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-or-we-514
+
+## [0.1.34](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-514@0.1.33...@ya-modbus/driver-or-we-514@0.1.34) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-or-we-514
+
+## [0.1.33](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-514@0.1.32...@ya-modbus/driver-or-we-514@0.1.33) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-or-we-514
+
+## [0.1.32](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-514@0.1.31...@ya-modbus/driver-or-we-514@0.1.32) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-or-we-514
+
 ## [0.1.31](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-514@0.1.30...@ya-modbus/driver-or-we-514@0.1.31) (2026-12-25)
 
 **Note:** Version bump only for package @ya-modbus/driver-or-we-514

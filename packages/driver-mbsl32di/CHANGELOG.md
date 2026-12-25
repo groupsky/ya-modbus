@@ -3,6 +3,50 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.2.30](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-mbsl32di@0.2.29...@ya-modbus/driver-mbsl32di@0.2.30) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-mbsl32di
+
+## [0.2.29](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-mbsl32di@0.2.28...@ya-modbus/driver-mbsl32di@0.2.29) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-mbsl32di
+
+## [0.2.28](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-mbsl32di@0.2.27...@ya-modbus/driver-mbsl32di@0.2.28) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-mbsl32di
+
+## [0.2.27](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-mbsl32di@0.2.26...@ya-modbus/driver-mbsl32di@0.2.27) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-mbsl32di
+
+## [0.2.26](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-mbsl32di@0.2.25...@ya-modbus/driver-mbsl32di@0.2.26) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-mbsl32di
+
+## [0.2.25](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-mbsl32di@0.2.24...@ya-modbus/driver-mbsl32di@0.2.25) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-mbsl32di
+
+## [0.2.24](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-mbsl32di@0.2.23...@ya-modbus/driver-mbsl32di@0.2.24) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-mbsl32di
+
+## [0.2.23](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-mbsl32di@0.2.22...@ya-modbus/driver-mbsl32di@0.2.23) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-mbsl32di
+
+## [0.2.22](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-mbsl32di@0.2.21...@ya-modbus/driver-mbsl32di@0.2.22) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-mbsl32di
+
+## [0.2.21](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-mbsl32di@0.2.20...@ya-modbus/driver-mbsl32di@0.2.21) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-mbsl32di
+
+## [0.2.20](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-mbsl32di@0.2.19...@ya-modbus/driver-mbsl32di@0.2.20) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-mbsl32di
+
 ## [0.2.19](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-mbsl32di@0.2.18...@ya-modbus/driver-mbsl32di@0.2.19) (2026-12-25)
 
 **Note:** Version bump only for package @ya-modbus/driver-mbsl32di

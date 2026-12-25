@@ -3,6 +3,40 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.20.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.19.0...@ya-modbus/emulator@0.20.0) (2026-12-25)
+
+### Features
+
+* **emulator:** show exception responses in verbose mode ([#978](https://github.com/groupsky/ya-modbus/issues/978)) ([dc931df](https://github.com/groupsky/ya-modbus/commit/dc931dff4f5a876c49e4ede3014f98eb73db7df6)), closes [#310](https://github.com/groupsky/ya-modbus/issues/310)
+
+# [0.19.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.18.1...@ya-modbus/emulator@0.19.0) (2026-12-25)
+
+### Features
+
+* **emulator:** answer Read Device Identification (function 43) ([#977](https://github.com/groupsky/ya-modbus/issues/977)) ([352fc4f](https://github.com/groupsky/ya-modbus/commit/352fc4fa32c9511aae6fb0fafa379e1c1f06b102)), closes [#324](https://github.com/groupsky/ya-modbus/issues/324)
+
+## [0.18.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.18.0...@ya-modbus/emulator@0.18.1) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/emulator
+
+# [0.18.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.17.12...@ya-modbus/emulator@0.18.0) (2026-12-25)
+
+### Features
+
+* **emulator:** make the maxConnections option work ([#976](https://github.com/groupsky/ya-modbus/issues/976)) ([912dc21](https://github.com/groupsky/ya-modbus/commit/912dc2102d65fc0cef855d00ef4ba2f60ecc41ba)), closes [#258](https://github.com/groupsky/ya-modbus/issues/258)
+
+## [0.17.12](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.17.11...@ya-modbus/emulator@0.17.12) (2026-12-25)
+
+### Bug Fixes
+
+* **emulator:** name the host and port in the TCP errors ([#961](https://github.com/groupsky/ya-modbus/issues/961)) ([4156910](https://github.com/groupsky/ya-modbus/commit/4156910dc852a026152da054d22bb2a606a6f8e5)), closes [#276](https://github.com/groupsky/ya-modbus/issues/276)
+
+## [0.17.11](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.17.10...@ya-modbus/emulator@0.17.11) (2026-12-25)
+
+### Bug Fixes
+
+* **emulator:** reject a slave ID or serial setting that is not valid ([#956](https://github.com/groupsky/ya-modbus/issues/956)) ([3e8adcf](https://github.com/groupsky/ya-modbus/commit/3e8adcf9c3a7825924857c34caddf741b2ca21e2)), closes [#247](https://github.com/groupsky/ya-modbus/issues/247)
+
 ## [0.17.10](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.17.9...@ya-modbus/emulator@0.17.10) (2026-12-25)
 
 ### Bug Fixes

@@ -7,9 +7,18 @@ import type { BaseTransport } from './transports/base.js'
 import { MemoryTransport } from './transports/memory.js'
 import { RtuTransport } from './transports/rtu.js'
 import { TcpTransport } from './transports/tcp.js'
-import type { EmulatorConfig, DeviceConfig } from './types/config.js'
-import { GATEWAY_TARGET_DEVICE_FAILED } from './utils/modbus-protocol-helpers.js'
-import { validateSerialSettings, validateTcpPort } from './utils/validate-config.js'
+import type { EmulatorConfig, DeviceConfig, DeviceIdentification } from './types/config.js'
+import {
+  GATEWAY_TARGET_DEVICE_FAILED,
+  ILLEGAL_FUNCTION,
+  ModbusExceptionError,
+  READ_DEVICE_IDENTIFICATION,
+} from './utils/modbus-protocol-helpers.js'
+import {
+  validateMaxConnections,
+  validateSerialSettings,
+  validateTcpPort,
+} from './utils/validate-config.js'
 import { VerboseLogger } from './verbose-logger.js'
 
 export class ModbusEmulator {
@@ -29,6 +38,11 @@ export class ModbusEmulator {
     }
 
     validateSerialSettings(config)
+    // An empty key in a YAML config file is null
+    const maxConnections = config.maxConnections ?? undefined
+    if (maxConnections !== undefined) {
+      validateMaxConnections(maxConnections)
+    }
 
     // Create transport based on config
     if (config.transport === 'memory') {
@@ -67,6 +81,7 @@ export class ModbusEmulator {
         {
           host: config.host,
           port: config.port,
+          ...(maxConnections !== undefined && { maxConnections }),
         },
         this.verboseLogger
       )
@@ -76,6 +91,7 @@ export class ModbusEmulator {
 
     // Set up request handler
     this.transport.onRequest(this.handleRequest.bind(this))
+    this.transport.onIdentify(this.handleIdentify.bind(this))
   }
 
   async start(): Promise<void> {
@@ -144,9 +160,58 @@ export class ModbusEmulator {
       const functionCode = request[1]
       response[1] = functionCode !== undefined ? functionCode | 0x80 : 0x80
       response[2] = GATEWAY_TARGET_DEVICE_FAILED
+      this.logException(slaveId, request, response)
       return response
     }
 
+    await this.waitUntilAnswer(device, request)
+
+    // Import dynamically to avoid circular dependency issues
+    const { handleModbusRequest } = await import('./behaviors/function-codes.js')
+    const response = handleModbusRequest(device, request, this.verboseLogger)
+    this.lastAnswer = { slaveId, at: performance.now() }
+    this.logException(slaveId, request, response)
+    return response
+  }
+
+  // Prints a line when the response is an exception
+  private logException(slaveId: number, request: Buffer, response: Buffer): void {
+    if ((response.readUInt8(1) & 0x80) !== 0) {
+      this.verboseLogger?.logException(slaveId, request, response.readUInt8(2))
+    }
+  }
+
+  /**
+   * Read Device Identification on the TCP and RTU transports, where modbus-serial reads the
+   * request and builds the response
+   */
+  private async handleIdentify(slaveId: number): Promise<DeviceIdentification> {
+    // modbus-serial does not pass the request on. The timing needs only its length.
+    const request = Buffer.from([slaveId, READ_DEVICE_IDENTIFICATION, 0x0e, 0x01, 0x00])
+    const device = this.devices.get(slaveId)
+    if (!device) {
+      this.verboseLogger?.logException(slaveId, request, GATEWAY_TARGET_DEVICE_FAILED)
+      throw new ModbusExceptionError(READ_DEVICE_IDENTIFICATION, GATEWAY_TARGET_DEVICE_FAILED)
+    }
+
+    await this.waitUntilAnswer(device, request)
+    this.lastAnswer = { slaveId, at: performance.now() }
+
+    const identification = device.getIdentification()
+    if (!identification) {
+      this.verboseLogger?.logException(slaveId, request, ILLEGAL_FUNCTION)
+      throw new ModbusExceptionError(READ_DEVICE_IDENTIFICATION, ILLEGAL_FUNCTION)
+    }
+    this.verboseLogger?.logIdentify(slaveId)
+    return identification
+  }
+
+  /**
+   * Waits as long as the device takes to answer the request. Never resolves when the device
+   * ignores the request, so the client runs into its timeout.
+   */
+  private async waitUntilAnswer(device: EmulatedDevice, request: Buffer): Promise<void> {
+    const { slaveId } = device
     const timingSimulator = device.getTimingSimulator()
     const { lastAnswer } = this
     if (
@@ -154,8 +219,8 @@ export class ModbusEmulator {
       lastAnswer.slaveId !== slaveId &&
       timingSimulator?.ignoresRequest(performance.now() - lastAnswer.at) === true
     ) {
-      // No answer, so the client runs into its timeout
-      return new Promise<Buffer>(() => undefined)
+      this.verboseLogger?.logIgnored(slaveId, request)
+      return new Promise<void>(() => undefined)
     }
 
     // Apply timing delay if configured
@@ -164,12 +229,6 @@ export class ModbusEmulator {
       const registerCount = this.parseRegisterCount(request)
       await timingSimulator.delay(request, registerCount)
     }
-
-    // Import dynamically to avoid circular dependency issues
-    const { handleModbusRequest } = await import('./behaviors/function-codes.js')
-    const response = handleModbusRequest(device, request, this.verboseLogger)
-    this.lastAnswer = { slaveId, at: performance.now() }
-    return response
   }
 
   /**

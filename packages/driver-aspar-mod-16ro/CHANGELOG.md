@@ -3,6 +3,50 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.3.30](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-aspar-mod-16ro@0.3.29...@ya-modbus/driver-aspar-mod-16ro@0.3.30) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-aspar-mod-16ro
+
+## [0.3.29](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-aspar-mod-16ro@0.3.28...@ya-modbus/driver-aspar-mod-16ro@0.3.29) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-aspar-mod-16ro
+
+## [0.3.28](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-aspar-mod-16ro@0.3.27...@ya-modbus/driver-aspar-mod-16ro@0.3.28) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-aspar-mod-16ro
+
+## [0.3.27](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-aspar-mod-16ro@0.3.26...@ya-modbus/driver-aspar-mod-16ro@0.3.27) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-aspar-mod-16ro
+
+## [0.3.26](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-aspar-mod-16ro@0.3.25...@ya-modbus/driver-aspar-mod-16ro@0.3.26) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-aspar-mod-16ro
+
+## [0.3.25](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-aspar-mod-16ro@0.3.24...@ya-modbus/driver-aspar-mod-16ro@0.3.25) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-aspar-mod-16ro
+
+## [0.3.24](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-aspar-mod-16ro@0.3.23...@ya-modbus/driver-aspar-mod-16ro@0.3.24) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-aspar-mod-16ro
+
+## [0.3.23](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-aspar-mod-16ro@0.3.22...@ya-modbus/driver-aspar-mod-16ro@0.3.23) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-aspar-mod-16ro
+
+## [0.3.22](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-aspar-mod-16ro@0.3.21...@ya-modbus/driver-aspar-mod-16ro@0.3.22) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-aspar-mod-16ro
+
+## [0.3.21](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-aspar-mod-16ro@0.3.20...@ya-modbus/driver-aspar-mod-16ro@0.3.21) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-aspar-mod-16ro
+
+## [0.3.20](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-aspar-mod-16ro@0.3.19...@ya-modbus/driver-aspar-mod-16ro@0.3.20) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-aspar-mod-16ro
+
 ## [0.3.19](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-aspar-mod-16ro@0.3.18...@ya-modbus/driver-aspar-mod-16ro@0.3.19) (2026-12-25)
 
 **Note:** Version bump only for package @ya-modbus/driver-aspar-mod-16ro

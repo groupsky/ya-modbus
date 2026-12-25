@@ -97,6 +97,13 @@ There is no root tsconfig.json: `lerna run` builds and typechecks each package w
 - Driver folders: `packages/driver-<device>`
 - Driver package names: `@ya-modbus/driver-<device>`
 
+### Internal Dependencies
+
+- `dependencies` on workspace packages: caret range of the current version, lerna keeps it current
+- `devDependencies` on workspace packages: ALWAYS `*`. lerna does not update them, and an old range makes npm install an old copy from the registry
+
+See: docs/agents/release.md for which packages get a new version
+
 ### Engines Field
 
 All packages MUST include engines field specifying minimum Node.js version.
@@ -111,7 +118,7 @@ Unscoped packages that only exist so `npx <name>` works (`ya-modbus`, `ya-modbus
 - `bin/<name>.js`: plain ESM JavaScript with shebang, executable bit set, no build step
 - NO `main`, `exports`, tsconfig files, jest.config.cjs, AGENTS.md or build script
 - `bin` command name MUST equal the package name and the command of the target package
-- Dependency on the target package uses a caret range of its current version, like other internal dependencies: lerna keeps it current and publishes the wrapper with every target release
+- Dependency on the target package uses a caret range of its current version, like other internal `dependencies`: lerna keeps it current and publishes the wrapper with every target release
 - `files`: `bin`, `README.md`, `CHANGELOG.md`
 - Behavior is verified by `npm run validate:bins`, not by jest: the bin MUST exit 0 on `--help` and print the version of the target package (not its own) on `--version`
 - `examples/verify-coverage.js` skips them, see docs/agents/examples.md

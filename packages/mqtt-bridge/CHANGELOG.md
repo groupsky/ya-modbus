@@ -3,6 +3,38 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.39.11](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.39.10...@ya-modbus/mqtt-bridge@0.39.11) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/mqtt-bridge
+
+## [0.39.10](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.39.9...@ya-modbus/mqtt-bridge@0.39.10) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/mqtt-bridge
+
+## [0.39.9](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.39.8...@ya-modbus/mqtt-bridge@0.39.9) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/mqtt-bridge
+
+## [0.39.8](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.39.7...@ya-modbus/mqtt-bridge@0.39.8) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/mqtt-bridge
+
+## [0.39.7](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.39.6...@ya-modbus/mqtt-bridge@0.39.7) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/mqtt-bridge
+
+## [0.39.6](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.39.5...@ya-modbus/mqtt-bridge@0.39.6) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/mqtt-bridge
+
+## [0.39.5](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.39.4...@ya-modbus/mqtt-bridge@0.39.5) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/mqtt-bridge
+
+## [0.39.4](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.39.3...@ya-modbus/mqtt-bridge@0.39.4) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/mqtt-bridge
+
 ## [0.39.3](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.39.2...@ya-modbus/mqtt-bridge@0.39.3) (2026-12-25)
 
 **Note:** Version bump only for package @ya-modbus/mqtt-bridge

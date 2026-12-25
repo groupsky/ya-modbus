@@ -56,7 +56,7 @@ paths: package.json
 ## Dependabot PRs
 
 - NEVER merge before ALL CI checks pass
-- Workflow NEVER merges; merging is manual
+- No workflow approves or merges them; review and merge are manual
 
 ## Update Workflow
 

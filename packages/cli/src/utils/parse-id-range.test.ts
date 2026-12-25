@@ -4,7 +4,9 @@ describe('parseIdRange', () => {
   test.each([
     ['single ID', '1', [1]],
     ['multiple IDs', '1,2,3', [1, 2, 3]],
+    ['lowest and highest ID', '1,247', [1, 247]],
     ['simple range', '3-5', [3, 4, 5]],
+    ['range of all IDs', '1-247', Array.from({ length: 247 }, (_, i) => i + 1)],
     ['mixed IDs and ranges', '1,2,5-7', [1, 2, 5, 6, 7]],
     ['complex mixed', '1,3-5,7,10-12', [1, 3, 4, 5, 7, 10, 11, 12]],
   ])('%s: parseIdRange(%s) should return %j', (_, input, expected) => {
@@ -72,5 +74,13 @@ describe('parseIdRange', () => {
 
   test('should throw error for whitespace-only string', () => {
     expect(() => parseIdRange('  ')).toThrow(/empty string/i)
+  })
+
+  test.each(['1,,3', ',1,3', '1,3,'])('should skip the empty part of "%s"', (spec) => {
+    expect(parseIdRange(spec)).toEqual([1, 3])
+  })
+
+  test.each([',', ' , ,'])('should throw error for "%s", a list without a value', (spec) => {
+    expect(() => parseIdRange(spec)).toThrow(`Invalid ID specification: no value in "${spec}"`)
   })
 })

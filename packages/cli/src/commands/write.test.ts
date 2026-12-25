@@ -972,4 +972,36 @@ describe('Write Command', () => {
 
     expect(transportFactory.createTransport).not.toHaveBeenCalled()
   })
+
+  test.each([
+    {
+      packageName: '@ya-modbus/driver-xymd1',
+      isLocal: false,
+      line: 'Driver: @ya-modbus/driver-xymd1 (Test Device, 1 data point)',
+    },
+    {
+      packageName: 'my-driver',
+      isLocal: true,
+      line: 'Driver: my-driver from the current directory (Test Device, 1 data point)',
+    },
+  ])(
+    'should show the loaded driver $packageName on stderr only with --verbose',
+    async ({ packageName, isLocal, line }) => {
+      jest
+        .spyOn(driverLoader, 'loadDriver')
+        .mockResolvedValue({ createDriver: mockCreateDriver, packageName, isLocal })
+      mockDriver.dataPoints = mockDriver.dataPoints.slice(0, 1)
+      const dataPoint = mockDriver.dataPoints[0]?.id ?? ''
+      const options = { port: '/dev/ttyUSB0', slaveId: 1, dataPoint, value: '25', yes: true }
+
+      await writeCommand(options)
+      expect(consoleWarnSpy).not.toHaveBeenCalled()
+      const stdout = consoleLogSpy.mock.calls.flat().join('\n')
+
+      consoleLogSpy.mockClear()
+      await writeCommand({ ...options, verbose: true })
+      expect(consoleWarnSpy.mock.calls).toEqual([[line]])
+      expect(consoleLogSpy.mock.calls.flat().join('\n')).toBe(stdout)
+    }
+  )
 })
