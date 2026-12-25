@@ -271,8 +271,8 @@ describe('ModbusEmulator RTU Integration', () => {
         port: '/dev/ttyUSB0',
         baudRate: 115200,
         parity: 'even',
-        dataBits: 8,
-        stopBits: 1,
+        dataBits: 7,
+        stopBits: 2,
       })
 
       await emulator.start()
@@ -283,11 +283,12 @@ describe('ModbusEmulator RTU Integration', () => {
           path: '/dev/ttyUSB0',
           baudRate: 115200,
           parity: 'even',
-          dataBits: 8,
-          stopBits: 1,
           unitID: 255,
         }),
-        expect.any(Object)
+        expect.objectContaining({
+          dataBits: 7,
+          stopBits: 2,
+        })
       )
     })
 

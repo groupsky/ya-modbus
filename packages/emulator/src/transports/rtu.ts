@@ -124,8 +124,6 @@ export class RtuTransport extends BaseTransport {
         unitID: 255, // Listen to all unit IDs
         baudRate: this.config.baudRate,
         parity: this.config.parity,
-        dataBits: this.config.dataBits,
-        stopBits: this.config.stopBits,
       }).filter(([, value]) => value !== undefined)
     ) as unknown as ConstructorParameters<typeof ServerSerial>[1]
 
@@ -160,6 +158,10 @@ export class RtuTransport extends BaseTransport {
         },
         // @ts-expect-error - ServerSerial accepts third parameter serialportOptions but typedef is incomplete
         {
+          // ServerSerial ignores the data bits and stop bits in its own options (issue #957).
+          // The fallback also covers null, which a config file can hold.
+          dataBits: this.config.dataBits ?? 8,
+          stopBits: this.config.stopBits ?? 1,
           lock: this.config.lock ?? true,
         }
       )
