@@ -94,6 +94,18 @@ describe('TcpTransport with the real ServerTCP', () => {
     await expect(firstStop).resolves.toBeUndefined()
   })
 
+  it('rejects start() while stop() is pending', async () => {
+    const port = await getFreePort()
+    transport = new TcpTransport({ host: HOST, port })
+    await transport.start()
+
+    const stop = transport.stop()
+    await expect(transport.start()).rejects.toThrow('Transport is stopping')
+
+    await stop
+    await expect(transport.start()).resolves.toBeUndefined()
+  })
+
   describe('port 0', () => {
     // Issue #705: ServerTCP alone turns port 0 into 502
     it('listens on a free port that the system picks, and getPort() tells it', async () => {
