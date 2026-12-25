@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.20.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.19.0...@ya-modbus/emulator@0.20.0) (2026-12-25)
+
+### Features
+
+* **emulator:** show exception responses in verbose mode ([#978](https://github.com/groupsky/ya-modbus/issues/978)) ([dc931df](https://github.com/groupsky/ya-modbus/commit/dc931dff4f5a876c49e4ede3014f98eb73db7df6)), closes [#310](https://github.com/groupsky/ya-modbus/issues/310)
+
 # [0.19.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.18.1...@ya-modbus/emulator@0.19.0) (2026-12-25)
 
 ### Features
