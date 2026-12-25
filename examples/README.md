@@ -124,9 +124,10 @@ async function main() {
 
 This script:
 
-1. **Verifies package coverage** - Ensures all packages are declared and imported
-2. **Runs all 4 consumer examples** - Tests CJS, ESM, TypeScript CJS, and TypeScript ESM
-3. **Reports results** - Shows which examples passed/failed
+1. **Checks the build** - Stops and names the packages that are not built. Run `npm run build` from the root of the repo first
+2. **Verifies package coverage** - Ensures all packages are declared and imported
+3. **Runs all 4 consumer examples** - Tests CJS, ESM, TypeScript CJS, and TypeScript ESM
+4. **Reports results** - Shows which examples passed/failed
 
 ### Run Package Coverage Verification Only
 
