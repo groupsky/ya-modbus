@@ -666,7 +666,7 @@ teardown() {
   assert_output_json '[.[] | .slaveId] | unique | sort == [1, 2]'
 }
 
-# The tests below use --id 1: slave IDs without a device do not answer, so a scan of all 247 IDs
+# The filter tests below that scan the bus use --id 1: slave IDs without a device do not answer, so a scan of all 247 IDs
 # waits for a timeout on each of them.
 
 @test "discover with --parity filter accepts single value" {
