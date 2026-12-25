@@ -176,9 +176,8 @@ export class ModbusEmulator {
 
   // Prints a line when the response is an exception
   private logException(slaveId: number, request: Buffer, response: Buffer): void {
-    const [, functionCode, exceptionCode] = response
-    if (functionCode !== undefined && (functionCode & 0x80) !== 0 && exceptionCode !== undefined) {
-      this.verboseLogger?.logException(slaveId, request, exceptionCode)
+    if ((response.readUInt8(1) & 0x80) !== 0) {
+      this.verboseLogger?.logException(slaveId, request, response.readUInt8(2))
     }
   }
 
