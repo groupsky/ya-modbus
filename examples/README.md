@@ -34,7 +34,7 @@ async function main() {
 }
 ```
 
-**Key verification**: Named exports are available directly on the `require()` result, without `.default` access (no package has a default export)
+**Key verification**: Named exports are available directly on the `require()` result, without `.default` access (no package has a default export). The test fails when a package gets one
 
 **Note**: JavaScript consumers cannot import type-only packages like `@ya-modbus/driver-types`
 
