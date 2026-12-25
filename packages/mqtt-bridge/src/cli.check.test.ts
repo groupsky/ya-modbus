@@ -83,6 +83,18 @@ describe('CLI check command', () => {
     expect(oddOnlyDriver.createDriver).not.toHaveBeenCalled()
   })
 
+  it('should accept a config that still has stateDir, with one warning', async () => {
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+    const errors = await check({ stateDir: '/tmp/state', devices: [device('meter', {})] })
+
+    expect(errors).toEqual([])
+    expect(warnSpy.mock.calls).toEqual([
+      [expect.stringMatching(/stateDir is not an option any more.* Delete it from .*config\.json/)],
+    ])
+    expect(processUtils.exit).toHaveBeenCalledWith(0)
+  })
+
   it('should print every schema error with its path and exit with 1', async () => {
     const errors = await check({ topicPrefix: 1, typo: true, devices: [{ deviceId: 'x' }] })
 

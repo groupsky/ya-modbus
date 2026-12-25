@@ -106,7 +106,6 @@ describe('CLI - ya-modbus-bridge', () => {
           --mqtt-reconnect-period <ms>  Reconnection interval in milliseconds
           --topic-prefix <prefix>       Topic prefix for all MQTT topics (default:
                                         modbus)
-          --state-dir <path>            Not used yet: the bridge keeps no state on disk
           --stats-interval <seconds>    Publish device stats on
                                         {prefix}/{deviceId}/stats every N seconds
                                         (default: off)
@@ -248,8 +247,6 @@ describe('CLI - ya-modbus-bridge', () => {
         'testpass',
         '--mqtt-reconnect-period',
         '5000',
-        '--state-dir',
-        '/tmp/test-state',
       ])
 
       expect(indexModule.createBridge).toHaveBeenCalledWith(
@@ -260,7 +257,6 @@ describe('CLI - ya-modbus-bridge', () => {
             password: 'testpass',
             reconnectPeriod: 5000,
           }),
-          stateDir: '/tmp/test-state',
         })
       )
       expect(mockBridge.start).toHaveBeenCalled()
@@ -396,8 +392,6 @@ describe('CLI - ya-modbus-bridge', () => {
         '10000',
         '--topic-prefix',
         'test',
-        '--state-dir',
-        '/tmp/state',
       ])
 
       expect(indexModule.createBridge).toHaveBeenCalledWith({
@@ -409,7 +403,6 @@ describe('CLI - ya-modbus-bridge', () => {
           reconnectPeriod: 10000,
         },
         topicPrefix: 'test',
-        stateDir: '/tmp/state',
       })
       expect(mockBridge.start).toHaveBeenCalled()
     })
@@ -928,44 +921,34 @@ describe('CLI - ya-modbus-bridge', () => {
       expect(processUtils.exit).toHaveBeenCalledWith(1)
     })
 
-    // stateDir is accepted but nothing uses it yet (#88), so an operator who sets it must
-    // not think that the bridge keeps state (#621)
+    // The flag does nothing, but a bridge that is started with it must not stop
     it.each([
-      { from: 'the config file', config: { stateDir: '/tmp/state' }, args: [] },
-      {
-        from: '--state-dir with --config',
-        config: {},
-        args: ['--state-dir', '/tmp/state'],
-      },
-      {
-        from: '--state-dir without --config',
-        config: undefined,
-        args: ['--mqtt-url', 'mqtt://localhost:1883', '--state-dir', '/tmp/state'],
-      },
-    ])(
-      'should warn at startup that stateDir is not used, set from $from',
-      async ({ config, args }) => {
-        jest.mocked(configModule.loadConfig).mockResolvedValue({
+      { name: 'with --config', args: ['--config', 'config.json'] },
+      { name: 'without --config', args: ['--mqtt-url', 'mqtt://localhost:1883'] },
+    ])('should start with --state-dir and only warn, $name', async ({ args }) => {
+      jest.mocked(configModule.loadConfig).mockResolvedValue({
+        mqtt: { url: 'mqtt://localhost:1883' },
+      })
+      const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+      try {
+        const command = ['node', 'ya-modbus-bridge', 'run', ...args, '--state-dir', '/tmp/state']
+        await program.parseAsync(command)
+
+        expect(consoleWarnSpy.mock.calls).toEqual([
+          [expect.stringContaining('--state-dir is not an option any more')],
+        ])
+        expect(indexModule.createBridge).toHaveBeenLastCalledWith({
           mqtt: { url: 'mqtt://localhost:1883' },
-          ...config,
         })
-        const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
-
-        try {
-          const configArgs = config ? ['--config', 'config.json'] : []
-          await program.parseAsync(['node', 'ya-modbus-bridge', 'run', ...configArgs, ...args])
-
-          expect(consoleWarnSpy.mock.calls).toEqual([
-            [expect.stringContaining('stateDir is set, but the bridge does not use it yet')],
-          ])
-          expect(mockBridge.start).toHaveBeenCalled()
-        } finally {
-          consoleWarnSpy.mockRestore()
-        }
+        expect(mockBridge.start).toHaveBeenCalled()
+        expect(processUtils.exit).not.toHaveBeenCalled()
+      } finally {
+        consoleWarnSpy.mockRestore()
       }
-    )
+    })
 
-    it('should not warn about stateDir when it is not set', async () => {
+    it('should not warn without --state-dir', async () => {
       jest.mocked(configModule.loadConfig).mockResolvedValue({
         mqtt: { url: 'mqtt://localhost:1883' },
       })

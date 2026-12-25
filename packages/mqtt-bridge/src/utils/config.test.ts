@@ -15,7 +15,6 @@ describe('loadConfig', () => {
         url: 'mqtt://localhost:1883',
         clientId: 'test-bridge',
       },
-      stateDir: './state',
     })
 
     mockedReadFile.mockResolvedValue(configJson)
@@ -27,7 +26,6 @@ describe('loadConfig', () => {
         url: 'mqtt://localhost:1883',
         clientId: 'test-bridge',
       },
-      stateDir: './state',
     })
     expect(mockedReadFile).toHaveBeenCalledWith('/path/to/config.json', 'utf-8')
   })
@@ -108,7 +106,6 @@ describe('loadConfig', () => {
         password: 'pass',
         reconnectPeriod: 10000,
       },
-      stateDir: '/tmp/state',
       topicPrefix: 'test',
     })
 
@@ -124,7 +121,6 @@ describe('loadConfig', () => {
         password: 'pass',
         reconnectPeriod: 10000,
       },
-      stateDir: '/tmp/state',
       topicPrefix: 'test',
     })
   })

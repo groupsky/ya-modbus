@@ -19,7 +19,6 @@ export interface MqttBridgeConfig {
     password?: string
     reconnectPeriod?: number
   }
-  stateDir?: string
   topicPrefix?: string
   /**
    * Seconds between the messages on `{topicPrefix}/{deviceId}/stats` (1-86400, 0 = off). Default: not set,
