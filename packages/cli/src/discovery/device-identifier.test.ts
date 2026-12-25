@@ -41,7 +41,7 @@ describe('identifyDevice', () => {
       expect(result.present).toBe(true)
       expect(result.vendorName).toBe('Acme Corp')
       expect(result.productCode).toBe('AC-100')
-      expect(result.modelName).toBeUndefined() // modelName (object ID 7) not fetched
+      expect(result.modelName).toBeUndefined() // the answer has no object 5
       expect(result.revision).toBe('v1.2.3')
       expect(result.supportsFC43).toBe(true)
       expect(result.responseTimeMs).toBeGreaterThan(0)
@@ -80,6 +80,84 @@ describe('identifyDevice', () => {
       expect(result.present).toBe(true)
       expect(result.supportsFC43).toBe(false)
       expect(result.exceptionCode).toBe(code)
+    })
+  })
+
+  describe('model name', () => {
+    const basic = { data: { 0: 'Acme Corp', 1: 'AC-100', 2: 'v1.2.3' }, conformityLevel: 0x82 }
+    const found = {
+      present: true,
+      supportsFC43: true,
+      vendorName: 'Acme Corp',
+      productCode: 'AC-100',
+      revision: 'v1.2.3',
+    }
+
+    test.each([0x81, 0x82, 0x83])('asks a device of conformity level %i', async (level) => {
+      const read = jest
+        .fn()
+        .mockResolvedValueOnce({ ...basic, conformityLevel: level })
+        .mockResolvedValueOnce({ data: { 5: 'Thermostat X\0\0' }, conformityLevel: 0x82 })
+      mockClient.readDeviceIdentification = read
+
+      const result = await identifyDevice(mockClient as ModbusRTU)
+
+      expect(result).toMatchObject({ ...found, modelName: 'Thermostat X' })
+      // Read code 4 is for one object, and object 5 is the model name
+      expect(read.mock.calls).toEqual([
+        [1, 0],
+        [4, 5],
+      ])
+    })
+
+    test.each([
+      ['has no model name', (): Promise<unknown> => Promise.resolve({ data: {} })],
+      ['has no data', (): Promise<unknown> => Promise.resolve({})],
+      ['has an empty model name', (): Promise<unknown> => Promise.resolve({ data: { 5: '' } })],
+      ['has a blank model name', (): Promise<unknown> => Promise.resolve({ data: { 5: '\0 ' } })],
+      [
+        'is an exception',
+        (): Promise<unknown> => Promise.reject(modbusException(2, 'Illegal data address')),
+      ],
+      [
+        'does not come',
+        (): Promise<unknown> =>
+          Promise.reject(Object.assign(new Error('Timed out'), { errno: 'ETIMEDOUT' })),
+      ],
+    ])('finds the device when the answer %s', async (_, answer) => {
+      mockClient.readDeviceIdentification = jest
+        .fn()
+        .mockResolvedValueOnce(basic)
+        .mockImplementationOnce(answer)
+
+      const result = await identifyDevice(mockClient as ModbusRTU)
+
+      expect(result).toEqual({ ...found, responseTimeMs: expect.any(Number) as number })
+    })
+
+    // Levels 1 to 3 have no individual access, and the others are not in the specification
+    test.each([0x01, 0x02, 0x03, 0x80, 0x84, 0xff])(
+      'does not ask a device of conformity level %i',
+      async (level) => {
+        const read = jest.fn().mockResolvedValue({ ...basic, conformityLevel: level })
+        mockClient.readDeviceIdentification = read
+
+        const result = await identifyDevice(mockClient as ModbusRTU)
+
+        expect(result).toEqual({ ...found, responseTimeMs: expect.any(Number) as number })
+        expect(read).toHaveBeenCalledTimes(1)
+      }
+    )
+
+    test.each([
+      ['a device without FC43', modbusException(1, 'Illegal function')],
+      ['no device', Object.assign(new Error('Timed out'), { errno: 'ETIMEDOUT' })],
+    ])('sends no second request to %s', async (_, error) => {
+      mockClient.readDeviceIdentification = jest.fn().mockRejectedValue(error)
+
+      await identifyDevice(mockClient as ModbusRTU)
+
+      expect(mockClient.readDeviceIdentification).toHaveBeenCalledTimes(1)
     })
   })
 
@@ -177,11 +255,12 @@ describe('identifyDevice', () => {
     test.each([50, 100])('measures the response time of a %i ms response', async (delayMs) => {
       mockClient.readDeviceIdentification = jest.fn().mockImplementation(async () => {
         await new Promise((resolve) => setTimeout(resolve, delayMs))
-        return { data: { 0: 'Device' } }
+        return { data: { 0: 'Device' }, conformityLevel: 0x81 }
       })
 
       const resultPromise = identifyDevice(mockClient as ModbusRTU)
-      await jest.advanceTimersByTimeAsync(delayMs)
+      // The second request, for the model name, is not part of the response time
+      await jest.advanceTimersByTimeAsync(2 * delayMs)
       const result = await resultPromise
 
       expect(result.responseTimeMs).toBe(delayMs)

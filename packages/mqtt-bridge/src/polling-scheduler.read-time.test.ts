@@ -50,6 +50,48 @@ describe('PollingScheduler read time callback', () => {
     expect(onRead).toHaveBeenCalledWith('device1', 250, ok)
   })
 
+  it('should report the read time when the clock is set back during the read', async () => {
+    const onData = jest.fn()
+    scheduler = new PollingScheduler(onData, jest.fn(), onRead)
+    scheduler.scheduleDevice(
+      'device1',
+      { ...config, allowWrites: true },
+      driverWithRead(250, false)
+    )
+    scheduler.start()
+
+    await jest.advanceTimersByTimeAsync(1000 + 100)
+    jest.setSystemTime(Date.now() - 3_600_000)
+    await jest.advanceTimersByTimeAsync(150)
+    expect(onRead).toHaveBeenCalledWith('device1', 250, true)
+    expect(onData).toHaveBeenLastCalledWith('device1', { temp: 1 }, { readMs: 250 })
+
+    const write = scheduler.writeDevice('device1', {})
+    await jest.advanceTimersByTimeAsync(100)
+    jest.setSystemTime(Date.now() - 3_600_000)
+    await jest.advanceTimersByTimeAsync(150)
+    await write
+    expect(onData).toHaveBeenLastCalledWith(
+      'device1',
+      { temp: 1 },
+      { readMs: 250, afterWrite: true }
+    )
+  })
+
+  it('should publish the read time in whole milliseconds', async () => {
+    let clock = 0
+    const now = jest.spyOn(performance, 'now').mockImplementation(() => (clock += 100.4))
+    try {
+      scheduler.scheduleDevice('device1', config, driverWithRead(250, false))
+      scheduler.start()
+      await jest.advanceTimersByTimeAsync(1000 + 250)
+
+      expect(onRead).toHaveBeenCalledWith('device1', 100, true)
+    } finally {
+      now.mockRestore()
+    }
+  })
+
   it('should pass the read time with the data of a poll and of the read after a write', async () => {
     const onData = jest.fn()
     scheduler = new PollingScheduler(onData, jest.fn())

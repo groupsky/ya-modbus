@@ -70,7 +70,7 @@ can still give wrong values: set `timeout` higher than the slowest reply of the 
 
 `createRTUTransport()` and `TransportManager` do this. With `SlaveTransport`, share a
 `new LastRequest(timeout)` between the transports on the port. With `createModbusTransport()`, give
-the timeout as the last argument.
+the timeout as the fifth argument, `rtuTimeout`.
 
 ## Several devices on one connection
 
@@ -161,6 +161,10 @@ try {
 ```
 
 `normalizeModbusError(error)` applies the same conversion to any caught value.
+
+`classifyError(error)` tells what kind of error any caught value is: `ErrorType.Timeout`,
+`ErrorType.CRC`, `ErrorType.ModbusException` or `ErrorType.Unknown`. It checks the properties
+above first, and the text of the message only after that.
 
 ### Errors of failed requests
 

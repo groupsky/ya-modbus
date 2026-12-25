@@ -34,7 +34,7 @@ async function main() {
 }
 ```
 
-**Key verification**: Named exports are available directly on the `require()` result, without `.default` access (no package has a default export)
+**Key verification**: Named exports are available directly on the `require()` result, without `.default` access (no package has a default export). The test fails when a package gets one
 
 **Note**: JavaScript consumers cannot import type-only packages like `@ya-modbus/driver-types`
 
@@ -124,9 +124,10 @@ async function main() {
 
 This script:
 
-1. **Verifies package coverage** - Ensures all packages are declared and imported
-2. **Runs all 4 consumer examples** - Tests CJS, ESM, TypeScript CJS, and TypeScript ESM
-3. **Reports results** - Shows which examples passed/failed
+1. **Checks the build** - Stops and names the packages that are not built. Run `npm run build` from the root of the repo first
+2. **Verifies package coverage** - Ensures all packages are declared and imported
+3. **Runs all 4 consumer examples** - Tests CJS, ESM, TypeScript CJS, and TypeScript ESM
+4. **Reports results** - Shows which examples passed/failed
 
 ### Run Package Coverage Verification Only
 
@@ -140,7 +141,7 @@ This script dynamically discovers all publishable packages and verifies:
 - All consumer examples include all packages in `dependencies`
 - All test files import from all packages
 
-It also prints which import patterns (named, default/namespace) each test file uses. This output is informational and does not fail the check.
+It also prints which import patterns (named, namespace object) each test file uses. This output is informational and does not fail the check.
 
 ### Run Individual Example
 
@@ -162,18 +163,7 @@ Each example verifies:
 
 ### Package Coverage
 
-All examples test **all 10 publishable packages** from the monorepo:
-
-- **@ya-modbus/cli** - Command-line interface
-- **@ya-modbus/device-profiler** - Device profiling utilities
-- **@ya-modbus/driver-ex9em** - EX9EM device driver
-- **@ya-modbus/driver-loader** - Dynamic driver loading
-- **@ya-modbus/driver-sdk** - SDK utilities and functions
-- **@ya-modbus/driver-types** - TypeScript type definitions
-- **@ya-modbus/driver-xymd1** - XY-MD1 device driver
-- **@ya-modbus/emulator** - Modbus device emulator
-- **@ya-modbus/mqtt-bridge** - MQTT bridge service
-- **@ya-modbus/transport** - Transport layer (TCP/RTU)
+All examples test every publishable package that can be imported. Run `node verify-coverage.js` for the current list. The JavaScript consumers list the type-only `@ya-modbus/driver-types` as a dependency but do not import it.
 
 Package coverage is **verified dynamically** - when you add a new package, `verify-coverage.js` will detect it and require it to be tested.
 
@@ -201,7 +191,7 @@ This ensures package compatibility is never broken.
 When you add a new publishable package to the monorepo:
 
 1. The `verify-coverage.js` script will **automatically detect it**
-2. CI will **fail** until the package is added to all consumer examples
+2. CI will **fail** until the package is added to all consumer examples. The script prints the files to change and the dependency lines to add
 3. Add the package to each consumer's `package.json`:
    ```json
    "@ya-modbus/your-new-package": "file:../../packages/your-new-package"
@@ -233,6 +223,8 @@ Examples use `file:` protocol to depend on local packages:
 ```
 
 This ensures examples test the actual built packages (from `dist/` directories), not the source code.
+
+The examples have no tracked lock file: it lists the linked packages with their versions, so each release or new package would make it stale.
 
 ## Troubleshooting
 

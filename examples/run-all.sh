@@ -31,9 +31,11 @@ run_example() {
 
   cd "$example_dir"
 
-  # Install dependencies
-  if ! npm install --silent > /dev/null 2>&1; then
-    echo -e "${RED}✗ Failed to install dependencies${NC}"
+  # Install dependencies. No lock file: it would be stale after each release of a linked package
+  local install_output
+  if ! install_output=$(npm install --no-package-lock --loglevel=error 2>&1); then
+    printf '%s\n' "$install_output"
+    echo -e "${RED}✗ Failed to install dependencies: $example_name${NC}"
     FAILED_EXAMPLES+=("$example_name (install)")
     cd "$SCRIPT_DIR"
     return 1
@@ -54,7 +56,10 @@ run_example() {
   return 0
 }
 
-# First, verify package coverage
+# The examples load the built files
+node verify-build.js
+
+# Verify package coverage
 echo -e "${BLUE}Running package coverage verification...${NC}"
 echo ""
 if ! node verify-coverage.js; then

@@ -55,6 +55,8 @@ This will:
   - So a `--delay` at or below `--timeout` adds no wait after such attempts. A larger `--delay` makes each attempt that times out take about `--delay` ms.
   - After a device is found, the scanner waits the full `--delay`, unless `--max-devices` is reached and the scan stops
 
+In the lists of `--id`, `--parity` and `--baud-rate`, empty parts are skipped (`1,,2` is `1,2`). A list without any value is an error.
+
 - `--id <spec>` - Limit search to specific slave IDs (can be specified multiple times)
   - Format: Single IDs or ranges separated by commas (e.g., `1,2,3-5`)
   - Multiple `--id` flags are merged and deduplicated
@@ -196,7 +198,7 @@ Discovery complete! Found 2 device(s).
 ┌──────────┬───────────┬────────┬───────────┬──────────┬────────────┬───────────────────────┐
 │ Slave ID │ Baud Rate │ Parity │ Data/Stop │ Response │ Vendor     │ Model                 │
 ├──────────┼───────────┼────────┼───────────┼──────────┼────────────┼───────────────────────┤
-│ 1        │ 9600      │ E      │ 8E1       │ 12ms     │ XY-MD1     │ AC-100                │
+│ 1        │ 9600      │ E      │ 8E1       │ 12ms     │ XY-MD1     │ AC-100 Pro            │
 │ 3        │ 14400     │ N      │ 8N1       │ 19ms     │ -          │ -                     │
 └──────────┴───────────┴────────┴───────────┴──────────┴────────────┴───────────────────────┘
 ```
@@ -221,6 +223,7 @@ Output:
     "identification": {
       "vendorName": "XY-MD1",
       "productCode": "AC-100",
+      "modelName": "AC-100 Pro",
       "revision": "v1.2.3",
       "supportsFC43": true
     }
@@ -291,6 +294,29 @@ Progress: 35% (520/1482) | Devices found: 1 | Elapsed: 8m 40s | ETA: 16m 2s
 
 ## Troubleshooting
 
+### The Serial Port Cannot Be Opened
+
+When the port cannot be opened with any of the serial settings, `discover` prints the reason, for example `Error: No such file or directory, cannot open /dev/ttyUSB0`, and the exit code is 1.
+
+For `Permission denied` on Linux or macOS:
+
+```bash
+# Add user to dialout group
+sudo usermod -a -G dialout $USER
+# Log out and back in
+
+# Or run with sudo (not recommended)
+sudo ya-modbus discover --port /dev/ttyUSB0
+```
+
+When only some of the settings cannot be opened, for example because the adapter does not support a baud rate, the scan goes on. A warning on stderr names each skipped setting and the reason, also with `--silent`:
+
+```
+Warning: skipped 14400/even/8/1, could not open /dev/ttyUSB0: ...
+```
+
+A scan that opens the port and finds no device has exit code 0.
+
 ### No Devices Found
 
 **Possible causes:**
@@ -307,22 +333,11 @@ Progress: 35% (520/1482) | Devices found: 1 | Elapsed: 8m 40s | ETA: 16m 2s
    # Windows: Check Device Manager for COM ports
    ```
 
-2. **Permission denied** (Linux/macOS)
-
-   ```bash
-   # Add user to dialout group
-   sudo usermod -a -G dialout $USER
-   # Log out and back in
-
-   # Or run with sudo (not recommended)
-   sudo ya-modbus discover --port /dev/ttyUSB0
-   ```
-
-3. **Device uses uncommon parameters**
+2. **Device uses uncommon parameters**
    - Try `--strategy thorough`
    - Increase `--timeout 2000` for slow devices
 
-4. **Hardware issues**
+3. **Hardware issues**
    - Check RS-485 wiring (A to A, B to B)
    - Verify 120Ω termination resistors at bus ends
    - Check for proper biasing (if required)
@@ -536,12 +551,13 @@ jq '.[] | {id: .slaveId, baud: .baudRate, parity: .parity}' devices.json
 
 ### Detection Methods
 
-The discover command sends one Modbus function code to each parameter combination:
+The discover command sends one Modbus request to each parameter combination, and one more to a device that has a model name to read:
 
 **FC43/14 - Read Device Identification**
 
 - MEI (Modbus Encapsulated Interface)
 - Reads vendor name, product code, revision
+- A device that says it supports the read of a single object (conformity level 0x81 to 0x83) gets a second request for its model name. Without a model name, the "Model" column shows the product code
 - Not supported by all devices. A device that answers with an exception is still reported as present, except for the gateway exceptions 0x0A and 0x0B (see Response Classification).
 - A device that does not answer at all (timeout) is reported as not found, even if it supports other function codes such as FC03
 

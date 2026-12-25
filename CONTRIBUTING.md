@@ -228,14 +228,32 @@ describe('parseModbusFloat32', () => {
 **Tools**: Jest with Emulator
 
 ```typescript
-// Example: Testing device + transport
-import { MyDevice } from '../my-device'
+// Example: Testing driver + transport (next to the driver of packages/driver-xymd1)
 import { ModbusEmulator } from '@ya-modbus/emulator'
+import { createTransport } from '@ya-modbus/transport'
 
-describe('MyDevice Integration', () => {
-  it('should read data via RTU transport', async () => {
-    const emulator = new ModbusEmulator({ transport: 'rtu' })
-    // ... test device communication
+import { createDriver } from './index'
+
+describe('XY-MD1 driver', () => {
+  it('should read the temperature over TCP', async () => {
+    const emulator = new ModbusEmulator({ transport: 'tcp', host: '127.0.0.1', port: 0 })
+    // Input register 1 holds the temperature in tenths of a degree
+    emulator.addDevice({ slaveId: 1, registers: { input: { 1: 235 } } })
+    await emulator.start()
+    const transport = await createTransport({
+      host: '127.0.0.1',
+      port: emulator.getTcpPort()!,
+      slaveId: 1,
+    })
+
+    try {
+      const driver = await createDriver({ transport, slaveId: 1 })
+
+      expect(await driver.readDataPoint('temperature')).toBeCloseTo(23.5, 1)
+    } finally {
+      await transport.close()
+      await emulator.stop()
+    }
   })
 })
 ```
@@ -266,17 +284,15 @@ import { ModbusEmulator } from '@ya-modbus/emulator'
 const emulator = new ModbusEmulator({
   transport: 'rtu',
   port: '/dev/pts/10', // Virtual serial port
-  devices: [
-    {
-      slaveId: 1,
-      type: 'custom',
-      registers: {
-        // Define register values
-        0x0000: 230.5,
-        0x0006: 5.2,
-      },
-    },
-  ],
+})
+
+emulator.addDevice({
+  slaveId: 1,
+  registers: {
+    // A register holds a whole number from 0 to 65535
+    holding: { 0: 2305 }, // 230.5 V in tenths of a volt
+    input: { 6: 52 }, // 5.2 A in tenths of an ampere
+  },
 })
 
 await emulator.start()
@@ -288,16 +304,18 @@ await emulator.stop()
 
 **Emulator capabilities:**
 
-- Simulate RTU and TCP devices
+- Simulate RTU and TCP devices, and devices in memory without a port
 - Configure register values
-- Simulate errors (timeout, CRC, exceptions)
-- Test edge cases (disconnection, slow responses)
+- Simulate slow responses (timing delays)
+- Answer unsupported requests with Modbus exceptions, and leave requests without an answer so the client times out
+
+It has no option to inject CRC errors or exceptions. See `packages/emulator/README.md` for every option.
 
 ## Code Style
 
 ### TypeScript Standards
 
-- **Strict mode**: Enabled (`strict: true` in tsconfig.json)
+- **Strict mode**: Enabled (`strict: true` in tsconfig.base.json)
 - **No `any`**: Use proper types or `unknown`
 - **Explicit return types**: For public functions
 - **Interface over type**: Prefer interfaces for objects
@@ -553,40 +571,7 @@ Install extensions:
 
 ### Creating a New Package
 
-```bash
-# 1. Create package directory
-mkdir -p packages/my-package/src
-
-# 2. Initialize package.json
-cat > packages/my-package/package.json << 'EOF'
-{
-  "name": "@ya-modbus/my-package",
-  "version": "0.0.0",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
-  "scripts": {
-    "build": "tsc",
-    "test": "jest"
-  }
-}
-EOF
-
-# 3. Add tsconfig.json
-cat > packages/my-package/tsconfig.json << 'EOF'
-{
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "outDir": "dist",
-    "rootDir": "."
-  },
-  "include": ["src"]
-}
-EOF
-
-# 4. Write tests FIRST
-# 5. Implement package
-# 6. Update root package.json workspaces if needed
-```
+See `docs/NEW-PACKAGE.md` for the steps, and `docs/agents/package-creation.md` for the required files. Copy the structure of `packages/driver-xymd1`.
 
 ### Package Dependencies
 
@@ -600,7 +585,7 @@ EOF
 }
 ```
 
-Use a version range that matches the version of the local package. npm then links the local package instead of downloading it.
+In `dependencies`, use a version range that matches the version of the local package. In `devDependencies`, use `*` for local packages. npm then links the local package instead of downloading it. See [Internal Dependencies](docs/NEW-PACKAGE.md#internal-dependencies).
 
 **External dependencies:**
 
@@ -670,52 +655,35 @@ This allows refactoring internal code without breaking tests.
 
 ```typescript
 // Good: Test observable behavior
-describe('DevicePolling', () => {
-  it('should read voltage value from device', async () => {
-    const emulator = new ModbusEmulator()
-    emulator.setRegister(0x0000, 230.5)
-    await emulator.start()
+it('should read the temperature in degrees Celsius', async () => {
+  const transport = {
+    // 0x00eb = 235, which is 23.5 °C
+    readInputRegisters: jest.fn().mockResolvedValue(Buffer.from([0x00, 0xeb])),
+  } as unknown as Transport
+  const driver = await createDriver({ transport, slaveId: 1 })
 
-    const device = new SDM630({ transport: emulator.getTransport() })
-    const data = await device.read(['voltage'])
-
-    expect(data.voltage).toBeCloseTo(230.5, 1)
-  })
+  expect(await driver.readDataPoint('temperature')).toBeCloseTo(23.5, 1)
 })
 
 // Bad: Test implementation details
-describe('DevicePolling', () => {
-  it('should call readHoldingRegisters with correct address', async () => {
-    const device = new SDM630()
-    const spy = jest.spyOn(device.transport, 'readHoldingRegisters')
+it('should call readInputRegisters with the correct address', async () => {
+  const readInputRegisters = jest.fn().mockResolvedValue(Buffer.from([0x00, 0xeb]))
+  const transport = { readInputRegisters } as unknown as Transport
+  const driver = await createDriver({ transport, slaveId: 1 })
 
-    await device.read(['voltage'])
+  await driver.readDataPoint('temperature')
 
-    expect(spy).toHaveBeenCalledWith(0x0000, 2)
-  })
+  expect(readInputRegisters).toHaveBeenCalledWith(1, 2)
 })
 
 // Good: Test error handling behavior
-it('should retry on timeout and eventually fail', async () => {
-  const emulator = new ModbusEmulator()
-  emulator.simulateTimeout(true)
-  await emulator.start()
+it('should reject when the device does not answer', async () => {
+  const transport = {
+    readInputRegisters: jest.fn().mockRejectedValue(new Error('Timed out')),
+  } as unknown as Transport
+  const driver = await createDriver({ transport, slaveId: 1 })
 
-  const device = new SDM630({ transport: emulator.getTransport() })
-
-  await expect(device.read(['voltage'])).rejects.toThrow('timeout')
-})
-
-// Bad: Test retry implementation
-it('should call retry function 3 times', async () => {
-  const device = new SDM630()
-  const retrySpy = jest.spyOn(device, 'retryOperation')
-
-  try {
-    await device.read(['voltage'])
-  } catch {}
-
-  expect(retrySpy).toHaveBeenCalledTimes(3)
+  await expect(driver.readDataPoint('temperature')).rejects.toThrow('Timed out')
 })
 ```
 
@@ -774,21 +742,33 @@ const mockDeviceRegistry = {
 
 // Good: Test behavior, not implementation
 it('should publish device data to MQTT', async () => {
-  const bridge = new ModbusBridge({ mqtt: mockMqtt })
-  await bridge.addDevice({ id: 'test', driver: 'SDM630' })
+  const broker = await startTestBroker()
+  try {
+    await withBridgeAndMockDriver(broker, async (bridge) => {
+      const published = waitForPublish(broker, 'modbus/meter_1/data')
 
-  await bridge.poll()
+      await bridge.addDevice({
+        deviceId: 'meter_1',
+        driver: '@ya-modbus/driver-xymd1',
+        connection: { type: 'tcp', host: 'localhost', port: 502, slaveId: 1 },
+        polling: { interval: 100 },
+      })
 
-  expect(mockMqtt.publish).toHaveBeenCalledWith('modbus/test/data', expect.any(String))
+      const { payload } = await published
+      expect(JSON.parse(payload.toString())).toMatchObject({ deviceId: 'meter_1' })
+    })
+  } finally {
+    await broker.close()
+  }
 })
 
 // Bad: Test implementation details
-it('should call internal polling engine', async () => {
-  const bridge = new ModbusBridge()
-  await bridge.poll()
+it('should call the internal polling scheduler', async () => {
+  const start = jest.spyOn(PollingScheduler.prototype, 'start')
 
-  expect(bridge.pollingEngine.poll).toHaveBeenCalled()
-  expect(bridge.deviceRegistry.getDevices).toHaveBeenCalled()
+  await bridge.start()
+
+  expect(start).toHaveBeenCalled()
 })
 ```
 
@@ -910,8 +890,11 @@ npm run clean
 # Rebuild all packages
 npm run build
 
-# Check TypeScript errors
-npx tsc --noEmit
+# Check TypeScript errors in all packages and tests (needs no build)
+npm run typecheck:tests
+
+# Check one package (needs no build)
+npx tsc -p packages/driver-xymd1/tsconfig.lint.json
 ```
 
 ### Emulator Issues
@@ -921,10 +904,10 @@ npx tsc --noEmit
 ps aux | grep emulator
 
 # Kill stuck emulator
-pkill -f modbus-emulator
+pkill -f ya-modbus-emulator
 
 # Use different port
-emulator.start({ port: 5503 })
+ya-modbus-emulator --transport tcp --host 127.0.0.1 --port 5503 --slave-id 1
 ```
 
 ## Getting Help

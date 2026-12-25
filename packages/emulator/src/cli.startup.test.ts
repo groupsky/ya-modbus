@@ -2,7 +2,10 @@
  * The bin file imports cli.ts and calls main(). Importing cli.ts must not start the
  * emulator by itself, otherwise it starts twice and prints the startup banner twice.
  */
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createConnection } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { getFreePort } from './transports/test-free-port.js'
 
@@ -161,3 +164,49 @@ test.each(['abc', '5020abc', ''])(
     )
   }
 )
+
+test.each([
+  ['--slave-id', 'abc', 'Slave ID must be a whole number from 1 to 247, got "abc"'],
+  ['--slave-id', '0', 'Slave ID must be a whole number from 1 to 247, got 0'],
+  ['--slave-id', '1x', 'Slave ID must be a whole number from 1 to 247, got "1x"'],
+  ['--baud-rate', 'abc', 'Baud rate must be a whole number above 0, got "abc"'],
+  ['--baud-rate', '9600abc', 'Baud rate must be a whole number above 0, got "9600abc"'],
+  ['--parity', 'foo', 'Parity must be none, even or odd, got "foo"'],
+  ['--port', ' ', 'RTU transport requires port (serial port path)'],
+])('rejects %s %j with a clear error', async (flag, value, message) => {
+  // The last value of a flag counts. The config is rejected before a serial port is opened.
+  process.argv = [
+    ...['node', 'ya-modbus-emulator', '--transport', 'rtu', '--port', '/dev/does-not-exist'],
+    ...['--slave-id', '1', flag, value],
+  ]
+  const errorSpy = jest.spyOn(console, 'error').mockImplementation()
+
+  const { main } = await import('./cli.js')
+  await expect(main()).rejects.toThrow('process.exit called')
+
+  expect(process.exit).toHaveBeenCalledWith(1)
+  expect(errorSpy).toHaveBeenCalledWith('[ERROR]', message)
+})
+
+test('a config file can set maxConnections', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'emulator-cli-'))
+  const file = join(dir, 'config.yaml')
+  writeFileSync(
+    file,
+    'transport: { type: tcp, host: 127.0.0.1, port: 0, maxConnections: 0 }\ndevices: [{ slaveId: 1 }]\n'
+  )
+  process.argv = ['node', 'ya-modbus-emulator', '--config', file]
+  const errorSpy = jest.spyOn(console, 'error').mockImplementation()
+  try {
+    const { main } = await import('./cli.js')
+    await expect(main()).rejects.toThrow('process.exit called')
+  } finally {
+    rmSync(dir, { recursive: true })
+  }
+
+  // The error shows that the value reaches the emulator
+  expect(errorSpy).toHaveBeenCalledWith(
+    '[ERROR]',
+    'Maximum number of connections must be a whole number of 1 or more, got 0'
+  )
+})

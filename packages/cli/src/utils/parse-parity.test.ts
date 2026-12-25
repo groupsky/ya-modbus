@@ -31,7 +31,6 @@ describe('parseParity', () => {
   test.each([
     ['invalid parity value', 'invalid'],
     ['invalid in list', 'none,invalid,even'],
-    ['empty part in list', 'none,,even'],
     ['typo', 'evn'],
     ['number', '1'],
   ])('should throw error for invalid parity: %s', (_, input) => {
@@ -44,5 +43,16 @@ describe('parseParity', () => {
 
   test('should throw error for whitespace-only string', () => {
     expect(() => parseParity('  ')).toThrow(/empty string/i)
+  })
+
+  test.each(['none,,even', ',none,even', 'none,even,'])(
+    'should skip the empty part of "%s"',
+    (spec) => {
+      expect(parseParity(spec)).toEqual(['none', 'even'])
+    }
+  )
+
+  test.each([',', ' , ,'])('should throw error for "%s", a list without a value', (spec) => {
+    expect(() => parseParity(spec)).toThrow(`Invalid parity specification: no value in "${spec}"`)
   })
 })

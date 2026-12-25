@@ -13,6 +13,7 @@ export interface ConfigFile {
     type: 'tcp' | 'rtu' | 'memory'
     port?: number | string
     host?: string
+    maxConnections?: number
     baudRate?: number
     parity?: 'none' | 'even' | 'odd'
     dataBits?: 7 | 8

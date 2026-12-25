@@ -54,6 +54,68 @@ describe('runProfileScan', () => {
     expect(mockTransport.close).toHaveBeenCalled()
   })
 
+  describe('progress line', () => {
+    let mockWrite: jest.SpyInstance
+
+    beforeEach(() => {
+      jest.useFakeTimers({ doNotFake: ['queueMicrotask'] })
+      mockWrite = jest.spyOn(process.stdout, 'write').mockReturnValue(true)
+    })
+
+    afterEach(() => {
+      mockWrite.mockRestore()
+      jest.useRealTimers()
+    })
+
+    /** Scan 4 batches of registers; each read takes 20 seconds of the fake clock */
+    async function scan(format: 'table' | 'json' | 'yaml', batchSize = 1): Promise<string[]> {
+      const mockTransport = {
+        readHoldingRegisters: jest.fn(
+          (_address: number, count: number) =>
+            new Promise((resolve) => setTimeout(() => resolve(Buffer.alloc(count * 2)), 20_000))
+        ),
+        close: jest.fn().mockResolvedValue(undefined),
+      } as unknown as Transport
+
+      const scanned = runProfileScan({
+        transport: mockTransport,
+        type: RegisterType.Holding,
+        startAddress: 0,
+        endAddress: 4 * batchSize - 1,
+        batchSize,
+        format,
+      })
+      await jest.runAllTimersAsync()
+      await scanned
+
+      return mockWrite.mock.calls.map(([text]) => String(text))
+    }
+
+    it('should show the elapsed time and the ETA, and overwrite a longer line', async () => {
+      const first = 'Progress: 1/4 (25%) | Elapsed: 20s | ETA: 1m 0s'
+
+      expect(await scan('table')).toEqual([
+        `\r${first}`,
+        `\r${'Progress: 2/4 (50%) | Elapsed: 40s | ETA: 40s'.padEnd(first.length)}`,
+        '\rProgress: 3/4 (75%) | Elapsed: 1m 0s | ETA: 20s',
+        `\r${'Progress: 4/4 (100%) | Elapsed: 1m 20s'.padEnd(first.length)}`,
+      ])
+    })
+
+    it('should count all registers of a batch, so the ETA is right from the first batch', async () => {
+      expect((await scan('table', 10)).map((line) => line.trim())).toEqual([
+        'Progress: 10/40 (25%) | Elapsed: 20s | ETA: 1m 0s',
+        'Progress: 20/40 (50%) | Elapsed: 40s | ETA: 40s',
+        'Progress: 30/40 (75%) | Elapsed: 1m 0s | ETA: 20s',
+        'Progress: 40/40 (100%) | Elapsed: 1m 20s',
+      ])
+    })
+
+    it.each(['json', 'yaml'] as const)('should print no progress as %s', async (format) => {
+      expect(await scan(format)).toEqual([])
+    })
+  })
+
   it('should scan input registers', async () => {
     const mockTransport: Transport = {
       readInputRegisters: jest.fn().mockResolvedValue(Buffer.from([0xab, 0xcd])),

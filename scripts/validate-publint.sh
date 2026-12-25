@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Runs publint on all publishable packages in the monorepo.
+# Runs publint on all publishable packages in the monorepo, and checks that no
+# package ships the build info files of tsc. Run after `npm run build`.
 # Uses lerna to discover packages (automatically excludes private packages).
 #
 # See: https://publint.dev/
@@ -36,6 +37,14 @@ while IFS= read -r pkg_dir; do
   fi
   echo
 done < <(echo "$pkg_list" | jq -r '.[].location')
+
+build_info=$(npm pack --workspaces --dry-run --json --ignore-scripts |
+  jq -r '.[] | .name as $name | .files[].path | select(endswith(".tsbuildinfo")) | "  \($name): \(.)"')
+if [ -n "$build_info" ]; then
+  echo 'Build info in npm packages (add "!**/*.tsbuildinfo" to files in package.json):'
+  echo "$build_info"
+  has_errors=1
+fi
 
 if [ $has_errors -eq 1 ]; then
   echo -e "\033[31mPublint validation failed!\033[0m"

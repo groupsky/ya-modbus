@@ -2,7 +2,8 @@
  * Tests for JSON formatter
  */
 
-import { ErrorType } from './error-classifier.js'
+import { ErrorType } from '@ya-modbus/transport'
+
 import { formatJSON, type JSONFormatterOptions } from './json-formatter.js'
 import { RegisterType } from './read-tester.js'
 import type { ScanResult } from './register-scanner.js'

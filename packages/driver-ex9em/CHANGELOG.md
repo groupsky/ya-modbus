@@ -3,6 +3,60 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.6.59](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-ex9em@0.6.58...@ya-modbus/driver-ex9em@0.6.59) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-ex9em
+
+## [0.6.58](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-ex9em@0.6.57...@ya-modbus/driver-ex9em@0.6.58) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-ex9em
+
+## [0.6.57](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-ex9em@0.6.56...@ya-modbus/driver-ex9em@0.6.57) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-ex9em
+
+## [0.6.56](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-ex9em@0.6.55...@ya-modbus/driver-ex9em@0.6.56) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-ex9em
+
+## [0.6.55](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-ex9em@0.6.54...@ya-modbus/driver-ex9em@0.6.55) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-ex9em
+
+## [0.6.54](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-ex9em@0.6.53...@ya-modbus/driver-ex9em@0.6.54) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-ex9em
+
+## [0.6.53](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-ex9em@0.6.52...@ya-modbus/driver-ex9em@0.6.53) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-ex9em
+
+## [0.6.52](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-ex9em@0.6.51...@ya-modbus/driver-ex9em@0.6.52) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-ex9em
+
+## [0.6.51](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-ex9em@0.6.50...@ya-modbus/driver-ex9em@0.6.51) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-ex9em
+
+## [0.6.50](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-ex9em@0.6.49...@ya-modbus/driver-ex9em@0.6.50) (2026-12-24)
+
+### Bug Fixes
+
+* leave the build info of tsc out of the npm packages ([#935](https://github.com/groupsky/ya-modbus/issues/935)) ([960cb4a](https://github.com/groupsky/ya-modbus/commit/960cb4a5a114a31b5216955a7d7c31a8e3078f0d)), closes [#714](https://github.com/groupsky/ya-modbus/issues/714)
+
+## [0.6.49](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-ex9em@0.6.48...@ya-modbus/driver-ex9em@0.6.49) (2026-12-23)
+
+**Note:** Version bump only for package @ya-modbus/driver-ex9em
+
+## [0.6.48](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-ex9em@0.6.47...@ya-modbus/driver-ex9em@0.6.48) (2026-12-23)
+
+**Note:** Version bump only for package @ya-modbus/driver-ex9em
+
+## [0.6.47](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-ex9em@0.6.46...@ya-modbus/driver-ex9em@0.6.47) (2026-12-23)
+
+**Note:** Version bump only for package @ya-modbus/driver-ex9em
+
 ## [0.6.46](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-ex9em@0.6.45...@ya-modbus/driver-ex9em@0.6.46) (2026-12-23)
 
 **Note:** Version bump only for package @ya-modbus/driver-ex9em

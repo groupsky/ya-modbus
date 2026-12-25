@@ -1,3 +1,4 @@
+import { classifyError, ErrorType } from '@ya-modbus/transport'
 import type ModbusRTU from 'modbus-serial'
 
 /**
@@ -14,6 +15,9 @@ const FC43_READ_DEVICE_ID_CODE = {
   /** Specific individual object request */
   SPECIFIC: 4,
 } as const
+
+/** Conformity levels of a device that supports SPECIFIC (individual access) */
+const FC43_INDIVIDUAL_ACCESS = [0x81, 0x82, 0x83]
 
 /**
  * FC43 Object ID values for device identification
@@ -94,48 +98,95 @@ function isModbusException(error: unknown): number | undefined {
   return undefined
 }
 
-/**
- * Check if error is a timeout (device not responding)
- *
- * The modbus-serial library can return timeout errors in different formats:
- * - Error with message containing "timeout" (most common)
- * - Error with errno='ETIMEDOUT' (serial port timeout)
- * - Error with code='ETIMEDOUT' (TCP socket timeout)
- *
- * We check all three formats to handle different error sources reliably.
- */
-function isTimeout(error: unknown): boolean {
-  if (!error || typeof error !== 'object') {
-    return false
-  }
+/** Objects of a device, by object ID */
+type DeviceObjects = Record<number, string | undefined>
 
-  const err = error as { message?: string; errno?: string; code?: string }
+type FC43Callback = (
+  error: unknown,
+  result?: { data: DeviceObjects; conformityLevel?: number }
+) => void
 
-  return Boolean(
-    (err.message?.toLowerCase().includes('timeout') ?? false) ||
-    err.errno === 'ETIMEDOUT' ||
-    err.code === 'ETIMEDOUT'
-  )
+/** The method with which modbus-serial asks for the rest of a split answer. Not in its types. */
+interface FollowUpClient {
+  writeFC43: (address: number, readCode: number, objectId: number, next: FC43Callback) => void
 }
 
 /**
- * Check if error is a CRC error (wrong serial parameters)
+ * Read device identification objects with FC43, also when the answer is split
  *
- * The modbus-serial library can return CRC errors in different formats:
- * - Error with message containing "crc" (most common, e.g., "CRC error")
- * - Error with errno='CRC' (serial port CRC validation failure)
+ * When a device announces that more objects follow, modbus-serial asks for them itself, with no
+ * limit. When such a follow-up request fails, its callback throws outside of the promise, which
+ * stops the process. So this ends the follow-ups itself: after a failed one, and when the device
+ * announces an object that it already sent or that is not needed. The result then has the objects
+ * received so far, and no conformity level, because modbus-serial does not pass it on.
  *
- * CRC errors indicate wrong serial parameters (baud rate, parity, etc.)
- * and are distinguished from timeouts to guide parameter tuning.
+ * @param client - Configured ModbusRTU client
+ * @param readCode - Read device ID code
+ * @param firstObjectId - Object to start at
+ * @param lastObjectId - Last object that is needed
+ * @returns The objects, and the conformity level of the device if it is known
+ * @throws Error when the first request fails
  */
-function isCRCError(error: unknown): boolean {
-  if (!error || typeof error !== 'object') {
-    return false
+async function readObjects(
+  client: ModbusRTU,
+  readCode: number,
+  firstObjectId: number,
+  lastObjectId: number
+): Promise<{ objects: DeviceObjects; conformityLevel: number | undefined }> {
+  const { writeFC43 } = Object.getPrototypeOf(client) as FollowUpClient
+  let requestedId = firstObjectId
+  let active = true
+
+  // modbus-serial calls this only for follow-ups, and adds the earlier objects to the result.
+  // It stays on the client after the read: a second device with the same slave ID can still send
+  // a late answer that announces more objects.
+  const sendFollowUp: FollowUpClient['writeFC43'] = (address, code, objectId, next) => {
+    const stop = (): void => next(null, { data: {} })
+    if (!active || objectId <= requestedId || objectId > lastObjectId) {
+      stop()
+      return
+    }
+    requestedId = objectId
+    writeFC43.call(client, address, code, objectId, (error, result) => {
+      if (error) stop()
+      else next(null, result)
+    })
   }
+  Object.assign(client, { writeFC43: sendFollowUp })
 
-  const err = error as { message?: string; errno?: string }
+  try {
+    const response = await client.readDeviceIdentification(readCode, firstObjectId)
+    return {
+      // The types say string[], but modbus-serial returns { 0: "vendor", 1: "product" }
+      objects: response.data ?? {},
+      conformityLevel: response.conformityLevel,
+    }
+  } finally {
+    active = false
+  }
+}
 
-  return Boolean((err.message?.toLowerCase().includes('crc') ?? false) || err.errno === 'CRC')
+/**
+ * Read the model name with FC43. The basic read does not return it, and it is optional: a
+ * device can answer with an exception or without the object, or not answer at all.
+ *
+ * @param client - Client of a device that answered the basic read
+ * @returns The model name, or undefined when the device does not give one
+ */
+async function readModelName(client: ModbusRTU): Promise<string | undefined> {
+  try {
+    const { objects } = await readObjects(
+      client,
+      FC43_READ_DEVICE_ID_CODE.SPECIFIC,
+      FC43_OBJECT_ID.MODEL_NAME,
+      FC43_OBJECT_ID.MODEL_NAME
+    )
+    // Some devices fill a fixed length with zero bytes or spaces
+    const modelName = objects[FC43_OBJECT_ID.MODEL_NAME]?.replaceAll('\0', '').trim()
+    return modelName === '' ? undefined : modelName
+  } catch {
+    return undefined
+  }
 }
 
 /**
@@ -156,9 +207,11 @@ function isCRCError(error: unknown): boolean {
  */
 async function tryFC43(client: ModbusRTU, startTime: number): Promise<DeviceIdentificationResult> {
   try {
-    const response = await client.readDeviceIdentification(
+    const { objects, conformityLevel } = await readObjects(
+      client,
       FC43_READ_DEVICE_ID_CODE.BASIC,
-      FC43_OBJECT_ID.VENDOR_NAME
+      FC43_OBJECT_ID.VENDOR_NAME,
+      FC43_OBJECT_ID.MAJOR_MINOR_REVISION
     )
 
     // Build result object with response time
@@ -168,26 +221,28 @@ async function tryFC43(client: ModbusRTU, startTime: number): Promise<DeviceIden
       supportsFC43: true,
     }
 
-    // modbus-serial returns { data: { 0: "vendor", 1: "product", 2: "revision" }, conformityLevel }
-    if (response.data && typeof response.data === 'object') {
-      const data = response.data as unknown as Record<number, string | undefined>
+    const vendorName = objects[FC43_OBJECT_ID.VENDOR_NAME]
+    if (vendorName !== undefined) {
+      result.vendorName = vendorName
+    }
 
-      const vendorName = data[FC43_OBJECT_ID.VENDOR_NAME]
-      if (vendorName !== undefined) {
-        result.vendorName = vendorName
+    const productCode = objects[FC43_OBJECT_ID.PRODUCT_CODE]
+    if (productCode !== undefined) {
+      result.productCode = productCode
+    }
+
+    const revision = objects[FC43_OBJECT_ID.MAJOR_MINOR_REVISION]
+    if (revision !== undefined) {
+      result.revision = revision
+    }
+
+    // Devices of another level get no second request, because they do not support it. The level is
+    // not known after a follow-up was ended.
+    if (conformityLevel === undefined || FC43_INDIVIDUAL_ACCESS.includes(conformityLevel)) {
+      const modelName = await readModelName(client)
+      if (modelName !== undefined) {
+        result.modelName = modelName
       }
-
-      const productCode = data[FC43_OBJECT_ID.PRODUCT_CODE]
-      if (productCode !== undefined) {
-        result.productCode = productCode
-      }
-
-      const revision = data[FC43_OBJECT_ID.MAJOR_MINOR_REVISION]
-      if (revision !== undefined) {
-        result.revision = revision
-      }
-
-      // Note: modelName requires requesting FC43_OBJECT_ID.MODEL_NAME specifically
     }
 
     return result
@@ -214,7 +269,8 @@ async function tryFC43(client: ModbusRTU, startTime: number): Promise<DeviceIden
 /**
  * Attempt to identify a Modbus device at the current client configuration
  *
- * Uses FC43 (Read Device Identification) to probe for device presence.
+ * Uses FC43 (Read Device Identification) to probe for device presence. A device that supports
+ * the read of a single object gets a second FC43 request for its model name.
  * Any Modbus response indicates a device is present, including an exception.
  * Timeouts, CRC errors and the exceptions of a gateway (0x0A and 0x0B) mean no device with
  * these parameters.
@@ -245,7 +301,9 @@ export async function identifyDevice(client: ModbusRTU): Promise<DeviceIdentific
     // Communication error - classify and return appropriate result
     const responseTime = performance.now() - startTime
 
-    if (isTimeout(error)) {
+    const errorType = classifyError(error)
+
+    if (errorType === ErrorType.Timeout) {
       return {
         present: false,
         timeout: true,
@@ -253,7 +311,7 @@ export async function identifyDevice(client: ModbusRTU): Promise<DeviceIdentific
       }
     }
 
-    if (isCRCError(error)) {
+    if (errorType === ErrorType.CRC) {
       return {
         present: false,
         crcError: true,

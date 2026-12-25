@@ -74,7 +74,7 @@ describe('DriverLoader device key', () => {
   }
 
   beforeEach(() => {
-    jest.spyOn(console, 'log').mockImplementation(() => undefined)
+    jest.spyOn(console, 'info').mockImplementation(() => undefined)
     createDriver.mockClear()
     connectRTUBuffered = jest.fn(() => Promise.resolve())
     jest.requireMock<jest.Mock>('modbus-serial').mockImplementation(() => ({

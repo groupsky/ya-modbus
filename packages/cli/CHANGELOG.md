@@ -3,6 +3,66 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.22.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.22.0...@ya-modbus/cli@0.22.1) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/cli
+
+# [0.22.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.16...@ya-modbus/cli@0.22.0) (2026-12-25)
+
+### Features
+
+* **cli:** show the loaded driver with --verbose ([#965](https://github.com/groupsky/ya-modbus/issues/965)) ([3c2f0bf](https://github.com/groupsky/ya-modbus/commit/3c2f0bf2821e2192e9a3eb8e50bc8c9fa39e964b)), closes [#42](https://github.com/groupsky/ya-modbus/issues/42)
+
+## [0.21.16](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.15...@ya-modbus/cli@0.21.16) (2026-12-25)
+
+### Bug Fixes
+
+* **cli:** treat empty parts in --id, --baud-rate and --parity the same way ([#960](https://github.com/groupsky/ya-modbus/issues/960)) ([7bb2b86](https://github.com/groupsky/ya-modbus/commit/7bb2b860c6ccbfd1e08761b918b3e9480e9bf848)), closes [#334](https://github.com/groupsky/ya-modbus/issues/334)
+
+## [0.21.15](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.14...@ya-modbus/cli@0.21.15) (2026-12-25)
+
+### Bug Fixes
+
+* **cli:** reject an unknown --format instead of printing a table ([#959](https://github.com/groupsky/ya-modbus/issues/959)) ([e996c73](https://github.com/groupsky/ya-modbus/commit/e996c736d2098353c8a93e8fe4ffdf8ddaad7300)), closes [#948](https://github.com/groupsky/ya-modbus/issues/948)
+
+## [0.21.14](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.13...@ya-modbus/cli@0.21.14) (2026-12-25)
+
+### Bug Fixes
+
+* **cli:** keep discover running when a follow-up identification read fails ([#954](https://github.com/groupsky/ya-modbus/issues/954)) ([5e7a3bd](https://github.com/groupsky/ya-modbus/commit/5e7a3bd926e10862194cc64ea0a58728a4c08fcd)), closes [#917](https://github.com/groupsky/ya-modbus/issues/917)
+
+## [0.21.13](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.12...@ya-modbus/cli@0.21.13) (2026-12-25)
+
+### Bug Fixes
+
+* **cli:** report a serial port that discover cannot open ([#952](https://github.com/groupsky/ya-modbus/issues/952)) ([166a4a9](https://github.com/groupsky/ya-modbus/commit/166a4a9591cff7939940aff3d7e2a8d66a4eef6e)), closes [#319](https://github.com/groupsky/ya-modbus/issues/319)
+
+## [0.21.12](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.11...@ya-modbus/cli@0.21.12) (2026-12-25)
+
+### Bug Fixes
+
+* **cli:** exit with 1 when write --verify does not confirm the value ([#950](https://github.com/groupsky/ya-modbus/issues/950)) ([f730e6e](https://github.com/groupsky/ya-modbus/commit/f730e6ee00928789060317ef4ee9dcbd329cc39c)), closes [#949](https://github.com/groupsky/ya-modbus/issues/949)
+
+## [0.21.11](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.10...@ya-modbus/cli@0.21.11) (2026-12-24)
+
+### Bug Fixes
+
+* leave the build info of tsc out of the npm packages ([#935](https://github.com/groupsky/ya-modbus/issues/935)) ([960cb4a](https://github.com/groupsky/ya-modbus/commit/960cb4a5a114a31b5216955a7d7c31a8e3078f0d)), closes [#714](https://github.com/groupsky/ya-modbus/issues/714)
+
+## [0.21.10](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.9...@ya-modbus/cli@0.21.10) (2026-12-23)
+
+**Note:** Version bump only for package @ya-modbus/cli
+
+## [0.21.9](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.8...@ya-modbus/cli@0.21.9) (2026-12-23)
+
+### Bug Fixes
+
+* **cli:** fill modelName in discover results ([#916](https://github.com/groupsky/ya-modbus/issues/916)) ([a1ba46e](https://github.com/groupsky/ya-modbus/commit/a1ba46e11c2125889d928b485c1eddbc5c311757)), closes [#563](https://github.com/groupsky/ya-modbus/issues/563)
+
+## [0.21.8](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.7...@ya-modbus/cli@0.21.8) (2026-12-23)
+
+**Note:** Version bump only for package @ya-modbus/cli
+
 ## [0.21.7](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.6...@ya-modbus/cli@0.21.7) (2026-12-23)
 
 **Note:** Version bump only for package @ya-modbus/cli

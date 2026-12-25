@@ -19,7 +19,7 @@ When creating a new publishable package:
 1. Package will be auto-detected by `verify-coverage.js`
 2. CI WILL FAIL until package is added to all 4 consumer examples
 3. ADD package to each consumer's `package.json` using `file:` protocol
-4. IMPORT at least one export in each test file
+4. IMPORT at least one export in each test file. In the JavaScript consumers, ADD the whole module object to `packages` (`cjs-consumer/test.js`) and `modules` (`esm-consumer/test.mjs`), which are checked for a default export
 5. RUN `examples/run-all.sh` to verify
 
 ## Bin-only Packages
@@ -48,7 +48,7 @@ Each consumer example MUST:
 
 - Include ALL publishable packages (except bin-only) in dependencies
 - Import from ALL packages (except bin-only) in test file
-- Test both named and default/namespace imports
+- Import named exports, or the whole module object (`import * as`, `require()`). NEVER a default import: no package has a default export
 - Pass TypeScript compilation (TypeScript consumers only)
 - Execute successfully at runtime
 

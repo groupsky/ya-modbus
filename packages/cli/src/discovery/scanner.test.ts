@@ -16,9 +16,11 @@ jest.mock('./device-identifier.js', () => ({
 
 describe('scanForDevices', () => {
   let mockClient: jest.Mocked<Partial<ModbusRTU>>
+  let consoleWarnSpy: jest.SpyInstance
 
   beforeEach(() => {
     jest.clearAllMocks()
+    consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation()
 
     mockClient = {
       connectRTUBuffered: jest.fn().mockResolvedValue(undefined),
@@ -33,6 +35,10 @@ describe('scanForDevices', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const ModbusRTUConstructor = require('modbus-serial') as jest.MockedClass<typeof ModbusRTU>
     ModbusRTUConstructor.mockImplementation(() => mockClient as ModbusRTU)
+  })
+
+  afterEach(() => {
+    consoleWarnSpy.mockRestore()
   })
 
   describe('basic scanning', () => {
@@ -500,6 +506,12 @@ describe('scanForDevices', () => {
       // Should have tried both baud rates
       expect(mockClient.connectRTUBuffered).toHaveBeenCalledTimes(2)
 
+      // Should name the settings that were skipped and why, also without verbose
+      expect(consoleWarnSpy).toHaveBeenCalledTimes(1)
+      expect(consoleWarnSpy).toHaveBeenCalledWith(
+        'Warning: skipped 9600/none/8/1, could not open /dev/ttyUSB0: Port busy'
+      )
+
       // Progress should still be updated for skipped combinations
       expect(onProgress).toHaveBeenCalledWith(2, 4, 0) // Skipped first 2 (9600 baud)
       expect(onProgress).toHaveBeenCalledWith(4, 4, 0) // Tested last 2 (19200 baud)
@@ -587,45 +599,59 @@ describe('scanForDevices', () => {
       expect(mockClient.close).toHaveBeenCalledTimes(1)
     })
 
-    test('logs connection errors with port path in verbose mode', async () => {
-      const mockIdentify = identifyDevice as jest.MockedFunction<typeof identifyDevice>
-      const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation()
-
-      // Connection fails for this baud rate
-      mockClient.connectRTUBuffered = jest.fn().mockRejectedValue(new Error('Port not found'))
-
-      mockIdentify.mockResolvedValue({
-        present: false,
-        responseTimeMs: 10,
-        timeout: true,
-      })
-
+    describe('serial settings that cannot be opened', () => {
       const generatorOptions: GeneratorOptions = {
         strategy: 'quick',
         supportedConfig: {
-          validBaudRates: [9600],
+          validBaudRates: [9600, 19200],
           validParity: ['none'],
           validDataBits: [8],
           validStopBits: [1],
           validAddressRange: [1, 2],
         },
       }
+      const scanOptions: ScanOptions = { port: '/dev/ttyUSB0', timeout: 1000, delayMs: 0 }
 
-      const scanOptions: ScanOptions = {
-        port: '/dev/ttyUSB0',
-        timeout: 1000,
-        delayMs: 0,
-        verbose: true,
-      }
+      beforeEach(() => {
+        const mockIdentify = identifyDevice as jest.MockedFunction<typeof identifyDevice>
+        mockIdentify.mockResolvedValue({ present: false, responseTimeMs: 10, timeout: true })
+      })
 
-      await scanForDevices(generatorOptions, scanOptions)
+      // A port that does not exist looked like a normal scan that finds nothing
+      test('throws the first error when no settings can be opened', async () => {
+        mockClient.connectRTUBuffered = jest
+          .fn()
+          .mockRejectedValueOnce(
+            new Error('Error: No such file or directory, cannot open /dev/ttyUSB0')
+          )
+          .mockRejectedValueOnce(new Error('second error'))
 
-      // Should log error with port path included
-      expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('/dev/ttyUSB0'))
-      expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('9600'))
-      expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('Port not found'))
+        // Without the "Error: " of the serial port library, as `read` shows it
+        await expect(scanForDevices(generatorOptions, scanOptions)).rejects.toThrow(
+          /^No such file or directory, cannot open \/dev\/ttyUSB0$/
+        )
+        expect(consoleWarnSpy).not.toHaveBeenCalled()
+      })
 
-      consoleWarnSpy.mockRestore()
+      test('warns when settings after the first ones cannot be opened', async () => {
+        mockClient.connectRTUBuffered = jest
+          .fn()
+          .mockResolvedValueOnce(undefined)
+          .mockRejectedValueOnce(new Error('Error setting custom baud rate'))
+
+        await expect(scanForDevices(generatorOptions, scanOptions)).resolves.toEqual([])
+
+        expect(consoleWarnSpy).toHaveBeenCalledTimes(1)
+        expect(consoleWarnSpy).toHaveBeenCalledWith(
+          'Warning: skipped 19200/none/8/1, could not open /dev/ttyUSB0: Error setting custom baud rate'
+        )
+      })
+
+      test('finds nothing without an error or a warning when all settings open', async () => {
+        await expect(scanForDevices(generatorOptions, scanOptions)).resolves.toEqual([])
+
+        expect(consoleWarnSpy).not.toHaveBeenCalled()
+      })
     })
 
     // modbus-serial emits 'error' (and 'close') when the USB adapter is unplugged.
@@ -679,6 +705,26 @@ describe('scanForDevices', () => {
   })
 
   describe('delay logic', () => {
+    // Fake timers also control Date.now(), so the measured time is exact
+    beforeEach(() => {
+      jest.useFakeTimers()
+    })
+
+    afterEach(() => {
+      jest.useRealTimers()
+    })
+
+    /** Scan and return how long it took, in milliseconds */
+    const timeScan = async (
+      generatorOptions: GeneratorOptions,
+      scanOptions: ScanOptions
+    ): Promise<number> => {
+      const start = Date.now()
+      const scan = scanForDevices(generatorOptions, scanOptions).then(() => Date.now() - start)
+      await jest.runAllTimersAsync()
+      return scan
+    }
+
     test('waits delay after finding device when continuing scan', async () => {
       const mockIdentify = identifyDevice as jest.MockedFunction<typeof identifyDevice>
 
@@ -708,12 +754,11 @@ describe('scanForDevices', () => {
         maxDevices: 0, // Continue scan after finding device
       }
 
-      const start = Date.now()
-      await scanForDevices(generatorOptions, scanOptions)
-      const elapsed = Date.now() - start
+      const elapsed = await timeScan(generatorOptions, scanOptions)
 
-      // Should have waited at least 50ms after finding device
-      expect(elapsed).toBeGreaterThanOrEqual(50)
+      // 50ms after the device at slave 1. No wait after slaves 2 and 3: the timeout of 1000ms is
+      // longer than the delay.
+      expect(elapsed).toBe(50)
     })
 
     test('does not wait delay after finding device when maxDevices reached', async () => {
@@ -742,12 +787,10 @@ describe('scanForDevices', () => {
         maxDevices: 1, // Stop after first device
       }
 
-      const start = Date.now()
-      await scanForDevices(generatorOptions, scanOptions)
-      const elapsed = Date.now() - start
+      const elapsed = await timeScan(generatorOptions, scanOptions)
 
       // Should NOT have waited the 200ms delay (stopped immediately)
-      expect(elapsed).toBeLessThan(200)
+      expect(elapsed).toBe(0)
     })
 
     test('waits remainder of delay when timeout < delay and no response', async () => {
@@ -776,12 +819,10 @@ describe('scanForDevices', () => {
         delayMs: 50, // Delay > timeout
       }
 
-      const start = Date.now()
-      await scanForDevices(generatorOptions, scanOptions)
-      const elapsed = Date.now() - start
+      const elapsed = await timeScan(generatorOptions, scanOptions)
 
-      // Should have waited at least (50ms - 10ms) × 2 tests = 80ms
-      expect(elapsed).toBeGreaterThanOrEqual(80)
+      // (50ms - 10ms) × 2 tests = 80ms
+      expect(elapsed).toBe(80)
     })
 
     test('waits remainder of delay when identifyDevice throws error and delay > timeout', async () => {
@@ -807,13 +848,11 @@ describe('scanForDevices', () => {
         delayMs: 50, // Delay > timeout
       }
 
-      const start = Date.now()
-      await scanForDevices(generatorOptions, scanOptions)
-      const elapsed = Date.now() - start
+      const elapsed = await timeScan(generatorOptions, scanOptions)
 
-      // Should have waited at least (50ms - 10ms) × 2 tests = 80ms
+      // (50ms - 10ms) × 2 tests = 80ms
       // Even though identifyDevice throws error, we still wait the remainder
-      expect(elapsed).toBeGreaterThanOrEqual(80)
+      expect(elapsed).toBe(80)
     })
   })
 })

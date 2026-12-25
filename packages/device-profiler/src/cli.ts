@@ -36,6 +36,8 @@ export interface ProfileScanOptions {
   outputFile?: string
   /** Connection port (for JSON and YAML metadata) */
   port?: string
+  /** Total time in milliseconds that the transport has waited for late replies (see testRead) */
+  getWaitMs?: () => number
 }
 
 /**
@@ -80,6 +82,7 @@ export async function runProfileScan(options: ProfileScanOptions): Promise<void>
     format = 'table',
     outputFile,
     port,
+    getWaitMs,
   } = options
   const results: ScanResult[] = []
   const isTable = format === 'table'
@@ -90,20 +93,39 @@ export async function runProfileScan(options: ProfileScanOptions): Promise<void>
       console.log()
     }
 
+    const startTime = Date.now()
+    let scannedCount = 0
+    let isProgressPending = false
     let lastProgressUpdate = 0
+    let lastProgressLength = 0
+
+    const showProgress = (total: number): void => {
+      isProgressPending = false
+      const now = Date.now()
+      if (now - lastProgressUpdate < PROGRESS_UPDATE_INTERVAL_MS && scannedCount !== total) return
+
+      const line = formatProgress(scannedCount, total, now - startTime)
+      // Spaces overwrite the rest of a longer line before it
+      process.stdout.write(`\r${line.padEnd(lastProgressLength)}`)
+      lastProgressLength = line.length
+      lastProgressUpdate = now
+    }
+
     await scanRegisters({
       transport,
       type,
       startAddress,
       endAddress,
       ...(batchSize !== undefined && { batchSize }),
+      ...(getWaitMs !== undefined && { getWaitMs }),
       onProgress: (current, total) => {
-        if (isTable) {
-          const now = Date.now()
-          if (now - lastProgressUpdate >= PROGRESS_UPDATE_INTERVAL_MS || current === total) {
-            process.stdout.write(`\r${formatProgress(current, total)}`)
-            lastProgressUpdate = now
-          }
+        if (!isTable) return
+        // The registers of a batch are reported one right after the other. Show the count after
+        // the last of them: the count of the first would make the ETA much too long.
+        scannedCount = current
+        if (!isProgressPending) {
+          isProgressPending = true
+          queueMicrotask(() => showProgress(total))
         }
       },
       onResult: (result) => {

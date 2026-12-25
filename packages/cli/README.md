@@ -163,6 +163,11 @@ ya-modbus write \
   --verify
 ```
 
+`--verify` reads the value back after the write. When the value read back is
+different, or the read fails, the command prints the reason on stderr and the
+exit code is 1. A data point that can only be written cannot be verified: the
+command says so and the exit code stays 0.
+
 **Accepted values** depend on the type of the data point:
 
 | Type      | Accepted                                                         |
@@ -346,7 +351,7 @@ ya-modbus discover \
 - `--baud-rate <spec>` - Limit search to specific baud rates (e.g., "9600,19200" or "9600-38400"). Can be specified multiple times
 - `--verbose` - Show detailed progress with current parameters being tested
 - `--silent` - Suppress all output except final result (useful for scripts)
-- `--format <type>` - Output format: `table` (default) or `json`
+- `--format <type>` - Output format: `table` (default) or `json`. Any other value is an error
 
 **Output Example:**
 
@@ -354,23 +359,27 @@ ya-modbus discover \
 Starting Modbus device discovery on /dev/ttyUSB0...
 Strategy: quick
 Timeout: 1000ms, Delay: 100ms
+Slave IDs: 1-247 (all)
+Mode: Find up to 1 device(s)
 
 Using driver: @ya-modbus/driver-xymd1
+Using driver DEFAULT_CONFIG for parameter prioritization
 Using driver SUPPORTED_CONFIG to limit parameter combinations
 
 Testing 1482 parameter combinations...
 
-✓ Found device: Slave ID 52 @ 9600,N,8,1
+✓ Found device: Slave ID 1 @ 9600,N,8,1
 
 Discovery complete! Found 1 device(s).
 
-┌──────────┬───────────┬────────┬──────────┬──────────┬────────────┬──────────────┐
-│ Slave ID │ Baud Rate │ Parity │ Data Bits│ Stop Bits│ Response   │ Supports     │
-│          │           │        │          │          │ Time (ms)  │              │
-├──────────┼───────────┼────────┼──────────┼──────────┼────────────┼──────────────┤
-│ 52       │ 9600      │ none   │ 8        │ 1        │ 45.67      │ FC04         │
-└──────────┴───────────┴────────┴──────────┴──────────┴────────────┴──────────────┘
+┌──────────┬───────────┬────────┬───────────┬──────────┬────────┬───────┐
+│ Slave ID │ Baud Rate │ Parity │ Data/Stop │ Response │ Vendor │ Model │
+├──────────┼───────────┼────────┼───────────┼──────────┼────────┼───────┤
+│ 1        │ 9600      │ N      │ 8N1       │ 46ms     │ -      │ -     │
+└──────────┴───────────┴────────┴───────────┴──────────┴────────┴───────┘
 ```
+
+`Vendor` and `Model` show `-` when the device answers but does not support the identification request (function code 0x2B).
 
 **Discovery Time Estimates:**
 
@@ -411,7 +420,7 @@ Use either `--port` (RTU) or `--host` (TCP), not both. The command fails with an
 - `--timeout <ms>` - Response timeout in milliseconds (default: 1000). With `--host`, also the longest time to open the TCP connection
 - `--attempts <n>` - Times each request is sent before it fails (default: 3). `1` sends it once, with no retry. A device that does not answer costs `attempts × timeout + (attempts - 1) × retry-delay` ms per request: 3.2 s with the defaults. On a serial port, the next request then waits one more `timeout`, so that a late reply cannot give it wrong values
 - `--retry-delay <ms>` - Pause between the attempts of a request in milliseconds (default: 100)
-- `--verbose` - Print each retry of a failed request on stderr, for example `Attempt 1 of 3 failed: Timed out (slave 1, FC03 read holding registers, address 0 (0x0000), count 2, timeout 1000 ms). Retrying in 100 ms`
+- `--verbose` - Print on stderr which driver is loaded, for example `Driver: @ya-modbus/driver-xymd1 (XY-MD1, 6 data points)` or `Driver: my-driver from the current directory (My Meter, 12 data points)`, and each retry of a failed request, for example `Attempt 1 of 3 failed: Timed out (slave 1, FC03 read holding registers, address 0 (0x0000), count 2, timeout 1000 ms). Retrying in 100 ms`
 - `--driver <package>` - Driver package name or short name (for example `xymd1`)
 - `--device <key>` - Device key for multi-device drivers (use `list-devices` to see available devices)
 

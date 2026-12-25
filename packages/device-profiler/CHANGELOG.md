@@ -3,6 +3,40 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.13.2](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.13.1...@ya-modbus/device-profiler@0.13.2) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/device-profiler
+
+## [0.13.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.13.0...@ya-modbus/device-profiler@0.13.1) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/device-profiler
+
+# [0.13.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.12.29...@ya-modbus/device-profiler@0.13.0) (2026-12-25)
+
+### Features
+
+* **device-profiler:** show the elapsed and the remaining time of a scan ([#962](https://github.com/groupsky/ya-modbus/issues/962)) ([07bc092](https://github.com/groupsky/ya-modbus/commit/07bc0920db65544790c11a213e000994750daccc)), closes [#120](https://github.com/groupsky/ya-modbus/issues/120) [#137](https://github.com/groupsky/ya-modbus/issues/137)
+
+## [0.12.29](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.12.28...@ya-modbus/device-profiler@0.12.29) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/device-profiler
+
+## [0.12.28](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.12.27...@ya-modbus/device-profiler@0.12.28) (2026-12-24)
+
+### Bug Fixes
+
+* leave the build info of tsc out of the npm packages ([#935](https://github.com/groupsky/ya-modbus/issues/935)) ([960cb4a](https://github.com/groupsky/ya-modbus/commit/960cb4a5a114a31b5216955a7d7c31a8e3078f0d)), closes [#714](https://github.com/groupsky/ya-modbus/issues/714)
+
+## [0.12.27](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.12.26...@ya-modbus/device-profiler@0.12.27) (2026-12-23)
+
+**Note:** Version bump only for package @ya-modbus/device-profiler
+
+## [0.12.26](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.12.25...@ya-modbus/device-profiler@0.12.26) (2026-12-23)
+
+### Bug Fixes
+
+* **device-profiler:** leave the wait for late replies out of the read time ([#913](https://github.com/groupsky/ya-modbus/issues/913)) ([6df8ad2](https://github.com/groupsky/ya-modbus/commit/6df8ad201bfae5e323ddaa60096c50be62036938)), closes [#896](https://github.com/groupsky/ya-modbus/issues/896) [#882](https://github.com/groupsky/ya-modbus/issues/882)
+
 ## [0.12.25](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.12.24...@ya-modbus/device-profiler@0.12.25) (2026-12-23)
 
 **Note:** Version bump only for package @ya-modbus/device-profiler

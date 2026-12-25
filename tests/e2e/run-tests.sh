@@ -94,13 +94,14 @@ check_build() {
 
 # Use one lock across checkouts because the test resources are shared.
 # Keep the lock file in place so every run locks the same file.
+# Only the test of this runner sets YA_MODBUS_E2E_LOCK_FILE: it uses no shared resources.
 lock_run() {
   if ! command -v flock &> /dev/null; then
     log_error "flock is required for local E2E runs. Install flock and try again."
     exit 1
   fi
 
-  exec 9>>/tmp/ya-modbus-e2e.lock
+  exec 9>>"${YA_MODBUS_E2E_LOCK_FILE:-/tmp/ya-modbus-e2e.lock}"
   if ! flock -n 9; then
     log_error "Another local E2E run is still active. Wait for it to finish and try again."
     exit 1
@@ -201,6 +202,13 @@ cleanup() {
 run_tests() {
   log_step "Running E2E tests..."
 
+  # The tests stop a node process by the ID of the process they started. A node that is a version
+  # manager shim starts the real node as a child, which would keep running. So the real node goes
+  # first in PATH, for the tests only.
+  local node_path
+  node_path="$(node -p process.execPath)"
+  local -x PATH="${node_path%/*}:$PATH"
+
   # Build BATS command with flags
   local bats_cmd=("$BATS_BIN" "${BATS_FLAGS[@]}")
 
@@ -224,6 +232,9 @@ main() {
   log_info "Ya-Modbus E2E Test Runner"
   log_info "=========================="
   echo
+
+  # The tests use paths relative to this directory
+  cd "$SCRIPT_DIR"
 
   check_build
   lock_run

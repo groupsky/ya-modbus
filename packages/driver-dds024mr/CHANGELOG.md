@@ -3,6 +3,60 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.1.42](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-dds024mr@0.1.41...@ya-modbus/driver-dds024mr@0.1.42) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-dds024mr
+
+## [0.1.41](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-dds024mr@0.1.40...@ya-modbus/driver-dds024mr@0.1.41) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-dds024mr
+
+## [0.1.40](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-dds024mr@0.1.39...@ya-modbus/driver-dds024mr@0.1.40) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-dds024mr
+
+## [0.1.39](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-dds024mr@0.1.38...@ya-modbus/driver-dds024mr@0.1.39) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-dds024mr
+
+## [0.1.38](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-dds024mr@0.1.37...@ya-modbus/driver-dds024mr@0.1.38) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-dds024mr
+
+## [0.1.37](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-dds024mr@0.1.36...@ya-modbus/driver-dds024mr@0.1.37) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-dds024mr
+
+## [0.1.36](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-dds024mr@0.1.35...@ya-modbus/driver-dds024mr@0.1.36) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-dds024mr
+
+## [0.1.35](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-dds024mr@0.1.34...@ya-modbus/driver-dds024mr@0.1.35) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-dds024mr
+
+## [0.1.34](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-dds024mr@0.1.33...@ya-modbus/driver-dds024mr@0.1.34) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-dds024mr
+
+## [0.1.33](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-dds024mr@0.1.32...@ya-modbus/driver-dds024mr@0.1.33) (2026-12-24)
+
+### Bug Fixes
+
+* leave the build info of tsc out of the npm packages ([#935](https://github.com/groupsky/ya-modbus/issues/935)) ([960cb4a](https://github.com/groupsky/ya-modbus/commit/960cb4a5a114a31b5216955a7d7c31a8e3078f0d)), closes [#714](https://github.com/groupsky/ya-modbus/issues/714)
+
+## [0.1.32](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-dds024mr@0.1.31...@ya-modbus/driver-dds024mr@0.1.32) (2026-12-23)
+
+**Note:** Version bump only for package @ya-modbus/driver-dds024mr
+
+## [0.1.31](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-dds024mr@0.1.30...@ya-modbus/driver-dds024mr@0.1.31) (2026-12-23)
+
+**Note:** Version bump only for package @ya-modbus/driver-dds024mr
+
+## [0.1.30](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-dds024mr@0.1.29...@ya-modbus/driver-dds024mr@0.1.30) (2026-12-23)
+
+**Note:** Version bump only for package @ya-modbus/driver-dds024mr
+
 ## [0.1.29](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-dds024mr@0.1.28...@ya-modbus/driver-dds024mr@0.1.29) (2026-12-23)
 
 **Note:** Version bump only for package @ya-modbus/driver-dds024mr

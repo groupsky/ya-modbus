@@ -3,6 +3,60 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.2.60](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-516@0.2.59...@ya-modbus/driver-or-we-516@0.2.60) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-or-we-516
+
+## [0.2.59](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-516@0.2.58...@ya-modbus/driver-or-we-516@0.2.59) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-or-we-516
+
+## [0.2.58](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-516@0.2.57...@ya-modbus/driver-or-we-516@0.2.58) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-or-we-516
+
+## [0.2.57](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-516@0.2.56...@ya-modbus/driver-or-we-516@0.2.57) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-or-we-516
+
+## [0.2.56](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-516@0.2.55...@ya-modbus/driver-or-we-516@0.2.56) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-or-we-516
+
+## [0.2.55](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-516@0.2.54...@ya-modbus/driver-or-we-516@0.2.55) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-or-we-516
+
+## [0.2.54](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-516@0.2.53...@ya-modbus/driver-or-we-516@0.2.54) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-or-we-516
+
+## [0.2.53](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-516@0.2.52...@ya-modbus/driver-or-we-516@0.2.53) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-or-we-516
+
+## [0.2.52](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-516@0.2.51...@ya-modbus/driver-or-we-516@0.2.52) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-or-we-516
+
+## [0.2.51](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-516@0.2.50...@ya-modbus/driver-or-we-516@0.2.51) (2026-12-24)
+
+### Bug Fixes
+
+* leave the build info of tsc out of the npm packages ([#935](https://github.com/groupsky/ya-modbus/issues/935)) ([960cb4a](https://github.com/groupsky/ya-modbus/commit/960cb4a5a114a31b5216955a7d7c31a8e3078f0d)), closes [#714](https://github.com/groupsky/ya-modbus/issues/714)
+
+## [0.2.50](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-516@0.2.49...@ya-modbus/driver-or-we-516@0.2.50) (2026-12-23)
+
+**Note:** Version bump only for package @ya-modbus/driver-or-we-516
+
+## [0.2.49](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-516@0.2.48...@ya-modbus/driver-or-we-516@0.2.49) (2026-12-23)
+
+**Note:** Version bump only for package @ya-modbus/driver-or-we-516
+
+## [0.2.48](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-516@0.2.47...@ya-modbus/driver-or-we-516@0.2.48) (2026-12-23)
+
+**Note:** Version bump only for package @ya-modbus/driver-or-we-516
+
 ## [0.2.47](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-or-we-516@0.2.46...@ya-modbus/driver-or-we-516@0.2.47) (2026-12-23)
 
 **Note:** Version bump only for package @ya-modbus/driver-or-we-516

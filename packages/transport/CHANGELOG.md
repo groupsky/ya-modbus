@@ -3,6 +3,34 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.18.3](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.18.2...@ya-modbus/transport@0.18.3) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/transport
+
+## [0.18.2](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.18.1...@ya-modbus/transport@0.18.2) (2026-12-25)
+
+### Bug Fixes
+
+* **cli:** report a serial port that discover cannot open ([#952](https://github.com/groupsky/ya-modbus/issues/952)) ([166a4a9](https://github.com/groupsky/ya-modbus/commit/166a4a9591cff7939940aff3d7e2a8d66a4eef6e)), closes [#319](https://github.com/groupsky/ya-modbus/issues/319)
+
+## [0.18.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.18.0...@ya-modbus/transport@0.18.1) (2026-12-24)
+
+### Bug Fixes
+
+* leave the build info of tsc out of the npm packages ([#935](https://github.com/groupsky/ya-modbus/issues/935)) ([960cb4a](https://github.com/groupsky/ya-modbus/commit/960cb4a5a114a31b5216955a7d7c31a8e3078f0d)), closes [#714](https://github.com/groupsky/ya-modbus/issues/714)
+
+# [0.18.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.17.6...@ya-modbus/transport@0.18.0) (2026-12-23)
+
+### Features
+
+* **transport:** name the request in the retry logs of the bridge ([#927](https://github.com/groupsky/ya-modbus/issues/927)) ([1ca163b](https://github.com/groupsky/ya-modbus/commit/1ca163b7663cbbdc693a7c893b053f924df1872a)), closes [#839](https://github.com/groupsky/ya-modbus/issues/839)
+
+## [0.17.6](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.17.5...@ya-modbus/transport@0.17.6) (2026-12-23)
+
+### Bug Fixes
+
+* **device-profiler:** leave the wait for late replies out of the read time ([#913](https://github.com/groupsky/ya-modbus/issues/913)) ([6df8ad2](https://github.com/groupsky/ya-modbus/commit/6df8ad201bfae5e323ddaa60096c50be62036938)), closes [#896](https://github.com/groupsky/ya-modbus/issues/896) [#882](https://github.com/groupsky/ya-modbus/issues/882)
+
 ## [0.17.5](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.17.4...@ya-modbus/transport@0.17.5) (2026-12-23)
 
 ### Bug Fixes

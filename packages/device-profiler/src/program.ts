@@ -43,7 +43,12 @@ program
   .option('--type <type>', 'Register type: holding or input', 'holding')
   .option('--start <address>', 'Start register address', parseInteger, 0)
   .option('--end <address>', 'End register address', parseInteger, 100)
-  .option('--batch <size>', 'Batch size for reads', parseInteger, 10)
+  .option(
+    '--batch <size>',
+    'Batch size for reads. Timing is the average of a batch; use 1 for the time of each register',
+    parseInteger,
+    10
+  )
   .option('--baud <rate>', 'Baud rate for RTU', parseInteger, 9600)
   .addOption(
     new Option('--parity <parity>', 'Parity for RTU')
@@ -72,6 +77,8 @@ program
       const registerType = options.type === 'input' ? RegisterType.Input : RegisterType.Holding
 
       let transport: Awaited<ReturnType<typeof createTransport>>
+      // On a serial port, the request after a timeout waits until no late reply can come
+      let waitMs = 0
 
       if (options.port.includes(':')) {
         const parts = options.port.split(':')
@@ -101,6 +108,9 @@ program
           stopBits: options.stopBits,
           slaveId: options.slaveId,
           timeout: options.timeout,
+          onLateReplyWait: (ms) => {
+            waitMs += ms
+          },
         })
       }
 
@@ -113,6 +123,7 @@ program
         format: output.format,
         ...(output.file !== undefined && { outputFile: output.file }),
         port: options.port,
+        getWaitMs: () => waitMs,
       })
     } catch (error) {
       console.error('Error:', error instanceof Error ? error.message : String(error))

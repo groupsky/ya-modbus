@@ -6,7 +6,7 @@ Device profiler for discovering Modbus register maps through automated scanning.
 
 - Scans holding registers (FC03) and input registers (FC04)
 - Batch reading with automatic fallback on errors
-- Real-time progress display
+- Real-time progress display with the elapsed and the remaining time
 - Timing measurement for each read operation
 - Error classification (timeout, CRC, Modbus exceptions)
 - Summary table of discovered registers
@@ -51,7 +51,7 @@ Options:
 - `--type` - Register type: `holding` or `input` (default: `holding`)
 - `--start` - Start register address, 0-65535, not greater than `--end` (default: `0`)
 - `--end` - End register address, 0-65535 (default: `100`)
-- `--batch` - Batch size for reads, 1-125 registers (default: `10`)
+- `--batch` - Batch size for reads, 1-125 registers (default: `10`). Use `1` to get the time of each register, see [Table Format](#table-format-default)
 - `--baud` - Baud rate for RTU, greater than 0 (default: `9600`)
 - `--parity` - Parity for RTU: `none`, `even`, `odd` (default: `none`)
 - `--data-bits` - Data bits for RTU (default: `8`)
@@ -125,22 +125,32 @@ The scanner produces a summary table showing:
 - Response time (milliseconds)
 - Error details (if any)
 
+Registers that are read together in one batch show the time of the batch divided by the number of its registers. For example, 10 registers read in 30 ms show 3 ms each. Use `--batch 1` to get the time of each register.
+
+During the scan, one line shows the progress, the elapsed time and an estimate of the remaining time (ETA):
+
+```
+Progress: 120/1000 (12%) | Elapsed: 1m 5s | ETA: 7m 56s
+```
+
 Example:
 
 ```
-Scanning holding registers from 0 to 10...
+Scanning holding registers from 0 to 2...
 
-Progress: 11/11 (100%)
+Progress: 3/3 (100%) | Elapsed: 2s
 
 Scan complete!
 
-┌─────────┬─────────┬─────────┬───────┬────────┬───────┐
-│ Address │ Type    │ Status  │ Value │ Timing │ Error │
-├─────────┼─────────┼─────────┼───────┼────────┼───────┤
-│ 0       │ holding │ ✓       │ 1234  │ 15ms   │       │
-│ 1       │ holding │ ✗       │       │ 1000ms │ Timeout waiting for response │
-│ 2       │ holding │ ✓       │ 5678  │ 12ms   │       │
-└─────────┴─────────┴─────────┴───────┴────────┴───────┘
+┌─────────┬─────────┬────────┬───────┬─────────────┬──────────────────────────────┐
+│ Address │ Type    │ Status │ Value │ Timing (ms) │ Error                        │
+├─────────┼─────────┼────────┼───────┼─────────────┼──────────────────────────────┤
+│ 0       │ holding │ OK     │ 1234  │ 15.2        │ -                            │
+├─────────┼─────────┼────────┼───────┼─────────────┼──────────────────────────────┤
+│ 1       │ holding │ FAIL   │ -     │ 1000.4      │ Timeout waiting for response │
+├─────────┼─────────┼────────┼───────┼─────────────┼──────────────────────────────┤
+│ 2       │ holding │ OK     │ 5678  │ 12.1        │ -                            │
+└─────────┴─────────┴────────┴───────┴─────────────┴──────────────────────────────┘
 ```
 
 ### JSON Format
@@ -168,7 +178,7 @@ The JSON output includes:
   - `type` (string): Register type (`"holding"` or `"input"`)
   - `success` (boolean): Whether the read succeeded
   - `value` (number | null): 16-bit register value (0-65535) or `null` if failed
-  - `timing` (number): Read operation duration in milliseconds
+  - `timing` (number): Read operation duration in milliseconds, with its retries. On a serial port, the wait for late replies after an earlier timeout is not included. For registers of one batch, it is the time of the batch divided by their number; `--batch 1` gives the time of each register
   - `error` (string, optional): Error message (only present when `success=false`)
   - `errorType` (string, optional): Error classification (only present when `success=false`)
     - `"timeout"`: Device did not respond within timeout period
@@ -179,7 +189,7 @@ The JSON output includes:
   - `total` (number): Total registers scanned
   - `successful` (number): Number of successful reads
   - `failed` (number): Number of failed reads
-  - `totalTimeMs` (number): Total scan duration in milliseconds
+  - `totalTimeMs` (number): Sum of the `timing` values in milliseconds
   - `averageTimeMs` (number): Average read time per register in milliseconds
 
 #### JSON Example

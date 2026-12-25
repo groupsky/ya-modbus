@@ -3,9 +3,9 @@
  */
 
 import type { Transport } from '@ya-modbus/driver-types'
+import type { ErrorType } from '@ya-modbus/transport'
 
 import { BYTES_PER_REGISTER, DEFAULT_BATCH_SIZE, MIN_BATCH_SIZE } from './constants.js'
-import type { ErrorType } from './error-classifier.js'
 import { testRead, RegisterType } from './read-tester.js'
 
 /**
@@ -20,7 +20,7 @@ export interface ScanResult {
   success: boolean
   /** Register value if successful (2 bytes) */
   value?: Buffer
-  /** Time taken for the read operation in milliseconds */
+  /** Time taken for the read operation in milliseconds (average of the batch for registers read in one batch) */
   timing: number
   /** Error message if failed */
   error?: string
@@ -46,6 +46,8 @@ export interface ScanOptions {
   onProgress?: (current: number, total: number) => void
   /** Callback for each register result */
   onResult?: (result: ScanResult) => void
+  /** Total time in milliseconds that the transport has waited for late replies (see testRead) */
+  getWaitMs?: () => number
 }
 
 /**
@@ -63,6 +65,7 @@ export async function scanRegisters(options: ScanOptions): Promise<void> {
     batchSize = DEFAULT_BATCH_SIZE,
     onProgress,
     onResult,
+    getWaitMs,
   } = options
 
   // The loop advances by batchSize, so a value below 1 would never end
@@ -80,7 +83,7 @@ export async function scanRegisters(options: ScanOptions): Promise<void> {
     const count = Math.min(batchSize, endAddress - address + 1)
 
     // Try batch read first
-    const batchResult = await testRead(transport, type, address, count)
+    const batchResult = await testRead(transport, type, address, count, getWaitMs)
 
     if (batchResult.success && batchResult.data) {
       // Batch read succeeded, split results
@@ -96,6 +99,7 @@ export async function scanRegisters(options: ScanOptions): Promise<void> {
           type,
           success: true,
           value,
+          // An average: only the time of the whole batch is known
           timing: batchResult.timing / count,
         }
 
@@ -112,7 +116,7 @@ export async function scanRegisters(options: ScanOptions): Promise<void> {
       // Batch read failed, fallback to individual reads
       for (let i = 0; i < count; i++) {
         const regAddress = address + i
-        const individualResult = await testRead(transport, type, regAddress, 1)
+        const individualResult = await testRead(transport, type, regAddress, 1, getWaitMs)
 
         const result: ScanResult = {
           address: regAddress,
