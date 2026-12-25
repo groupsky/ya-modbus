@@ -112,11 +112,9 @@ function checkConsumerDependencies(consumerDir, expectedPackages) {
 }
 
 /**
- * Extract imports from a test file
+ * Extract the imported packages from the text of a test file
  */
-function extractImports(filePath) {
-  const content = fs.readFileSync(filePath, 'utf8')
-
+function extractImports(content) {
   // Match ES6 imports: import ... from 'package'
   const esmImports = [
     ...content.matchAll(
@@ -140,10 +138,9 @@ function extractImports(filePath) {
 }
 
 /**
- * Find how a test file imports each package: named exports, or the whole module object
+ * Find how the text of a test file imports each package: named exports, or the whole module object
  */
-function checkImportTypes(filePath) {
-  const content = fs.readFileSync(filePath, 'utf8')
+function checkImportTypes(content) {
   const results = {}
 
   // Check for named imports: import { ... } from 'package'
@@ -200,17 +197,12 @@ function checkImportTypes(filePath) {
   return results
 }
 
-/**
- * Get test file path for a consumer
- */
-function getTestFilePath(consumerDir) {
-  const mapping = {
-    'cjs-consumer': 'test.js',
-    'esm-consumer': 'test.mjs',
-    'typescript-cjs-consumer': 'src/test.ts',
-    'typescript-esm-consumer': 'src/test.ts',
-  }
-  return path.join(EXAMPLES_DIR, consumerDir, mapping[consumerDir])
+// Test file of each consumer
+const TEST_FILES = {
+  'cjs-consumer': 'test.js',
+  'esm-consumer': 'test.mjs',
+  'typescript-cjs-consumer': 'src/test.ts',
+  'typescript-esm-consumer': 'src/test.ts',
 }
 
 /**
@@ -250,6 +242,13 @@ function main() {
     if (missing.length > 0) {
       console.log(`${COLORS.RED}✗ Missing dependencies in package.json:${COLORS.NC}`)
       missing.forEach((pkg) => console.log(`  - ${pkg}`))
+      console.log(`  Add to "dependencies" in examples/${consumer}/package.json:`)
+      console.log(
+        packages
+          .filter((pkg) => missing.includes(pkg.name))
+          .map((pkg) => `    "${pkg.name}": "file:../../packages/${pkg.dir}"`)
+          .join(',\n')
+      )
       hasErrors = true
     } else {
       console.log(
@@ -258,14 +257,15 @@ function main() {
     }
 
     // Check test file imports
-    const testFile = getTestFilePath(consumer)
+    const testFile = path.join(EXAMPLES_DIR, consumer, TEST_FILES[consumer])
     if (!fs.existsSync(testFile)) {
       console.log(`${COLORS.RED}✗ Test file not found: ${testFile}${COLORS.NC}`)
       hasErrors = true
       continue
     }
 
-    const imports = extractImports(testFile)
+    const testContent = fs.readFileSync(testFile, 'utf8')
+    const imports = extractImports(testContent)
 
     // For JavaScript consumers, skip type-only packages
     const isTypeScriptConsumer = TYPESCRIPT_CONSUMERS.includes(consumer)
@@ -278,6 +278,9 @@ function main() {
     if (missingImports.length > 0) {
       console.log(`${COLORS.RED}✗ Packages not imported in test file:${COLORS.NC}`)
       missingImports.forEach((pkg) => console.log(`  - ${pkg.name}`))
+      console.log(
+        `  Import it in examples/${consumer}/${TEST_FILES[consumer]}, see docs/agents/examples.md`
+      )
       hasErrors = true
     } else {
       const skipMsg =
@@ -288,7 +291,7 @@ function main() {
     }
 
     // Print the import types (named exports or module object)
-    const importTypes = checkImportTypes(testFile)
+    const importTypes = checkImportTypes(testContent)
     console.log(`${COLORS.GREEN}✓ Import types verified:${COLORS.NC}`)
     Object.entries(importTypes).forEach(([pkg, types]) => {
       const typeStr = []
@@ -312,4 +315,8 @@ function main() {
   }
 }
 
-main()
+if (require.main === module) {
+  main()
+}
+
+module.exports = { checkImportTypes, discoverPublishablePackages, extractImports }
