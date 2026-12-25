@@ -135,10 +135,11 @@ describe('ModbusEmulator', () => {
     it.each([
       { baudRate: 12345, parity: 'none', dataBits: 7, stopBits: 1 },
       { baudRate: 9600, parity: 'odd', dataBits: 8, stopBits: 2 },
-    ] as const)('should accept the serial settings %j', (settings) => {
-      expect(
-        () => new ModbusEmulator({ transport: 'rtu', port: '/dev/pts/10', ...settings })
-      ).not.toThrow()
+      // An empty key in a YAML config file is null
+      { baudRate: null, parity: null, dataBits: null, stopBits: null },
+    ])('should accept the serial settings %j', (settings) => {
+      const config = { transport: 'rtu', port: '/dev/pts/10', ...settings } as EmulatorConfig
+      expect(() => new ModbusEmulator(config)).not.toThrow()
     })
 
     it.each([

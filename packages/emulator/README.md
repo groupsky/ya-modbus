@@ -386,7 +386,7 @@ The memory transport also answers with exception 0x03 for a coil request outside
 
 ### Valid Values
 
-The emulator checks these values, no matter if they come from code, a config file or a CLI flag. A value that is not valid throws an error that names the value and what is allowed. The CLI prints it and exits with code 1.
+The emulator checks these values, no matter if they come from code, a config file or a CLI flag. A value that is not valid throws an error that says what is allowed. The CLI prints it and exits with code 1.
 
 | Setting    | CLI flag      | Valid values                                                                      |
 | ---------- | ------------- | --------------------------------------------------------------------------------- |

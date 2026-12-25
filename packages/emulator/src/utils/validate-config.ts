@@ -8,6 +8,7 @@ import type { EmulatorConfig } from '../types/config.js'
 
 const MIN_SLAVE_ID = 1
 const MAX_SLAVE_ID = 247
+const DEFAULTS = { baudRate: 9600, parity: 'none', dataBits: 8, stopBits: 1 } as const
 
 // Shows a string with quotes, so that "9600" is not taken for the number 9600
 function show(value: unknown): string {
@@ -39,18 +40,22 @@ export function validateTcpPort(port: unknown): asserts port is number {
  * adapters support other rates too.
  */
 export function validateSerialSettings(config: EmulatorConfig): void {
-  const { baudRate, parity, dataBits, stopBits } = config
+  // An empty key in a YAML config file is null. It means the default, like a key that is not there.
+  const baudRate = config.baudRate ?? DEFAULTS.baudRate
+  const parity = config.parity ?? DEFAULTS.parity
+  const dataBits = config.dataBits ?? DEFAULTS.dataBits
+  const stopBits = config.stopBits ?? DEFAULTS.stopBits
 
-  if (baudRate !== undefined && (!Number.isInteger(baudRate) || baudRate <= 0)) {
+  if (!Number.isInteger(baudRate) || baudRate <= 0) {
     throw new Error(`Baud rate must be a whole number above 0, got ${show(baudRate)}`)
   }
-  if (parity !== undefined && !['none', 'even', 'odd'].includes(parity)) {
+  if (!['none', 'even', 'odd'].includes(parity)) {
     throw new Error(`Parity must be none, even or odd, got ${show(parity)}`)
   }
-  if (dataBits !== undefined && ![7, 8].includes(dataBits)) {
+  if (![7, 8].includes(dataBits)) {
     throw new Error(`Data bits must be 7 or 8, got ${show(dataBits)}`)
   }
-  if (stopBits !== undefined && ![1, 2].includes(stopBits)) {
+  if (![1, 2].includes(stopBits)) {
     throw new Error(`Stop bits must be 1 or 2, got ${show(stopBits)}`)
   }
 }
