@@ -1,6 +1,5 @@
 import { readFile } from 'node:fs/promises'
 
-import chalk from 'chalk'
 import { z } from 'zod'
 
 import type { MqttBridgeConfig } from '../types.js'
@@ -37,10 +36,9 @@ export async function loadConfig(configPath: string): Promise<MqttBridgeConfig> 
   if (!result.success) throw new ConfigValidationError(result.error)
 
   if (result.data.stateDir !== undefined) {
+    // No chalk here: it is ESM-only, and the library exports this function
     console.warn(
-      chalk.yellow(
-        `stateDir is not an option any more, and the bridge ignores it. Delete it from ${configPath}.`
-      )
+      `stateDir is not an option any more, and the bridge ignores it. Delete it from ${configPath}.`
     )
   }
 
