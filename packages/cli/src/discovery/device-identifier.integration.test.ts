@@ -72,15 +72,19 @@ function withCrc(bytes: number[]): Buffer {
   return Buffer.from([...bytes, crc & 0xff, crc >> 8])
 }
 
-async function identify(
-  answer: (readCode: number, objectId: number) => Reply
-): Promise<{ result: Awaited<ReturnType<typeof identifyDevice>>; requests: FakePort['requests'] }> {
-  const port = new FakePort(answer)
+function connect(port: FakePort): ModbusRTU {
   const client = new ModbusRTU(port)
   client.open(() => undefined)
   client.setID(1)
   client.setTimeout(TIMEOUT_MS)
-  const result = await identifyDevice(client)
+  return client
+}
+
+async function identify(
+  answer: (readCode: number, objectId: number) => Reply
+): Promise<{ result: Awaited<ReturnType<typeof identifyDevice>>; requests: FakePort['requests'] }> {
+  const port = new FakePort(answer)
+  const result = await identifyDevice(connect(port))
   return { result, requests: port.requests }
 }
 
@@ -132,7 +136,7 @@ test.each([
   }))
 
   expect(result).toMatchObject({ present: true, supportsFC43: true, vendorName: 'text 0' })
-  expect(requests.length).toBeLessThanOrEqual(3)
+  expect(requests.length).toBeLessThanOrEqual(4)
 })
 
 test('reads the model name of a device that wrongly announces more objects after it', async () => {
@@ -147,4 +151,33 @@ test('reads the model name of a device that wrongly announces more objects after
     [BASIC, 0],
     [SPECIFIC, 5],
   ])
+})
+
+test('reads the model name of a device that announces more than the basic objects', async () => {
+  const { result, requests } = await identify((readCode) =>
+    readCode === SPECIFIC
+      ? { conformity: 0x82, objects: { 5: 'Thermostat X' } }
+      : { conformity: 0x82, next: 3, objects: { 0: 'Acme', 1: 'AC-100', 2: 'v1.2' } }
+  )
+
+  expect(result).toMatchObject({ vendorName: 'Acme', revision: 'v1.2', modelName: 'Thermostat X' })
+  expect(requests).toEqual([
+    [BASIC, 0],
+    [SPECIFIC, 5],
+  ])
+})
+
+// Two devices with the same slave ID: modbus-serial handled the second answer after the read
+// ended, asked for its other objects and threw when nothing answered
+test('ignores a late second answer that announces more objects', async () => {
+  const port = new FakePort((_readCode, objectId) =>
+    objectId === 0 ? { objects: { 0: 'Acme' } } : 'silence'
+  )
+  const client = connect(port)
+
+  await expect(identifyDevice(client)).resolves.toMatchObject({ vendorName: 'Acme' })
+  port.emit('data', withCrc(frame(BASIC, { next: 1, objects: { 0: 'Other' } })))
+  await new Promise((resolve) => setTimeout(resolve, 2 * TIMEOUT_MS))
+
+  expect(port.requests).toEqual([[BASIC, 0]])
 })

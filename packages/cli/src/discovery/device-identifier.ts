@@ -146,7 +146,7 @@ type DeviceObjects = Record<number, string | undefined>
 
 type FC43Callback = (
   error: unknown,
-  result?: { data: DeviceObjects; conformityLevel: number }
+  result?: { data: DeviceObjects; conformityLevel?: number }
 ) => void
 
 /** The method with which modbus-serial asks for the rest of a split answer. Not in its types. */
@@ -160,14 +160,14 @@ interface FollowUpClient {
  * When a device announces that more objects follow, modbus-serial asks for them itself, with no
  * limit. When such a follow-up request fails, its callback throws outside of the promise, which
  * stops the process. So this ends the follow-ups itself: after a failed one, and when the device
- * announces an object that it already sent or that is not needed. The result then has the
- * objects received so far, and conformity level 0, because modbus-serial does not pass it on.
+ * announces an object that it already sent or that is not needed. The result then has the objects
+ * received so far, and no conformity level, because modbus-serial does not pass it on.
  *
  * @param client - Configured ModbusRTU client
  * @param readCode - Read device ID code
  * @param firstObjectId - Object to start at
  * @param lastObjectId - Last object that is needed
- * @returns The objects and the conformity level of the device
+ * @returns The objects, and the conformity level of the device if it is known
  * @throws Error when the first request fails
  */
 async function readObjects(
@@ -175,15 +175,17 @@ async function readObjects(
   readCode: number,
   firstObjectId: number,
   lastObjectId: number
-): Promise<{ objects: DeviceObjects; conformityLevel: number }> {
-  const followUpClient = client as unknown as FollowUpClient
-  const { writeFC43 } = followUpClient
+): Promise<{ objects: DeviceObjects; conformityLevel: number | undefined }> {
+  const { writeFC43 } = Object.getPrototypeOf(client) as FollowUpClient
   let requestedId = firstObjectId
+  let active = true
 
-  // modbus-serial calls this only for follow-ups. It adds the earlier objects to the result.
-  followUpClient.writeFC43 = (address, code, objectId, next) => {
-    const stop = (): void => next(null, { data: {}, conformityLevel: 0 })
-    if (objectId <= requestedId || objectId > lastObjectId) {
+  // modbus-serial calls this only for follow-ups, and adds the earlier objects to the result.
+  // It stays on the client after the read: a second device with the same slave ID can still send
+  // a late answer that announces more objects.
+  const sendFollowUp: FollowUpClient['writeFC43'] = (address, code, objectId, next) => {
+    const stop = (): void => next(null, { data: {} })
+    if (!active || objectId <= requestedId || objectId > lastObjectId) {
       stop()
       return
     }
@@ -193,6 +195,7 @@ async function readObjects(
       else next(null, result)
     })
   }
+  Object.assign(client, { writeFC43: sendFollowUp })
 
   try {
     const response = await client.readDeviceIdentification(readCode, firstObjectId)
@@ -202,7 +205,7 @@ async function readObjects(
       conformityLevel: response.conformityLevel,
     }
   } finally {
-    followUpClient.writeFC43 = writeFC43
+    active = false
   }
 }
 
@@ -277,7 +280,7 @@ async function tryFC43(client: ModbusRTU, startTime: number): Promise<DeviceIden
     }
 
     // Other devices get no second request, because they do not support it
-    if (FC43_INDIVIDUAL_ACCESS.includes(conformityLevel)) {
+    if (conformityLevel === undefined || FC43_INDIVIDUAL_ACCESS.includes(conformityLevel)) {
       const modelName = await readModelName(client)
       if (modelName !== undefined) {
         result.modelName = modelName
