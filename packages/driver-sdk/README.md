@@ -9,6 +9,7 @@ This package provides reusable utilities for developing Modbus device drivers:
 - **Codec functions**: Read/write scaled integer values from/to register buffers
 - **Validators**: Type-safe configuration validation with TypeScript type narrowing
 - **Error formatting**: Consistent validation error messages
+- **Block read**: Read data points in blocks of registers, with one request per block
 
 ## Installation
 
@@ -260,6 +261,53 @@ import { formatEnumError } from '@ya-modbus/driver-sdk'
 
 formatEnumError('baud rate', [9600, 14400, 19200])
 // => 'Invalid baud rate: must be one of 9600, 14400, 19200'
+```
+
+### Block Read
+
+#### `readBlocks(ids, registers, readBlock)`
+
+Read the blocks of registers that the wanted data points need, each block once, and decode the values. The blocks are read one after the other, in the order in which the data points need them.
+
+The driver chooses the blocks. The function does not join blocks and does not split a block that is too large for the device.
+
+**Parameters:**
+
+- `ids: readonly string[]` - IDs of the data points to read
+- `registers: ReadonlyMap<string, BlockRegister>` - For each data point ID:
+  - `block: RegisterBlock` - The block to read: `address` of the first register and `count` of registers. Data points of one request must share the same object
+  - `register: number` - Address of the first register of the value
+  - `decode: (buffer: Buffer, offset: number) => unknown` - Decodes the value; `offset` is its byte offset in the block
+- `readBlock: (address: number, count: number) => Promise<Buffer>` - Read function of the transport, for input or holding registers
+
+**Returns:** `Promise<Record<string, unknown>>` - Decoded values by data point ID
+
+**Throws:** `Unknown data points: ...` before any read if an ID is not in `registers`. A failed read rejects with the error of the transport, and the blocks after it are not read.
+
+**Example:**
+
+```typescript
+import {
+  readBlocks,
+  readFloatBE,
+  type BlockRegister,
+  type RegisterBlock,
+} from '@ya-modbus/driver-sdk'
+
+const ELECTRICAL: RegisterBlock = { address: 0x00, count: 10 }
+const ENERGY: RegisterBlock = { address: 0x100, count: 2 }
+
+const registers = new Map<string, BlockRegister>([
+  ['voltage', { block: ELECTRICAL, register: 0x00, decode: readFloatBE }],
+  ['current', { block: ELECTRICAL, register: 0x08, decode: readFloatBE }],
+  ['total_energy', { block: ENERGY, register: 0x100, decode: readFloatBE }],
+])
+
+// One request for 10 registers, none for the energy
+const values = await readBlocks(['voltage', 'current'], registers, (address, count) =>
+  transport.readInputRegisters(address, count)
+)
+// values = { voltage: 230.1, current: 1.25 }
 ```
 
 ## Edge Case Handling
