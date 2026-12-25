@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.21.16](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.15...@ya-modbus/cli@0.21.16) (2026-12-25)
+
+### Bug Fixes
+
+* **cli:** treat empty parts in --id, --baud-rate and --parity the same way ([#960](https://github.com/groupsky/ya-modbus/issues/960)) ([7bb2b86](https://github.com/groupsky/ya-modbus/commit/7bb2b860c6ccbfd1e08761b918b3e9480e9bf848)), closes [#334](https://github.com/groupsky/ya-modbus/issues/334)
+
 ## [0.21.15](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.14...@ya-modbus/cli@0.21.15) (2026-12-25)
 
 ### Bug Fixes
