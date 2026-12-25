@@ -296,6 +296,17 @@ Progress: 35% (520/1482) | Devices found: 1 | Elapsed: 8m 40s | ETA: 16m 2s
 
 When the port cannot be opened with any of the serial settings, `discover` prints the reason, for example `Error: No such file or directory, cannot open /dev/ttyUSB0`, and the exit code is 1.
 
+For `Permission denied` on Linux or macOS:
+
+```bash
+# Add user to dialout group
+sudo usermod -a -G dialout $USER
+# Log out and back in
+
+# Or run with sudo (not recommended)
+sudo ya-modbus discover --port /dev/ttyUSB0
+```
+
 When only some of the settings cannot be opened, for example because the adapter does not support a baud rate, the scan goes on. A warning on stderr names each skipped setting and the reason, also with `--silent`:
 
 ```
@@ -320,22 +331,11 @@ A scan that opens the port and finds no device has exit code 0.
    # Windows: Check Device Manager for COM ports
    ```
 
-2. **Permission denied** (Linux/macOS)
-
-   ```bash
-   # Add user to dialout group
-   sudo usermod -a -G dialout $USER
-   # Log out and back in
-
-   # Or run with sudo (not recommended)
-   sudo ya-modbus discover --port /dev/ttyUSB0
-   ```
-
-3. **Device uses uncommon parameters**
+2. **Device uses uncommon parameters**
    - Try `--strategy thorough`
    - Increase `--timeout 2000` for slow devices
 
-4. **Hardware issues**
+3. **Hardware issues**
    - Check RS-485 wiring (A to A, B to B)
    - Verify 120Ω termination resistors at bus ends
    - Check for proper biasing (if required)
