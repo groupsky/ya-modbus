@@ -35,6 +35,14 @@ export function validateTcpPort(port: unknown): asserts port is number {
   }
 }
 
+export function validateMaxConnections(maxConnections: unknown): void {
+  if (!Number.isInteger(maxConnections) || (maxConnections as number) < 1) {
+    throw new Error(
+      `Maximum number of connections must be a whole number of 1 or more, got ${show(maxConnections)}`
+    )
+  }
+}
+
 /**
  * Checks the serial settings that are set. The baud rate is not limited to a list, because
  * adapters support other rates too.

@@ -55,6 +55,8 @@ This will:
   - So a `--delay` at or below `--timeout` adds no wait after such attempts. A larger `--delay` makes each attempt that times out take about `--delay` ms.
   - After a device is found, the scanner waits the full `--delay`, unless `--max-devices` is reached and the scan stops
 
+In the lists of `--id`, `--parity` and `--baud-rate`, empty parts are skipped (`1,,2` is `1,2`). A list without any value is an error.
+
 - `--id <spec>` - Limit search to specific slave IDs (can be specified multiple times)
   - Format: Single IDs or ranges separated by commas (e.g., `1,2,3-5`)
   - Multiple `--id` flags are merged and deduplicated
