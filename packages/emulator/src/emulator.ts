@@ -16,6 +16,8 @@ export class ModbusEmulator {
   private devices: Map<number, EmulatedDevice> = new Map()
   private transport: BaseTransport
   private started = false
+  private starting?: Promise<void>
+  private stopping?: Promise<void>
   private verboseLogger?: VerboseLogger
   // The slave that answered last, and when (performance.now())
   private lastAnswer?: { slaveId: number; at: number }
@@ -77,19 +79,58 @@ export class ModbusEmulator {
   }
 
   async start(): Promise<void> {
+    if (this.stopping) {
+      throw new Error('Emulator is stopping')
+    }
     if (this.started) {
       throw new Error('Emulator already started')
     }
+    if (this.starting) {
+      throw new Error('Emulator already starting')
+    }
+    this.starting = this.startTransport().finally(() => {
+      delete this.starting
+    })
+    return this.starting
+  }
+
+  private async startTransport(): Promise<void> {
     await this.transport.start()
+    // The transport may have started just before stop() was called
+    if (this.stopping) {
+      throw new Error('Transport stopped during initialization')
+    }
     this.started = true
   }
 
+  /**
+   * Stops the emulator, also while start() is still pending; that start() then rejects. A call
+   * while an earlier one is still pending returns the promise of that call. When stopping fails,
+   * the emulator stays started, so a later stop() tries again.
+   */
   async stop(): Promise<void> {
-    if (!this.started) {
+    if (!this.started && !this.starting) {
       return
     }
-    await this.transport.stop()
-    this.started = false
+    this.stopping ??= this.stopTransport().finally(() => {
+      delete this.stopping
+    })
+    return this.stopping
+  }
+
+  private async stopTransport(): Promise<void> {
+    const { starting } = this
+    try {
+      await this.transport.stop()
+      this.started = false
+    } catch (err) {
+      // The transport still holds its port
+      this.started = true
+      throw err
+    } finally {
+      // A new start() is possible only after the cancelled one has rejected
+      await starting?.catch(() => undefined)
+    }
   }
 
   private async handleRequest(slaveId: number, request: Buffer): Promise<Buffer> {

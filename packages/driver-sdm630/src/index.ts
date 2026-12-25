@@ -16,7 +16,7 @@
  * - 0x14E x 48: line-to-line THD, total and per-phase energy
  */
 
-import { readFloatBE } from '@ya-modbus/driver-sdk'
+import { readBlocks, readFloatBE, type RegisterBlock } from '@ya-modbus/driver-sdk'
 import type {
   CreateDriverFunction,
   DataPoint,
@@ -55,25 +55,18 @@ export const DEFAULT_CONFIG = {
   defaultAddress: 1,
 } as const satisfies DefaultSerialConfig
 
-/**
- * One request reads one block of input registers (at most 80 registers).
- * The homy Modbus reader reads these same blocks from a real meter. The gaps inside
- * them are read without problems, but untested gaps are not merged.
- */
-interface Block {
-  address: number
-  count: number
-}
-
-const MAIN: Block = { address: 0x00, count: 80 }
-const DEMAND: Block = { address: 0x50, count: 8 }
-const VA_DEMAND: Block = { address: 0x64, count: 4 }
-const LINE_VOLTAGE: Block = { address: 0xc8, count: 8 }
-const NEUTRAL_THD: Block = { address: 0xe0, count: 46 }
-const ENERGY: Block = { address: 0x14e, count: 48 }
+// One request reads one block of input registers (at most 80 registers).
+// The homy Modbus reader reads these same blocks from a real meter. The gaps inside
+// them are read without problems, but untested gaps are not merged.
+const MAIN: RegisterBlock = { address: 0x00, count: 80 }
+const DEMAND: RegisterBlock = { address: 0x50, count: 8 }
+const VA_DEMAND: RegisterBlock = { address: 0x64, count: 4 }
+const LINE_VOLTAGE: RegisterBlock = { address: 0xc8, count: 8 }
+const NEUTRAL_THD: RegisterBlock = { address: 0xe0, count: 46 }
+const ENERGY: RegisterBlock = { address: 0x14e, count: 48 }
 
 interface Register {
-  block: Block
+  block: RegisterBlock
   /** Input register address */
   register: number
   point: DataPoint
@@ -84,7 +77,7 @@ const LINES = ['l1_l2', 'l2_l3', 'l3_l1']
 
 /** A data point for one float32 register pair */
 function single(
-  block: Block,
+  block: RegisterBlock,
   register: number,
   id: string,
   name: string,
@@ -101,7 +94,7 @@ function single(
 
 /** Three data points, 2 registers apart, one per phase (or per line pair) */
 function triple(
-  block: Block,
+  block: RegisterBlock,
   first: number,
   idPrefix: string,
   namePrefix: string,
@@ -200,7 +193,7 @@ const REGISTERS: ReadonlyArray<Register> = [
 
 const DATA_POINTS: ReadonlyArray<DataPoint> = REGISTERS.map((r) => r.point)
 
-const REGISTER_BY_ID = new Map(REGISTERS.map((r) => [r.point.id, r]))
+const REGISTER_BY_ID = new Map(REGISTERS.map((r) => [r.point.id, { ...r, decode: readFloatBE }]))
 
 /**
  * Create SDM630 device driver
@@ -208,26 +201,10 @@ const REGISTER_BY_ID = new Map(REGISTERS.map((r) => [r.point.id, r]))
 export const createDriver: CreateDriverFunction = (config: DriverConfig) => {
   const { transport } = config
 
-  /** Read each needed block once and decode the requested ids */
-  async function read(ids: string[]): Promise<Record<string, unknown>> {
-    const unknown = ids.filter((id) => !REGISTER_BY_ID.has(id))
-    if (unknown.length > 0) {
-      throw new Error(`Unknown data points: ${unknown.join(', ')}`)
-    }
-
-    const wanted = ids.map((id) => REGISTER_BY_ID.get(id) as Register)
-    const blocks = new Set(wanted.map((r) => r.block))
-    const buffers = new Map<Block, Buffer>()
-    for (const block of blocks) {
-      buffers.set(block, await transport.readInputRegisters(block.address, block.count))
-    }
-
-    const result: Record<string, unknown> = {}
-    for (const { block, register, point } of wanted) {
-      result[point.id] = readFloatBE(buffers.get(block) as Buffer, (register - block.address) * 2)
-    }
-    return result
-  }
+  const read = (ids: string[]): Promise<Record<string, unknown>> =>
+    readBlocks(ids, REGISTER_BY_ID, (address, count) =>
+      transport.readInputRegisters(address, count)
+    )
 
   const driver: DeviceDriver = {
     name: 'SDM630',

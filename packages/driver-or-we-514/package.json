@@ -1,6 +1,6 @@
 {
   "name": "@ya-modbus/driver-or-we-514",
-  "version": "0.1.30",
+  "version": "0.1.31",
   "description": "ORNO OR-WE-514 single-phase energy meter driver for ya-modbus",
   "keywords": [
     "modbus",
@@ -46,7 +46,7 @@
     "lint": "eslint ."
   },
   "dependencies": {
-    "@ya-modbus/driver-sdk": "^0.8.8",
+    "@ya-modbus/driver-sdk": "^0.8.9",
     "@ya-modbus/driver-types": "^0.10.3"
   },
   "devDependencies": {
