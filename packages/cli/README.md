@@ -351,7 +351,7 @@ ya-modbus discover \
 - `--baud-rate <spec>` - Limit search to specific baud rates (e.g., "9600,19200" or "9600-38400"). Can be specified multiple times
 - `--verbose` - Show detailed progress with current parameters being tested
 - `--silent` - Suppress all output except final result (useful for scripts)
-- `--format <type>` - Output format: `table` (default) or `json`
+- `--format <type>` - Output format: `table` (default) or `json`. Any other value is an error
 
 **Output Example:**
 

@@ -354,7 +354,9 @@ describe('TcpTransport', () => {
       ;(ServerTCP as any).mockImplementationOnce(() => server)
 
       const testTransport = new TcpTransport({ host: 'localhost', port: 8502 })
-      await expect(testTransport.start()).rejects.toThrow(/timeout/i)
+      await expect(testTransport.start()).rejects.toThrow(
+        'TCP server initialization timeout after 10s (localhost:8502)'
+      )
 
       expect(server.listenerCount('initialized')).toBe(0)
       expect(server.listenerCount('serverError')).toBe(0)
@@ -452,7 +454,10 @@ describe('TcpTransport', () => {
           expect(() => server.emit('serverError', testError)).not.toThrow()
 
           expect(consoleErrorSpy).toHaveBeenCalledTimes(1)
-          expect(consoleErrorSpy).toHaveBeenCalledWith('TCP transport error:', testError)
+          expect(consoleErrorSpy).toHaveBeenCalledWith(
+            'TCP transport error on localhost:502:',
+            testError
+          )
           expect(server.close).not.toHaveBeenCalled()
           await expect(transport.send(1, Buffer.from([0x01, 0x03]))).resolves.toBeUndefined()
         }

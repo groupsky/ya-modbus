@@ -15,12 +15,20 @@ interface CliOptions {
   transport?: string
   port?: string
   host?: string
-  baudRate?: number
+  baudRate?: number | string
   parity?: string
   lock?: boolean
-  slaveId?: number
+  slaveId?: number | string
   verbose?: boolean
   quiet?: boolean
+}
+
+/**
+ * Reads a flag that is a number. Any other text stays as it is, so that the emulator rejects it
+ * with a message that shows it. parseInt would read "9600abc" as 9600.
+ */
+function parseWholeNumber(text: string): number | string {
+  return /^\d+$/.test(text) ? Number(text) : text
 }
 
 const program = new Command()
@@ -35,10 +43,10 @@ program
   .option('-t, --transport <type>', 'Transport type: tcp|rtu|memory')
   .option('-p, --port <port>', 'TCP port number or serial port path')
   .option('-H, --host <host>', 'TCP bind host (required with --transport tcp when using flags)')
-  .option('-b, --baud-rate <rate>', 'Serial baud rate (default: 9600)', parseInt)
+  .option('-b, --baud-rate <rate>', 'Serial baud rate (default: 9600)', parseWholeNumber)
   .option('--parity <type>', 'Serial parity: none|even|odd (default: none)')
   .option('--no-lock', 'Disable serial port locking (enabled by default)')
-  .option('-s, --slave-id <id>', 'Slave ID (required if no config file)', parseInt)
+  .option('-s, --slave-id <id>', 'Slave ID, 1-247 (required if no config file)', parseWholeNumber)
   .option('-v, --verbose', 'Enable verbose logging')
   .option('-q, --quiet', 'Suppress all output except errors')
 
@@ -102,10 +110,10 @@ async function main(): Promise<void> {
       config = {
         transport: options.transport as 'tcp' | 'rtu' | 'memory',
         ...(port !== undefined && {
-          port: options.transport === 'tcp' && /^\d+$/.test(port) ? Number(port) : port,
+          port: options.transport === 'tcp' ? parseWholeNumber(port) : port,
         }),
         ...(options.host !== undefined && { host: options.host }),
-        ...(options.baudRate !== undefined && { baudRate: options.baudRate }),
+        ...(options.baudRate !== undefined && { baudRate: options.baudRate as number }),
         ...(options.parity !== undefined && {
           parity: options.parity as 'none' | 'even' | 'odd',
         }),
@@ -113,7 +121,7 @@ async function main(): Promise<void> {
         ...(options.verbose === true && { verbose: true }),
       }
 
-      devices = [{ slaveId: options.slaveId }]
+      devices = [{ slaveId: options.slaveId as number }]
     }
 
     // Create emulator

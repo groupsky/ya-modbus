@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.21.15](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.14...@ya-modbus/cli@0.21.15) (2026-12-25)
+
+### Bug Fixes
+
+* **cli:** reject an unknown --format instead of printing a table ([#959](https://github.com/groupsky/ya-modbus/issues/959)) ([e996c73](https://github.com/groupsky/ya-modbus/commit/e996c736d2098353c8a93e8fe4ffdf8ddaad7300)), closes [#948](https://github.com/groupsky/ya-modbus/issues/948)
+
+## [0.21.14](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.13...@ya-modbus/cli@0.21.14) (2026-12-25)
+
+### Bug Fixes
+
+* **cli:** keep discover running when a follow-up identification read fails ([#954](https://github.com/groupsky/ya-modbus/issues/954)) ([5e7a3bd](https://github.com/groupsky/ya-modbus/commit/5e7a3bd926e10862194cc64ea0a58728a4c08fcd)), closes [#917](https://github.com/groupsky/ya-modbus/issues/917)
+
 ## [0.21.13](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.12...@ya-modbus/cli@0.21.13) (2026-12-25)
 
 ### Bug Fixes
