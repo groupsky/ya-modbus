@@ -3,10 +3,10 @@
  */
 
 import type { EmulatedDevice } from '../device.js'
+import { ILLEGAL_FUNCTION } from '../utils/modbus-protocol-helpers.js'
 import type { VerboseLogger } from '../verbose-logger.js'
 
 // Modbus exception codes
-export const ILLEGAL_FUNCTION = 0x01
 export const ILLEGAL_DATA_ADDRESS = 0x02
 export const ILLEGAL_DATA_VALUE = 0x03
 

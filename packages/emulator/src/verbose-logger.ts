@@ -39,6 +39,15 @@ export class VerboseLogger {
     console.log(this.formatMessage('WRITE', slaveId, functionCode, address, count, formattedValues))
   }
 
+  /** Log an answered Read Device Identification request */
+  logIdentify(slaveId: number): void {
+    if (!this.enabled) {
+      return
+    }
+
+    console.log(`[VERBOSE] IDENTIFY slave=${slaveId}`)
+  }
+
   /**
    * Log an error of a transport that does not stop the emulator, such as a client that
    * resets its connection.

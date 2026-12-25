@@ -8,7 +8,7 @@ import { EventEmitter } from 'events'
 
 import { ServerSerial } from 'modbus-serial'
 
-import { BaseTransport } from './base.js'
+import { BaseTransport, type IdentifyHandler } from './base.js'
 import { createServiceVector, type RequestHandler } from './service-vector.js'
 
 export interface RtuTransportConfig {
@@ -83,6 +83,7 @@ function closeWhenOpened(server: ServerSerial, opened: Promise<boolean>): Promis
 export class RtuTransport extends BaseTransport {
   private config: RtuTransportConfig
   private requestHandler?: RequestHandler
+  private identifyHandler?: IdentifyHandler
   private server?: ServerSerial
   private started = false
   private initReject?: (reason: Error) => void
@@ -112,6 +113,7 @@ export class RtuTransport extends BaseTransport {
     // A slave on a serial line ignores a request for an address that is not its own
     const serviceVector = createServiceVector(() => this.requestHandler, {
       unknownSlave: 'silence',
+      getIdentifyHandler: () => this.identifyHandler,
     })
 
     // Build options with only defined serial port parameters
@@ -221,5 +223,9 @@ export class RtuTransport extends BaseTransport {
 
   onRequest(handler: RequestHandler): void {
     this.requestHandler = handler
+  }
+
+  override onIdentify(handler: IdentifyHandler): void {
+    this.identifyHandler = handler
   }
 }
