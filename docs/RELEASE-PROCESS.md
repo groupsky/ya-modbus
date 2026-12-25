@@ -35,7 +35,7 @@ Production releases are published to npm with the `latest` dist-tag and are auto
 
 - Automatically triggered on push to `main`
 - Creates git tags for each released package (e.g., `@ya-modbus/cli@1.2.3`)
-- Creates a GitHub release with the changelog for each version that has a change of its own (see [Dependent Packages](#dependent-packages))
+- Creates a GitHub release with the changelog for each version that lists a change in its changelog (see [Dependent Packages](#dependent-packages))
 - Publishes to npm with `latest` dist-tag
 - Version changes are committed back to `main`
 - Includes cryptographic provenance attestations
@@ -118,7 +118,7 @@ The commit messages then decide how big the version bump is.
 
 A new version of a package also gives a new version (PATCH) to each package that has it in `dependencies`, directly or through another package. The dependent then requires the new version. If nothing else changed in the dependent, its changelog says "Version bump only", and it gets a git tag and an npm version, but no GitHub release.
 
-`devDependencies` do not count: users never install them. A change in `@ya-modbus/emulator`, for example, gives no new version to the drivers that use it in their tests.
+`devDependencies` do not count: users never install them. `peerDependencies` do not count either; no package has a workspace package there. A change in `@ya-modbus/emulator`, for example, gives no new version to the drivers that use it in their tests.
 
 These settings in `/lerna.json` do this:
 
@@ -139,7 +139,7 @@ lerna no longer updates the version ranges in `devDependencies`. So a workspace 
 }
 ```
 
-With a range like `^0.20.0`, npm would install an old copy from the registry as soon as the workspace version no longer matches. In `dependencies`, keep a caret range: lerna updates it. `scripts/release-config.test.mjs` checks the settings and the ranges.
+With a range like `^0.20.0`, npm would install an old copy from the registry as soon as the workspace version no longer matches. In `dependencies`, keep a caret range: lerna updates it. `scripts/release-config.test.mjs` checks the settings and the ranges in `devDependencies`.
 
 ## Version Bumping Rules
 
@@ -405,7 +405,7 @@ Understanding the release process helps troubleshoot issues and set expectations
    - Updates package.json files
    - Creates git tags (e.g., `@ya-modbus/cli@1.6.0`)
    - Generates changelogs
-   - Creates GitHub releases for the versions that have a change of their own
+   - Creates GitHub releases for the versions that list a change in their changelog
    - Commits version changes to `main`
 8. **Publish** (runs also when nothing was versioned):
    - Skipped when `main` moved on during the run; the run for the newer commit publishes
@@ -466,7 +466,7 @@ Understanding the release process helps troubleshoot issues and set expectations
 
 **Symptom:** A version is on npm and has a git tag, but there is no GitHub release.
 
-**Reason:** The version has no change of its own, and its changelog says "Version bump only". See [Dependent Packages](#dependent-packages).
+**Reason:** Its changelog says "Version bump only". Either only a dependency changed (see [Dependent Packages](#dependent-packages)), or the package has only commits that are not in the changelog, such as `chore:` or `refactor:` (see [Version Bumping Rules](#version-bumping-rules)).
 
 ### Publish Failed After Versioning
 

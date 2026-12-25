@@ -22,9 +22,9 @@ ONLY changed packages, and packages that have them in `dependencies` (directly o
 
 Changed files decide IF a package is released, the commit type decides the bump. A `chore:` commit that changes a source file or `package.json` of a package releases it.
 
-A version without a change of its own ("Version bump only") gets a tag and an npm version, but NO GitHub release (`skipBumpOnlyReleases`).
+A version with nothing in its changelog ("Version bump only": only a dependency changed, or only `chore:`-like commits) gets a tag and an npm version, but NO GitHub release (`skipBumpOnlyReleases`).
 
-Workspace packages in `devDependencies` MUST have the range `*`: lerna does not update them. In `dependencies` use a caret range: lerna keeps it current. `scripts/release-config.test.mjs` checks this.
+Workspace packages in `devDependencies` MUST have the range `*`: lerna does not update them. In `dependencies` use a caret range: lerna keeps it current. `scripts/release-config.test.mjs` checks the `devDependencies` ranges.
 
 lerna writes the `CHANGELOG.md` files. Prettier ignores them (`.prettierignore`): NEVER format or edit them by hand.
 
