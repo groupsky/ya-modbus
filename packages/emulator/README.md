@@ -100,6 +100,17 @@ await emulator.start()
 const port = emulator.getTcpPort() // for example 41237
 ```
 
+By default there is no limit on the number of clients. With `maxConnections` the emulator serves at most that many clients at the same time and disconnects every further one. When a client leaves, a new one can connect:
+
+```typescript
+const emulator = new ModbusEmulator({
+  transport: 'tcp',
+  host: '127.0.0.1',
+  port: 5020,
+  maxConnections: 1, // like a device that serves one client only
+})
+```
+
 ### RTU Transport (serial port)
 
 ```typescript
@@ -236,6 +247,7 @@ transport:
   type: tcp
   host: 0.0.0.0
   port: 502
+  # maxConnections: 1 # Disconnect further clients (default: no limit)
 
 devices:
   - slaveId: 1
@@ -392,14 +404,15 @@ The memory transport also answers with exception 0x03 for a coil request outside
 
 The emulator checks these values, no matter if they come from code, a config file or a CLI flag. A value that is not valid throws an error that says what is allowed. The CLI prints it and exits with code 1.
 
-| Setting    | CLI flag      | Valid values                                                                      |
-| ---------- | ------------- | --------------------------------------------------------------------------------- |
-| `slaveId`  | `--slave-id`  | A whole number from 1 to 247                                                      |
-| `port`     | `--port`      | TCP: a whole number from 0 to 65535 (0 picks a free port). RTU: a path, not empty |
-| `baudRate` | `--baud-rate` | A whole number above 0. Which rates work depends on the serial adapter            |
-| `parity`   | `--parity`    | `none`, `even` or `odd`                                                           |
-| `dataBits` |               | `7` or `8`                                                                        |
-| `stopBits` |               | `1` or `2`                                                                        |
+| Setting          | CLI flag      | Valid values                                                                      |
+| ---------------- | ------------- | --------------------------------------------------------------------------------- |
+| `slaveId`        | `--slave-id`  | A whole number from 1 to 247                                                      |
+| `port`           | `--port`      | TCP: a whole number from 0 to 65535 (0 picks a free port). RTU: a path, not empty |
+| `maxConnections` |               | TCP: a whole number of 1 or more. Not set: no limit                               |
+| `baudRate`       | `--baud-rate` | A whole number above 0. Which rates work depends on the serial adapter            |
+| `parity`         | `--parity`    | `none`, `even` or `odd`                                                           |
+| `dataBits`       |               | `7` or `8`                                                                        |
+| `stopBits`       |               | `1` or `2`                                                                        |
 
 ### Timing Behaviors
 

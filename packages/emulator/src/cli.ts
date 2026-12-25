@@ -74,6 +74,9 @@ async function main(): Promise<void> {
         transport: fileConfig.transport.type,
         ...(fileConfig.transport.port !== undefined && { port: fileConfig.transport.port }),
         ...(fileConfig.transport.host !== undefined && { host: fileConfig.transport.host }),
+        ...(fileConfig.transport.maxConnections !== undefined && {
+          maxConnections: fileConfig.transport.maxConnections,
+        }),
         ...(fileConfig.transport.baudRate !== undefined && {
           baudRate: fileConfig.transport.baudRate,
         }),
