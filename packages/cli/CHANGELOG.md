@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.21.13](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.12...@ya-modbus/cli@0.21.13) (2026-12-25)
+
+### Bug Fixes
+
+* **cli:** report a serial port that discover cannot open ([#952](https://github.com/groupsky/ya-modbus/issues/952)) ([166a4a9](https://github.com/groupsky/ya-modbus/commit/166a4a9591cff7939940aff3d7e2a8d66a4eef6e)), closes [#319](https://github.com/groupsky/ya-modbus/issues/319)
+
 ## [0.21.12](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.11...@ya-modbus/cli@0.21.12) (2026-12-25)
 
 ### Bug Fixes
