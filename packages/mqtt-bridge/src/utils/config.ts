@@ -1,5 +1,8 @@
 import { readFile } from 'node:fs/promises'
 
+import chalk from 'chalk'
+import { z } from 'zod'
+
 import type { MqttBridgeConfig } from '../types.js'
 
 import { mqttBridgeConfigSchema, mqttConfigSchema, mqttUrlSchema } from './config-schema.js'
@@ -13,6 +16,8 @@ const configFileSchema = mqttBridgeConfigSchema.extend({
   mqtt: mqttConfigSchema
     .extend({ url: mqttUrlSchema.default(DEFAULT_MQTT_URL) })
     .default({ url: DEFAULT_MQTT_URL }),
+  // Not an option. Older versions accepted it, and a bridge with such a file must still start.
+  stateDir: z.unknown().optional(),
 })
 
 export async function loadConfig(configPath: string): Promise<MqttBridgeConfig> {
@@ -31,6 +36,14 @@ export async function loadConfig(configPath: string): Promise<MqttBridgeConfig> 
 
   if (!result.success) throw new ConfigValidationError(result.error)
 
+  if (result.data.stateDir !== undefined) {
+    console.warn(
+      chalk.yellow(
+        `stateDir is not an option any more, and the bridge ignores it. Delete it from ${configPath}.`
+      )
+    )
+  }
+
   // Convert Zod output (with T | undefined) to MqttBridgeConfig (with T?)
   const config: MqttBridgeConfig = {
     mqtt: {
@@ -42,7 +55,6 @@ export async function loadConfig(configPath: string): Promise<MqttBridgeConfig> 
         reconnectPeriod: result.data.mqtt.reconnectPeriod,
       }),
     },
-    ...(result.data.stateDir !== undefined && { stateDir: result.data.stateDir }),
     ...(result.data.topicPrefix !== undefined && { topicPrefix: result.data.topicPrefix }),
     ...(result.data.statsInterval !== undefined && { statsInterval: result.data.statsInterval }),
     ...(result.data.statsLog !== undefined && { statsLog: result.data.statsLog }),

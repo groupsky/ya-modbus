@@ -3,7 +3,7 @@
 import { getCallerPackageInfo } from '@ya-modbus/driver-loader'
 import { getSerialNodeWarning } from '@ya-modbus/transport'
 import chalk from 'chalk'
-import { Command, CommanderError } from 'commander'
+import { Command, CommanderError, Option } from 'commander'
 
 import { checkDriver } from './driver-loader.js'
 import { devicesByLine } from './poll-lines.js'
@@ -47,7 +47,8 @@ program
     parseWholeNumberOption
   )
   .option('--topic-prefix <prefix>', 'Topic prefix for all MQTT topics (default: modbus)')
-  .option('--state-dir <path>', 'Not used yet: the bridge keeps no state on disk')
+  // Does nothing. Without it, a bridge that is started with the flag would stop with an error.
+  .addOption(new Option('--state-dir <path>').hideHelp())
   .option(
     '--stats-interval <seconds>',
     'Publish device stats on {prefix}/{deviceId}/stats every N seconds (default: off)',
@@ -150,7 +151,6 @@ async function runCommand(options: RunCommandOptions): Promise<void> {
     if (options.mqttReconnectPeriod !== undefined)
       config.mqtt.reconnectPeriod = options.mqttReconnectPeriod
     if (options.topicPrefix) config.topicPrefix = options.topicPrefix
-    if (options.stateDir) config.stateDir = options.stateDir
     if (options.statsInterval !== undefined) config.statsInterval = options.statsInterval
     if (options.statsLog) config.statsLog = true
   } else {
@@ -169,7 +169,6 @@ async function runCommand(options: RunCommandOptions): Promise<void> {
         }),
       },
       ...(options.topicPrefix && { topicPrefix: options.topicPrefix }),
-      ...(options.stateDir && { stateDir: options.stateDir }),
       ...(options.statsInterval !== undefined && { statsInterval: options.statsInterval }),
       ...(options.statsLog && { statsLog: true }),
     }
@@ -178,10 +177,10 @@ async function runCommand(options: RunCommandOptions): Promise<void> {
   // Validate configuration after merging CLI options
   validateConfig(config)
 
-  if (config.stateDir !== undefined) {
+  if (options.stateDir !== undefined) {
     console.warn(
       chalk.yellow(
-        'stateDir is set, but the bridge does not use it yet: it keeps no state on disk.'
+        '--state-dir is not an option any more, and the bridge ignores it. Remove it from the command.'
       )
     )
   }
