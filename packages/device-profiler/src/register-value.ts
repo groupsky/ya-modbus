@@ -6,7 +6,7 @@ import { BYTES_PER_REGISTER } from './constants.js'
 import { RegisterType } from './read-tester.js'
 
 /** What the addresses of a register type are called */
-export const REGISTER_TYPE_LABELS: Record<RegisterType, string> = {
+const REGISTER_TYPE_LABELS: Record<RegisterType, string> = {
   [RegisterType.Holding]: 'holding registers',
   [RegisterType.Input]: 'input registers',
   [RegisterType.Coil]: 'coils',
@@ -18,6 +18,14 @@ export const REGISTER_TYPE_LABELS: Record<RegisterType, string> = {
  */
 export function isBitType(type: RegisterType): boolean {
   return type === RegisterType.Coil || type === RegisterType.Discrete
+}
+
+/**
+ * Name a set of register types, for example `holding registers and coils`
+ */
+export function describeTypes(types: readonly RegisterType[]): string {
+  const labels = types.map((type) => REGISTER_TYPE_LABELS[type])
+  return [labels.slice(0, -1).join(', '), ...labels.slice(-1)].filter(Boolean).join(' and ')
 }
 
 /**

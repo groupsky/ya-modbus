@@ -90,29 +90,32 @@ describe('CLI Program - Integration Tests', () => {
         Profile Modbus devices by scanning register ranges
 
         Options:
-          -V, --version          output the version number
-          --port <port>          Serial port (e.g., /dev/ttyUSB0) or TCP host:port
-          --slave-id <id>        Modbus slave ID (1-247)
-          --type <type>          Register type (choices: "holding", "input", "coil",
-                                 "discrete", default: "holding")
-          --start <address>      Start register address (default: 0)
-          --end <address>        End register address (default: 100)
-          --batch <size>         Batch size for reads: up to 125 registers, or 2000
-                                 coils or discrete inputs. Timing is the average of a
-                                 batch; use 1 for the time of each register (default:
-                                 10)
-          --baud <rate>          Baud rate for RTU (default: 9600)
-          --parity <parity>      Parity for RTU (choices: "none", "even", "odd",
-                                 default: "none")
-          --data-bits <bits>     Data bits for RTU (default: 8)
-          --stop-bits <bits>     Stop bits for RTU (default: 1)
-          --timeout <ms>         Response timeout in milliseconds (default: 1000)
-          -f, --format <format>  Output format: table, json or yaml (default: table, or
-                                 taken from the --output file extension) (choices:
-                                 "table", "json", "yaml")
-          --output <file>        Write the result to a json or yaml file instead of
-                                 printing it
-          -h, --help             display help for command
+          -V, --version             output the version number
+          --port <port>             Serial port (e.g., /dev/ttyUSB0) or TCP host:port
+          --slave-id <id>           Modbus slave ID (1-247)
+          --type <types...>         Register type, or several with a space between them
+                                    (choices: "holding", "input", "coil", "discrete",
+                                    default: holding)
+          --start <address>         Start register address (default: 0)
+          --end <address>           End register address (default: 100)
+          --batch <size>            Batch size for reads: up to 125 registers, or 2000
+                                    coils or discrete inputs. Timing is the average of a
+                                    batch; use 1 for the time of each register (default:
+                                    10)
+          --baud <rate>             Baud rate for RTU (default: 9600)
+          --parity <parity>         Parity for RTU (choices: "none", "even", "odd",
+                                    default: "none")
+          --data-bits <bits>        Data bits for RTU (default: 8)
+          --stop-bits <bits>        Stop bits for RTU (default: 1)
+          --timeout <ms>            Response timeout in milliseconds (default: 1000)
+          -f, --format <format>     Output format: table, json or yaml (default: table,
+                                    or taken from the --output file extension) (choices:
+                                    "table", "json", "yaml")
+          --output <file>           Write the result to a json or yaml file instead of
+                                    printing it
+          --emulator-config <file>  Also write the values to a yaml or json config file
+                                    that ya-modbus-emulator starts with
+          -h, --help                display help for command
         "
       `)
     })
@@ -156,7 +159,7 @@ describe('CLI Program - Integration Tests', () => {
 
       expect(mockRunProfileScan).toHaveBeenCalledWith(
         expect.objectContaining({
-          type: 'holding',
+          type: ['holding'],
           startAddress: 0,
           endAddress: 100,
           batchSize: 10,
@@ -181,7 +184,7 @@ describe('CLI Program - Integration Tests', () => {
 
       expect(mockRunProfileScan).toHaveBeenCalledWith(
         expect.objectContaining({
-          type: 'input',
+          type: ['input'],
         })
       )
     })

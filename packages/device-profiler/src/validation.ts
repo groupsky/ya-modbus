@@ -23,7 +23,7 @@ import { isBitType } from './register-value.js'
  */
 export interface ProfileOptions {
   slaveId: number
-  type: RegisterType
+  type: readonly RegisterType[]
   start: number
   end: number
   batch: number
@@ -77,7 +77,7 @@ export function validateOptions(options: ProfileOptions): void {
     'batch size',
     options.batch,
     MIN_BATCH_SIZE,
-    isBitType(options.type) ? MAX_BIT_BATCH_SIZE : MAX_BATCH_SIZE,
+    options.type.every(isBitType) ? MAX_BIT_BATCH_SIZE : MAX_BATCH_SIZE,
     ' (Modbus limit for one read)'
   )
   assertInRange('timeout', options.timeout, MIN_TIMEOUT_MS, MAX_TIMEOUT_MS, ' milliseconds')

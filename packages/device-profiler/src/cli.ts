@@ -8,11 +8,12 @@ import type { Transport } from '@ya-modbus/driver-types'
 
 import { formatProgress, formatSummary } from './console-formatter.js'
 import { DEFAULT_BATCH_SIZE, PROGRESS_UPDATE_INTERVAL_MS } from './constants.js'
+import { writeEmulatorConfig } from './emulator-config.js'
 import { formatJSON } from './json-formatter.js'
 import type { OutputFormat } from './output-format.js'
 import type { ReadTransport, RegisterType } from './read-tester.js'
 import { scanRegisters, type ScanResult } from './register-scanner.js'
-import { isBitType, REGISTER_TYPE_LABELS } from './register-value.js'
+import { describeTypes, isBitType } from './register-value.js'
 import { formatYAML } from './yaml-formatter.js'
 
 const REPORT_FORMATTERS = { json: formatJSON, yaml: formatYAML }
@@ -23,8 +24,8 @@ const REPORT_FORMATTERS = { json: formatJSON, yaml: formatYAML }
 export interface ProfileScanOptions {
   /** Modbus transport */
   transport: ReadTransport & Pick<Transport, 'close'>
-  /** Register type to scan */
-  type: RegisterType
+  /** Register type to scan, or several of them */
+  type: RegisterType | readonly RegisterType[]
   /** Starting register address */
   startAddress: number
   /** Ending register address (inclusive) */
@@ -35,6 +36,8 @@ export interface ProfileScanOptions {
   format?: OutputFormat
   /** File to write the result to instead of printing it (json and yaml formats only) */
   outputFile?: string
+  /** Emulator config file to write next to the result, and the slave ID in it */
+  emulatorConfig?: { file: string; slaveId: number }
   /** Connection port (for JSON and YAML metadata) */
   port?: string
   /** Total time in milliseconds that the transport has waited for late replies (see testRead) */
@@ -76,21 +79,22 @@ async function writeReportFile(file: string, report: string): Promise<void> {
 export async function runProfileScan(options: ProfileScanOptions): Promise<void> {
   const {
     transport,
-    type,
     startAddress,
     endAddress,
     batchSize,
     format = 'table',
     outputFile,
+    emulatorConfig,
     port,
     getWaitMs,
   } = options
+  const types = [...new Set([options.type].flat())]
   const results: ScanResult[] = []
   const isTable = format === 'table'
 
   try {
     if (isTable) {
-      console.log(`Scanning ${REGISTER_TYPE_LABELS[type]} from ${startAddress} to ${endAddress}...`)
+      console.log(`Scanning ${describeTypes(types)} from ${startAddress} to ${endAddress}...`)
       console.log()
     }
 
@@ -100,7 +104,9 @@ export async function runProfileScan(options: ProfileScanOptions): Promise<void>
     let lastProgressUpdate = 0
     let lastProgressLength = 0
 
-    const showProgress = (total: number): void => {
+    const total = types.length * (endAddress - startAddress + 1)
+
+    const showProgress = (): void => {
       isProgressPending = false
       const now = Date.now()
       if (now - lastProgressUpdate < PROGRESS_UPDATE_INTERVAL_MS && scannedCount !== total) return
@@ -112,52 +118,79 @@ export async function runProfileScan(options: ProfileScanOptions): Promise<void>
       lastProgressUpdate = now
     }
 
-    await scanRegisters({
-      transport,
-      type,
-      startAddress,
-      endAddress,
-      ...(batchSize !== undefined && { batchSize }),
-      ...(getWaitMs !== undefined && { getWaitMs }),
-      onProgress: (current, total) => {
-        if (!isTable) return
-        // The registers of a batch are reported one right after the other. Show the count after
-        // the last of them: the count of the first would make the ETA much too long.
-        scannedCount = current
-        if (!isProgressPending) {
-          isProgressPending = true
-          queueMicrotask(() => showProgress(total))
-        }
-      },
-      onResult: (result) => {
-        results.push(result)
-      },
-    })
-
-    if (isTable) {
-      console.log('\n')
-      console.log('Scan complete!')
-      console.log()
-      console.log(formatSummary(results))
-    } else {
-      const report = REPORT_FORMATTERS[format](results, {
+    for (const type of types) {
+      await scanRegisters({
+        transport,
         type,
         startAddress,
         endAddress,
-        batchSize: batchSize ?? DEFAULT_BATCH_SIZE,
-        port: port ?? '',
+        ...(batchSize !== undefined && { batchSize }),
+        ...(getWaitMs !== undefined && { getWaitMs }),
+        onProgress: () => {
+          if (!isTable) return
+          // The registers of a batch are reported one right after the other. Show the count after
+          // the last of them: the count of the first would make the ETA much too long.
+          scannedCount = results.length
+          if (!isProgressPending) {
+            isProgressPending = true
+            queueMicrotask(showProgress)
+          }
+        },
+        onResult: (result) => {
+          results.push(result)
+        },
       })
+    }
 
-      if (outputFile === undefined) {
-        console.log(report)
+    const writeResult = async (): Promise<void> => {
+      if (isTable) {
+        console.log('\n')
+        console.log('Scan complete!')
+        console.log()
+        console.log(formatSummary(results))
       } else {
-        await writeReportFile(outputFile, report)
-        const failed = results.filter((result) => !result.success).length
-        console.error(
-          `Wrote ${results.length} ${isBitType(type) ? REGISTER_TYPE_LABELS[type] : 'registers'} (${results.length - failed} ok, ${failed} failed) to ${outputFile}`
-        )
+        const report = REPORT_FORMATTERS[format](results, {
+          type: types.length === 1 ? (types[0] as RegisterType) : types,
+          startAddress,
+          endAddress,
+          batchSize: batchSize ?? DEFAULT_BATCH_SIZE,
+          port: port ?? '',
+        })
+
+        if (outputFile === undefined) {
+          console.log(report)
+        } else {
+          await writeReportFile(outputFile, report)
+          const failed = results.filter((result) => !result.success).length
+          console.error(
+            `Wrote ${results.length} ${types.some(isBitType) ? describeTypes(types) : 'registers'} (${results.length - failed} ok, ${failed} failed) to ${outputFile}`
+          )
+        }
       }
     }
+
+    const recordValues = async (): Promise<void> => {
+      if (emulatorConfig === undefined) return
+      // The caller exits right after an error. Wait until the printed result reached a slow pipe.
+      await new Promise<void>((resolve) => process.stdout.write('', () => resolve()))
+      const { file, slaveId } = emulatorConfig
+      const count = await writeEmulatorConfig(file, results, slaveId)
+      const left = results.length - count
+      console.error(
+        `Wrote an emulator config with ${count} values to ${file}` +
+          (left > 0 ? `. ${left} could not be read and are left out: the emulator answers 0` : '')
+      )
+    }
+
+    // An error in one of the two outputs must not cost the other one
+    const errors: Error[] = []
+    for (const write of [writeResult, recordValues]) {
+      await write().catch((error: Error) => errors.push(error))
+    }
+    if (errors.length > 1) {
+      throw new AggregateError(errors, errors.map(({ message }) => message).join('\n'))
+    }
+    if (errors[0]) throw errors[0]
   } finally {
     await transport.close()
   }
