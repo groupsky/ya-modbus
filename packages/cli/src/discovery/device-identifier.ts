@@ -98,6 +98,74 @@ function isModbusException(error: unknown): number | undefined {
   return undefined
 }
 
+/** Objects of a device, by object ID */
+type DeviceObjects = Record<number, string | undefined>
+
+type FC43Callback = (
+  error: unknown,
+  result?: { data: DeviceObjects; conformityLevel?: number }
+) => void
+
+/** The method with which modbus-serial asks for the rest of a split answer. Not in its types. */
+interface FollowUpClient {
+  writeFC43: (address: number, readCode: number, objectId: number, next: FC43Callback) => void
+}
+
+/**
+ * Read device identification objects with FC43, also when the answer is split
+ *
+ * When a device announces that more objects follow, modbus-serial asks for them itself, with no
+ * limit. When such a follow-up request fails, its callback throws outside of the promise, which
+ * stops the process. So this ends the follow-ups itself: after a failed one, and when the device
+ * announces an object that it already sent or that is not needed. The result then has the objects
+ * received so far, and no conformity level, because modbus-serial does not pass it on.
+ *
+ * @param client - Configured ModbusRTU client
+ * @param readCode - Read device ID code
+ * @param firstObjectId - Object to start at
+ * @param lastObjectId - Last object that is needed
+ * @returns The objects, and the conformity level of the device if it is known
+ * @throws Error when the first request fails
+ */
+async function readObjects(
+  client: ModbusRTU,
+  readCode: number,
+  firstObjectId: number,
+  lastObjectId: number
+): Promise<{ objects: DeviceObjects; conformityLevel: number | undefined }> {
+  const { writeFC43 } = Object.getPrototypeOf(client) as FollowUpClient
+  let requestedId = firstObjectId
+  let active = true
+
+  // modbus-serial calls this only for follow-ups, and adds the earlier objects to the result.
+  // It stays on the client after the read: a second device with the same slave ID can still send
+  // a late answer that announces more objects.
+  const sendFollowUp: FollowUpClient['writeFC43'] = (address, code, objectId, next) => {
+    const stop = (): void => next(null, { data: {} })
+    if (!active || objectId <= requestedId || objectId > lastObjectId) {
+      stop()
+      return
+    }
+    requestedId = objectId
+    writeFC43.call(client, address, code, objectId, (error, result) => {
+      if (error) stop()
+      else next(null, result)
+    })
+  }
+  Object.assign(client, { writeFC43: sendFollowUp })
+
+  try {
+    const response = await client.readDeviceIdentification(readCode, firstObjectId)
+    return {
+      // The types say string[], but modbus-serial returns { 0: "vendor", 1: "product" }
+      objects: response.data ?? {},
+      conformityLevel: response.conformityLevel,
+    }
+  } finally {
+    active = false
+  }
+}
+
 /**
  * Read the model name with FC43. The basic read does not return it, and it is optional: a
  * device can answer with an exception or without the object, or not answer at all.
@@ -107,13 +175,14 @@ function isModbusException(error: unknown): number | undefined {
  */
 async function readModelName(client: ModbusRTU): Promise<string | undefined> {
   try {
-    const { data } = await client.readDeviceIdentification(
+    const { objects } = await readObjects(
+      client,
       FC43_READ_DEVICE_ID_CODE.SPECIFIC,
+      FC43_OBJECT_ID.MODEL_NAME,
       FC43_OBJECT_ID.MODEL_NAME
     )
-    const objects = data as unknown as Record<number, string | undefined> | undefined
     // Some devices fill a fixed length with zero bytes or spaces
-    const modelName = objects?.[FC43_OBJECT_ID.MODEL_NAME]?.replaceAll('\0', '').trim()
+    const modelName = objects[FC43_OBJECT_ID.MODEL_NAME]?.replaceAll('\0', '').trim()
     return modelName === '' ? undefined : modelName
   } catch {
     return undefined
@@ -138,9 +207,11 @@ async function readModelName(client: ModbusRTU): Promise<string | undefined> {
  */
 async function tryFC43(client: ModbusRTU, startTime: number): Promise<DeviceIdentificationResult> {
   try {
-    const response = await client.readDeviceIdentification(
+    const { objects, conformityLevel } = await readObjects(
+      client,
       FC43_READ_DEVICE_ID_CODE.BASIC,
-      FC43_OBJECT_ID.VENDOR_NAME
+      FC43_OBJECT_ID.VENDOR_NAME,
+      FC43_OBJECT_ID.MAJOR_MINOR_REVISION
     )
 
     // Build result object with response time
@@ -150,29 +221,24 @@ async function tryFC43(client: ModbusRTU, startTime: number): Promise<DeviceIden
       supportsFC43: true,
     }
 
-    // modbus-serial returns { data: { 0: "vendor", 1: "product", 2: "revision" }, conformityLevel }
-    if (response.data && typeof response.data === 'object') {
-      const data = response.data as unknown as Record<number, string | undefined>
-
-      const vendorName = data[FC43_OBJECT_ID.VENDOR_NAME]
-      if (vendorName !== undefined) {
-        result.vendorName = vendorName
-      }
-
-      const productCode = data[FC43_OBJECT_ID.PRODUCT_CODE]
-      if (productCode !== undefined) {
-        result.productCode = productCode
-      }
-
-      const revision = data[FC43_OBJECT_ID.MAJOR_MINOR_REVISION]
-      if (revision !== undefined) {
-        result.revision = revision
-      }
+    const vendorName = objects[FC43_OBJECT_ID.VENDOR_NAME]
+    if (vendorName !== undefined) {
+      result.vendorName = vendorName
     }
 
-    // Other devices get no second request: they do not support it, and modbus-serial can throw
-    // outside of the promise when a device sends a wrong answer
-    if (FC43_INDIVIDUAL_ACCESS.includes(response.conformityLevel)) {
+    const productCode = objects[FC43_OBJECT_ID.PRODUCT_CODE]
+    if (productCode !== undefined) {
+      result.productCode = productCode
+    }
+
+    const revision = objects[FC43_OBJECT_ID.MAJOR_MINOR_REVISION]
+    if (revision !== undefined) {
+      result.revision = revision
+    }
+
+    // Devices of another level get no second request, because they do not support it. The level is
+    // not known after a follow-up was ended.
+    if (conformityLevel === undefined || FC43_INDIVIDUAL_ACCESS.includes(conformityLevel)) {
       const modelName = await readModelName(client)
       if (modelName !== undefined) {
         result.modelName = modelName

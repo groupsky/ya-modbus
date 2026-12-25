@@ -9,6 +9,7 @@ import { RtuTransport } from './transports/rtu.js'
 import { TcpTransport } from './transports/tcp.js'
 import type { EmulatorConfig, DeviceConfig } from './types/config.js'
 import { GATEWAY_TARGET_DEVICE_FAILED } from './utils/modbus-protocol-helpers.js'
+import { validateSerialSettings, validateTcpPort } from './utils/validate-config.js'
 import { VerboseLogger } from './verbose-logger.js'
 
 export class ModbusEmulator {
@@ -27,11 +28,13 @@ export class ModbusEmulator {
       this.verboseLogger = new VerboseLogger(true)
     }
 
+    validateSerialSettings(config)
+
     // Create transport based on config
     if (config.transport === 'memory') {
       this.transport = new MemoryTransport()
     } else if (config.transport === 'rtu') {
-      if (!config.port || typeof config.port !== 'string') {
+      if (!config.port || typeof config.port !== 'string' || config.port.trim() === '') {
         throw new Error('RTU transport requires port (serial port path)')
       }
       // Build RTU config with only defined properties (exactOptionalPropertyTypes)
@@ -59,19 +62,11 @@ export class ModbusEmulator {
       if (config.port === undefined || config.port === null) {
         throw new Error('TCP transport requires port')
       }
-      if (
-        !Number.isInteger(config.port) ||
-        (config.port as number) < 0 ||
-        (config.port as number) > 65535
-      ) {
-        throw new Error(
-          `TCP port must be a whole number from 0 to 65535 (0 picks a free port), got ${typeof config.port === 'string' ? JSON.stringify(config.port) : String(config.port)}`
-        )
-      }
+      validateTcpPort(config.port)
       this.transport = new TcpTransport(
         {
           host: config.host,
-          port: config.port as number,
+          port: config.port,
         },
         this.verboseLogger
       )
