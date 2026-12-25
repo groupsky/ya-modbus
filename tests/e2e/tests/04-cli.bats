@@ -243,6 +243,127 @@ teardown() {
   assert_output_contains "Verification:"
 }
 
+@test "read command fails when the serial port does not exist" {
+  run node "$CLI_BIN" read \
+    --port /tmp/ya-modbus-no-such-port \
+    --slave-id 1 \
+    --driver @ya-modbus/driver-ex9em \
+    --data-point voltage
+
+  assert_failure
+  [ "$status" -eq 1 ]
+  assert_output_contains "cannot open /tmp/ya-modbus-no-such-port"
+}
+
+@test "read command without --driver says what to do outside of a driver package" {
+  cd "$BATS_TEST_TMPDIR"
+
+  run node "$CLI_BIN" read --port /tmp/ttyV1 --slave-id 1 --all
+  assert_failure
+  [ "$status" -eq 1 ]
+  assert_output_contains "Run this command from a driver package directory or specify --driver"
+
+  echo '{"name": "not-a-driver"}' > package.json
+  run node "$CLI_BIN" read --port /tmp/ttyV1 --slave-id 1 --all
+  assert_failure
+  [ "$status" -eq 1 ]
+  assert_output_contains "Current package is not a ya-modbus driver"
+  assert_output_contains 'Add "ya-modbus-driver" to keywords in package.json'
+}
+
+@test "read command times out when no device has the slave ID" {
+  run start_test_emulator "fixtures/emulators/port1-single-device.json"
+  assert_success
+  EMULATOR_PID="$output"
+
+  local timeout_ms
+  for timeout_ms in 1 500; do
+    # timeout stops a read that hangs, with exit code 124
+    run timeout 20 node "$CLI_BIN" read \
+      --port /tmp/ttyV1 \
+      --slave-id 9 \
+      --driver @ya-modbus/driver-ex9em \
+      --data-point voltage \
+      --timeout "$timeout_ms" \
+      --attempts 1
+
+    assert_failure
+    [ "$status" -eq 1 ]
+    assert_output_contains "Timed out"
+  done
+
+  # 500 ms is enough for a device that is there, so the slave ID was the reason
+  run node "$CLI_BIN" read \
+    --port /tmp/ttyV1 \
+    --slave-id 1 \
+    --driver @ya-modbus/driver-ex9em \
+    --data-point voltage \
+    --timeout 500 \
+    --attempts 1
+  assert_success
+}
+
+@test "read command gets the values of each device on a multi-device bus" {
+  run start_test_emulator "fixtures/emulators/port2-multi-device.json"
+  assert_success
+  EMULATOR_PID="$output"
+
+  run node "$CLI_BIN" read \
+    --port /tmp/ttyV3 \
+    --slave-id 1 \
+    --parity even \
+    --driver @ya-modbus/driver-xymd1 \
+    --data-point temperature device_address \
+    --format json
+  assert_success
+  assert_output_json '[.dataPoints[].value] == [25, 1]'
+
+  run node "$CLI_BIN" read \
+    --port /tmp/ttyV3 \
+    --slave-id 2 \
+    --driver @ya-modbus/driver-ex9em \
+    --data-point voltage device_address \
+    --format json
+  assert_success
+  assert_output_json '[.dataPoints[].value] == [220, 2]'
+}
+
+@test "write command rejects a value that is not valid and keeps the old one" {
+  run start_test_emulator "fixtures/emulators/port1-single-device.json"
+  assert_success
+  EMULATOR_PID="$output"
+
+  local case value message
+  for case in \
+    "0|outside valid range" \
+    "248|outside valid range" \
+    "five|Invalid value for device_address"; do
+    value="${case%%|*}"
+    message="${case#*|}"
+
+    run node "$CLI_BIN" write \
+      --port /tmp/ttyV1 \
+      --slave-id 1 \
+      --driver @ya-modbus/driver-ex9em \
+      --data-point device_address \
+      --value "$value" \
+      --yes
+    assert_failure
+    [ "$status" -eq 1 ]
+    assert_output_contains "$message"
+    assert_output_not_contains "Successfully wrote"
+
+    run node "$CLI_BIN" read \
+      --port /tmp/ttyV1 \
+      --slave-id 1 \
+      --driver @ya-modbus/driver-ex9em \
+      --data-point device_address \
+      --format json
+    assert_success
+    assert_output_json '.dataPoints[0].value == 1'
+  done
+}
+
 @test "write command fails for non-writable data point" {
   # Start emulator
   run start_test_emulator "fixtures/emulators/port1-single-device.json"
