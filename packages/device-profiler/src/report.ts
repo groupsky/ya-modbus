@@ -10,8 +10,8 @@ import { decodeValue } from './register-value.js'
  * Scan configuration and connection details stored in a report
  */
 export interface ReportOptions {
-  /** Register type scanned */
-  type: RegisterType
+  /** Register type scanned, or several of them */
+  type: RegisterType | readonly RegisterType[]
   /** Start address of scan */
   startAddress: number
   /** End address of scan */

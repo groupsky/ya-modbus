@@ -3,6 +3,7 @@ import { constants } from 'node:fs'
 import {
   type FileHandle,
   chmod,
+  link,
   mkdir,
   mkdtemp,
   open,
@@ -15,7 +16,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { assertOutputWritable } from './output-file.js'
+import { assertOutputWritable, isSameFile } from './output-file.js'
 
 const isWindows = process.platform === 'win32'
 // File permissions, symbolic links and FIFOs behave differently on Windows
@@ -249,5 +250,37 @@ describe('assertOutputWritable', () => {
         reader.kill()
       }
     })
+  })
+})
+
+describe('isSameFile', () => {
+  let directory: string
+
+  beforeEach(async () => {
+    directory = await mkdtemp(join(tmpdir(), 'profiler-same-file-'))
+    await writeFile(join(directory, 'existing.yaml'), '')
+    await writeFile(join(directory, 'other.yaml'), '')
+    await symlink('existing.yaml', join(directory, 'link.yaml'))
+    await link(join(directory, 'existing.yaml'), join(directory, 'hard-link.yaml'))
+    await symlink('new.yaml', join(directory, 'dangling.yaml'))
+    await symlink(directory, join(directory, 'here'))
+  })
+
+  afterEach(async () => {
+    await rm(directory, { recursive: true, force: true })
+  })
+
+  it.each([
+    ['existing.yaml', 'existing.yaml', true],
+    ['existing.yaml', 'link.yaml', true],
+    ['existing.yaml', 'hard-link.yaml', true],
+    ['existing.yaml', 'other.yaml', false],
+    ['existing.yaml', 'new.yaml', false],
+    ['new.yaml', 'new.yaml', true],
+    ['new.yaml', 'dangling.yaml', true],
+    ['new.yaml', 'here/new.yaml', true],
+    ['new.yaml', 'new2.yaml', false],
+  ])('should compare %s and %s', async (first, second, expected) => {
+    expect(await isSameFile(join(directory, first), join(directory, second))).toBe(expected)
   })
 })

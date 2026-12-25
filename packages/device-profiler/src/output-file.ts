@@ -4,7 +4,7 @@
 
 import { constants, type Stats } from 'node:fs'
 import { access, open, readlink, realpath, stat } from 'node:fs/promises'
-import { dirname, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 
 /**
  * Check that the output file can be written
@@ -26,6 +26,25 @@ export async function assertOutputWritable(file: string): Promise<void> {
     // The checks fail only with a system error, which always has a message
     throw new Error(`Cannot write to ${file}: ${(error as Error).message}`, { cause: error })
   }
+}
+
+/**
+ * Whether two paths that can be written name the same file, also through a link
+ */
+export async function isSameFile(first: string, second: string): Promise<boolean> {
+  const [a, b] = await Promise.all([statIfExists(first), statIfExists(second)])
+  if (a !== undefined && b !== undefined) {
+    return a.dev === b.dev && a.ino === b.ino
+  }
+  return (
+    a === undefined && b === undefined && (await newFilePath(first)) === (await newFilePath(second))
+  )
+}
+
+/** The real path of a file that a write would create */
+async function newFilePath(path: string): Promise<string> {
+  const file = await resolveSymlinks(path)
+  return join(await realpath(dirname(file)), basename(file))
 }
 
 async function checkWritable(file: string): Promise<void> {

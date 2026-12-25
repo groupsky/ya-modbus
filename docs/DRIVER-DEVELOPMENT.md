@@ -294,6 +294,8 @@ npx ya-modbus-profile --port /dev/ttyUSB0 --slave-id 1 \
 
 Output: For each register, whether it can be read, and the error if not. All options and output formats: [device-profiler README](../packages/device-profiler/README.md).
 
+With `--emulator-config device.yaml` the scan also writes a config file for the emulator, so you can test the driver without the device: [Test a Driver Without the Device](../packages/device-profiler/README.md#test-a-driver-without-the-device).
+
 ## Device Constraints
 
 Declare device-specific limits and restrictions in driver object:
