@@ -45,6 +45,15 @@ async function main() {
   }
   console.log('✓ All packages loaded successfully')
 
+  // A default export would force CommonJS users to write require(...).default
+  for (const [name, pkg] of Object.entries(packages)) {
+    if ('default' in pkg) {
+      console.error(`❌ Failed: ${name} package has a default export`)
+      process.exit(1)
+    }
+  }
+  console.log('✓ No package has a default export')
+
   // Test named exports from driver-sdk (actual runtime functions)
   const { readScaledUInt16BE, createEnumValidator } = packages.driverSdk
 
