@@ -22,6 +22,7 @@ NC='\033[0m' # No Color
 # Track failures
 FAILED_EXAMPLES=()
 
+# Run one example. A failure is only recorded, so the other examples still run
 run_example() {
   local example_dir=$1
   local example_name=$2
@@ -38,7 +39,7 @@ run_example() {
     echo -e "${RED}✗ Failed to install dependencies: $example_name${NC}"
     FAILED_EXAMPLES+=("$example_name (install)")
     cd "$SCRIPT_DIR"
-    return 1
+    return 0
   fi
 
   # Run test
@@ -49,7 +50,7 @@ run_example() {
     echo -e "${RED}✗ $example_name failed${NC}"
     FAILED_EXAMPLES+=("$example_name (test)")
     cd "$SCRIPT_DIR"
-    return 1
+    return 0
   fi
 
   cd "$SCRIPT_DIR"

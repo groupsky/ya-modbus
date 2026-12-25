@@ -6,6 +6,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
@@ -22,7 +23,8 @@ const CONSUMERS = [
 
 /**
  * A copy of run-all.sh in a temporary repo with two built packages, a private package and a package
- * without a build, and a fake npm that writes its calls to npm-calls and fails in FAIL_IN
+ * without a build, and a fake npm that writes its calls to npm-calls. Its install fails in the
+ * example FAIL_INSTALL_IN and its test in the example FAIL_TEST_IN
  */
 function createRepo(t) {
   const root = mkdtempSync(join(tmpdir(), 'ya-modbus-examples-'))
@@ -57,9 +59,13 @@ function createRepo(t) {
     'bin/npm',
     `#!/usr/bin/env bash
 echo "$1 $(basename "$PWD")" >> "$ROOT/npm-calls"
-[[ "$1" == install ]] || exit 0
-echo "added 1 package"
-[[ "$(basename "$PWD")" != "\${FAIL_IN:-}" ]] || { echo "npm error 404 Not Found" >&2; exit 1; }
+example=$(basename "$PWD")
+if [[ "$1" == install ]]; then
+  echo "added 1 package"
+  [[ "$example" != "\${FAIL_INSTALL_IN:-}" ]] || { echo "npm error 404 Not Found" >&2; exit 1; }
+else
+  [[ "$example" != "\${FAIL_TEST_IN:-}" ]]
+fi
 `,
     0o755
   )
@@ -90,11 +96,35 @@ test('run-all.sh runs all examples and shows nothing from npm install when all i
 
 test('run-all.sh shows the npm error and the name of the example when an install fails', (t) => {
   const { root, run } = createRepo(t)
-  const { status, output } = run({ FAIL_IN: 'esm-consumer' })
+  const { status, output } = run({ FAIL_INSTALL_IN: 'esm-consumer' })
 
   assert.equal(status, 1, output)
   assert.match(output, /npm error 404 Not Found\n.*✗ Failed to install dependencies: ESM Consumer/)
   assert.deepEqual(readdirSync(join(root, 'tmp')), [])
+})
+
+test('run-all.sh runs the other examples and names the failed ones in the summary', (t) => {
+  const { root, run } = createRepo(t)
+  const { status, output } = run({
+    FAIL_INSTALL_IN: 'cjs-consumer',
+    FAIL_TEST_IN: 'typescript-esm-consumer',
+  })
+
+  assert.equal(status, 1, output)
+  assert.deepEqual(readFileSync(join(root, 'npm-calls'), 'utf8').trim().split('\n'), [
+    'install cjs-consumer',
+    'install esm-consumer',
+    'test esm-consumer',
+    'install typescript-esm-consumer',
+    'test typescript-esm-consumer',
+    'install typescript-cjs-consumer',
+    'test typescript-cjs-consumer',
+  ])
+  assert.match(
+    output,
+    /✗ Some examples failed:.*\n.*- CommonJS Consumer \(install\).*\n.*- TypeScript ESM Consumer \(test\).*\n=+\n$/
+  )
+  assert.doesNotMatch(output, /All examples passed/)
 })
 
 test('run-all.sh stops before any install and names only the package that is not built', (t) => {
