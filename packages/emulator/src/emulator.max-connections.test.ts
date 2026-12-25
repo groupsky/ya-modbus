@@ -31,12 +31,12 @@ const startEmulator = async (maxConnections?: number | null): Promise<void> => {
   await emulator.start()
 }
 
-const connect = async (): Promise<ModbusRTU> => {
+const connect = async (timeout = 2000): Promise<ModbusRTU> => {
   const client = new ModbusRTU()
   clients.push(client)
   await client.connectTCP(HOST, { port: emulator.getTcpPort() as number })
   client.setID(1)
-  client.setTimeout(2000)
+  client.setTimeout(timeout)
   return client
 }
 
@@ -70,8 +70,8 @@ it('disconnects a client above maxConnections and serves a new one after the fir
   await disconnect(first)
   // The emulator can notice that the first client left a moment after the client did
   let values: number[] | undefined
-  for (let attempt = 0; attempt < 50 && !values; attempt++) {
-    values = await connect()
+  for (let attempt = 0; attempt < 15 && !values; attempt++) {
+    values = await connect(200) // a client that is disconnected fails at its timeout
       .then(read)
       .catch(() => undefined)
   }
@@ -81,7 +81,7 @@ it('disconnects a client above maxConnections and serves a new one after the fir
 it.each([undefined, null])('has no limit when maxConnections is %p', async (maxConnections) => {
   await startEmulator(maxConnections)
 
-  const connected = await Promise.all(Array.from({ length: 20 }, connect))
+  const connected = await Promise.all(Array.from({ length: 20 }, () => connect()))
 
   await expect(Promise.all(connected.map(read))).resolves.toEqual(connected.map(() => [230]))
 })
