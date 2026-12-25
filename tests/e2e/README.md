@@ -75,6 +75,8 @@ bats tests/01-environment.bats
 
 The local runner uses a shared lock across checkouts. If another run is active, wait for it to finish cleanup before trying again.
 
+The cleanup at the end of a run stops only the processes that the tests started, by their PID files in `/tmp`. A bridge that runs on the same machine for something else keeps running.
+
 ### Manual Setup
 
 For development, you can set up the environment manually:

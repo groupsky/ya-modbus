@@ -4,10 +4,15 @@
 #
 # Usage: ./cleanup.sh
 #
+# Stops only the processes with a PID file of the tests. Never match processes by name: a real
+# bridge can run on the same machine.
+#
 
 set -euo pipefail
 
-PID_DIR="/tmp/ya-modbus-test-pids"
+# Only the test of the runner sets YA_MODBUS_E2E_TMP_DIR, so it does not touch a real E2E run.
+TMP_DIR="${YA_MODBUS_E2E_TMP_DIR:-/tmp}"
+PID_DIR="$TMP_DIR/ya-modbus-test-pids"
 
 # Colors for output
 RED='\033[0;31m'
@@ -91,37 +96,30 @@ main() {
 
   # Kill emulator processes
   log_info "Killing emulator processes..."
-  for pid_file in /tmp/emulator-*.pid; do
+  for pid_file in "$TMP_DIR"/emulator-*.pid; do
     [ -f "$pid_file" ] || continue
     kill_from_pidfile "$pid_file"
   done
 
   # Kill mqtt-bridge processes
   log_info "Killing mqtt-bridge processes..."
-  for pid_file in /tmp/bridge-*.pid; do
+  for pid_file in "$TMP_DIR"/bridge-*.pid; do
     [ -f "$pid_file" ] || continue
     kill_from_pidfile "$pid_file"
   done
 
-  # Fallback: kill any remaining bridge processes by pattern match
-  # This handles cases where PID files weren't created
-  if pgrep -f "ya-modbus-bridge" > /dev/null 2>&1; then
-    log_warn "Found bridge processes without PID files, cleaning up..."
-    pkill -f "ya-modbus-bridge" || true
-  fi
-
   # Remove virtual port symlinks
   log_info "Removing virtual port symlinks..."
-  rm -f /tmp/ttyV* 2>/dev/null || true
+  rm -f "$TMP_DIR"/ttyV* 2>/dev/null || true
 
   # Remove log files
   log_info "Removing log files..."
-  rm -f /tmp/socat-*.log 2>/dev/null || true
-  rm -f /tmp/emulator-*.log 2>/dev/null || true
-  rm -f /tmp/bridge-*.log 2>/dev/null || true
+  rm -f "$TMP_DIR"/socat-*.log 2>/dev/null || true
+  rm -f "$TMP_DIR"/emulator-*.log 2>/dev/null || true
+  rm -f "$TMP_DIR"/bridge-*.log 2>/dev/null || true
 
   # Remove temporary files
-  rm -f /tmp/mqtt-messages-*.txt 2>/dev/null || true
+  rm -f "$TMP_DIR"/mqtt-messages-*.txt 2>/dev/null || true
 
   log_info "Cleanup completed successfully"
 }
