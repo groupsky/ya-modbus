@@ -160,6 +160,7 @@ export class ModbusEmulator {
       const functionCode = request[1]
       response[1] = functionCode !== undefined ? functionCode | 0x80 : 0x80
       response[2] = GATEWAY_TARGET_DEVICE_FAILED
+      this.logException(slaveId, request, response)
       return response
     }
 
@@ -169,7 +170,15 @@ export class ModbusEmulator {
     const { handleModbusRequest } = await import('./behaviors/function-codes.js')
     const response = handleModbusRequest(device, request, this.verboseLogger)
     this.lastAnswer = { slaveId, at: performance.now() }
+    this.logException(slaveId, request, response)
     return response
+  }
+
+  // Prints a line when the response is an exception
+  private logException(slaveId: number, request: Buffer, response: Buffer): void {
+    if ((response.readUInt8(1) & 0x80) !== 0) {
+      this.verboseLogger?.logException(slaveId, request, response.readUInt8(2))
+    }
   }
 
   /**
@@ -177,20 +186,20 @@ export class ModbusEmulator {
    * request and builds the response
    */
   private async handleIdentify(slaveId: number): Promise<DeviceIdentification> {
+    // modbus-serial does not pass the request on. The timing needs only its length.
+    const request = Buffer.from([slaveId, READ_DEVICE_IDENTIFICATION, 0x0e, 0x01, 0x00])
     const device = this.devices.get(slaveId)
     if (!device) {
+      this.verboseLogger?.logException(slaveId, request, GATEWAY_TARGET_DEVICE_FAILED)
       throw new ModbusExceptionError(READ_DEVICE_IDENTIFICATION, GATEWAY_TARGET_DEVICE_FAILED)
     }
 
-    // modbus-serial does not pass the request on. The timing needs only its length.
-    await this.waitUntilAnswer(
-      device,
-      Buffer.from([slaveId, READ_DEVICE_IDENTIFICATION, 0x0e, 0x01, 0x00])
-    )
+    await this.waitUntilAnswer(device, request)
     this.lastAnswer = { slaveId, at: performance.now() }
 
     const identification = device.getIdentification()
     if (!identification) {
+      this.verboseLogger?.logException(slaveId, request, ILLEGAL_FUNCTION)
       throw new ModbusExceptionError(READ_DEVICE_IDENTIFICATION, ILLEGAL_FUNCTION)
     }
     this.verboseLogger?.logIdentify(slaveId)
@@ -210,6 +219,7 @@ export class ModbusEmulator {
       lastAnswer.slaveId !== slaveId &&
       timingSimulator?.ignoresRequest(performance.now() - lastAnswer.at) === true
     ) {
+      this.verboseLogger?.logIgnored(slaveId, request)
       return new Promise<void>(() => undefined)
     }
 
