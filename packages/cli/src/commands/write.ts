@@ -1,3 +1,4 @@
+import type { DataPoint } from '@ya-modbus/driver-types'
 import chalk from 'chalk'
 
 import {
@@ -9,6 +10,7 @@ import {
   validateValue,
   withDriver,
 } from '../utils/commands.js'
+import { timestampMatches } from '../utils/timestamp-matches.js'
 
 /**
  * Write command options
@@ -41,6 +43,18 @@ export interface WriteOptions {
   value: string
   yes?: boolean
   verify?: boolean
+}
+
+/** Compare a value read back with the written one: floats and clocks need a tolerance */
+function matchesWritten(readBack: unknown, written: unknown, dataPoint: DataPoint): boolean {
+  switch (dataPoint.type) {
+    case 'float':
+      return floatsEqual(readBack as number, written as number)
+    case 'timestamp':
+      return timestampMatches(readBack, written)
+    default:
+      return readBack === written
+  }
 }
 
 /**
@@ -95,11 +109,7 @@ export async function writeCommand(options: WriteOptions): Promise<void> {
       try {
         const readValue = await driver.readDataPoint(options.dataPoint)
 
-        // Compare values (handle floating point precision)
-        const match =
-          dataPoint.type === 'float'
-            ? floatsEqual(readValue as number, parsedValue as number)
-            : readValue === parsedValue
+        const match = matchesWritten(readValue, parsedValue, dataPoint)
 
         if (match) {
           console.log(chalk.green(`Verification: OK (read back ${String(readValue)})`))

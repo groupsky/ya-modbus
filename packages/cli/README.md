@@ -168,6 +168,10 @@ different, or the read fails, the command prints the reason on stderr and the
 exit code is 1. A data point that can only be written cannot be verified: the
 command says so and the exit code stays 0.
 
+A clock (a data point of type `timestamp`) runs on between the write and the
+read. A value read back that is up to 5 seconds later than the written value is
+good. An earlier or a later value is a mismatch.
+
 **Accepted values** depend on the type of the data point:
 
 | Type      | Accepted                                                         |

@@ -827,8 +827,8 @@ teardown() {
     --format json
 
   assert_success
-  # Should find devices with either even or none parity
-  assert_output_json '[.[] | .parity] | unique | sort | . == ["even", "none"] or . == ["even"] or . == ["none"]'
+  # The virtual port ignores the parity, so the device answers with each given value
+  assert_output_json '[.[] | .parity] | unique == ["even", "none"]'
 }
 
 @test "discover with comma-separated --parity values" {
@@ -888,8 +888,8 @@ teardown() {
     --format json
 
   assert_success
-  # Should find devices with either 9600 or 19200 baud rate
-  assert_output_json '[.[] | .baudRate] | unique | sort | . == [9600] or . == [9600, 19200] or . == [19200]'
+  # The virtual port ignores the baud rate, so the device answers with each given value
+  assert_output_json '[.[] | .baudRate] | unique == [9600, 19200]'
 }
 
 @test "discover with comma-separated --baud-rate values" {

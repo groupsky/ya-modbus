@@ -8,6 +8,7 @@ import { listDevicesCommand, type ListDevicesOptions } from './commands/list-dev
 import { readCommand, type ReadOptions } from './commands/read.js'
 import { showDefaultsCommand, type ShowDefaultsOptions } from './commands/show-defaults.js'
 import { writeCommand, type WriteOptions } from './commands/write.js'
+import { collectOption } from './utils/collect-option.js'
 import { parseWholeNumberOption } from './utils/parse-whole-number-option.js'
 
 /**
@@ -185,15 +186,18 @@ program
   )
   .option(
     '--id <spec>',
-    'Limit search to specific slave IDs (e.g., "1,2,3-5"). Dramatically reduces scan time. Can be specified multiple times'
+    'Limit search to specific slave IDs (e.g., "1,2,3-5"). Dramatically reduces scan time. Can be specified multiple times',
+    collectOption
   )
   .option(
     '--parity <spec>',
-    'Limit search to specific parities (e.g., "none,even"). Can be specified multiple times'
+    'Limit search to specific parities (e.g., "none,even"). Can be specified multiple times',
+    collectOption
   )
   .option(
     '--baud-rate <spec>',
-    'Limit search to specific baud rates (e.g., "9600,19200" or "9600-38400"). Can be specified multiple times'
+    'Limit search to specific baud rates (e.g., "9600,19200" or "9600-38400"). Can be specified multiple times',
+    collectOption
   )
   .optionsGroup('Output Options:')
   .option('--verbose', 'Show detailed progress with current parameters being tested')
