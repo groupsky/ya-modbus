@@ -219,7 +219,7 @@ const emulator = new ModbusEmulator({
 [VERBOSE] WRITE slave=1 func=0x06 addr=0x0005 count=1 values=[0x9ABC]
 [VERBOSE] WRITE slave=2 func=0x10 addr=0x0010 count=3 values=[0xAABB, 0xCCDD, 0xEEFF]
 [VERBOSE] IDENTIFY slave=1
-[VERBOSE] EXCEPTION slave=1 func=0x03 addr=0xFFFF count=2 code=0x03 (Illegal Data Value)
+[VERBOSE] EXCEPTION slave=1 func=0x10 addr=0xFFFF count=2 code=0x03 (Illegal Data Value)
 [VERBOSE] EXCEPTION slave=9 func=0x03 addr=0x0000 count=2 code=0x0B (no device with this slave ID)
 [VERBOSE] IGNORED slave=2 func=0x03 addr=0x0000 count=2 (too soon after another slave)
 ```

@@ -112,6 +112,35 @@ describe('memory transport', () => {
     }
   )
 
+  it.each([
+    [0x01, 5],
+    [0x02, 5],
+    [0x03, 5],
+    [0x04, 5],
+    [0x05, 1],
+    [0x06, 1],
+    [0x0f, 5],
+    [0x10, 5],
+  ])('prints the address and the count of function code %d', async (functionCode, count) => {
+    await start(true)
+
+    await send(NO_DEVICE, [functionCode, 0x01, 0x02, 0, 5])
+
+    expect(logSpy).toHaveBeenCalledWith(
+      expect.stringMatching(new RegExp(` addr=0x0102 count=${count} code=0x0B `))
+    )
+  })
+
+  it('prints the line of the README for a write past the last address', async () => {
+    await start(true)
+
+    await send(1, [0x10, 0xff, 0xff, 0, 2, 4, 0, 1, 0, 2])
+
+    expect(logSpy.mock.calls).toEqual([
+      ['[VERBOSE] EXCEPTION slave=1 func=0x10 addr=0xFFFF count=2 code=0x03 (Illegal Data Value)'],
+    ])
+  })
+
   it.each([true, false])('an ignored request with verbose %p', async (verbose) => {
     await start(verbose)
     await send(1, [0x03, 0, 0, 0, 1])
