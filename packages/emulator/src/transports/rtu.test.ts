@@ -433,6 +433,28 @@ describe('RtuTransport', () => {
       }
     })
 
+    it('should log when closing a port that opened after the timeout fails', async () => {
+      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+      jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] })
+      try {
+        const closeError = new Error('Failed to close port')
+        const pending = await mockPortStillOpening()
+        transport = new RtuTransport({ port: '/dev/ttyUSB0' })
+        const settled = Promise.allSettled([transport.start(), transport.stop()])
+        jest.advanceTimersByTime(10000)
+        await settled
+
+        pending.server.close.mockImplementation((cb) => cb?.(closeError))
+        pending.openCallback(null)
+        await new Promise((resolve) => setImmediate(resolve))
+
+        expect(consoleErrorSpy).toHaveBeenCalledWith('RTU transport error:', closeError)
+      } finally {
+        jest.useRealTimers()
+        consoleErrorSpy.mockRestore()
+      }
+    })
+
     it('should ignore an open error that arrives after stop()', async () => {
       const pending = await mockPortStillOpening()
       transport = new RtuTransport({ port: '/dev/ttyUSB0' })

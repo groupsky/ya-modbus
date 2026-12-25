@@ -32,12 +32,26 @@ const OPEN_TIMEOUT_MS = 10000
  */
 function closeWhenOpened(server: ServerSerial, opened: Promise<boolean>): Promise<void> {
   return new Promise<void>((resolve, reject) => {
-    const timeout = setTimeout(resolve, OPEN_TIMEOUT_MS)
+    let timedOut = false
+    const timeout = setTimeout(() => {
+      timedOut = true
+      resolve()
+    }, OPEN_TIMEOUT_MS)
 
     void opened.then((isOpen) => {
       clearTimeout(timeout)
       if (isOpen) {
-        server.close((err) => (err ? reject(err) : resolve()))
+        server.close((err) => {
+          if (err && timedOut) {
+            // stop() has resolved already, so nothing else reports that the port stays open
+            console.error('RTU transport error:', err)
+          }
+          if (err) {
+            reject(err)
+          } else {
+            resolve()
+          }
+        })
       } else {
         resolve()
       }
