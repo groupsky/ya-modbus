@@ -10,8 +10,10 @@ const MIN_SLAVE_ID = 1
 const MAX_SLAVE_ID = 247
 const DEFAULTS = { baudRate: 9600, parity: 'none', dataBits: 8, stopBits: 1 } as const
 
-// modbus-serial cannot send a longer text in one response, and it counts characters, not bytes
-const IDENTIFICATION_TEXT = /^[\x20-\x7e]{1,241}$/
+// Four texts of 58 characters fit in one response. modbus-serial splits a longer answer, but its
+// server sends the first part again when a client asks for a rest that starts at the model name,
+// so the client never gets to the end. ASCII only, because it counts characters, not bytes.
+const IDENTIFICATION_TEXT = /^[\x20-\x7e]{1,58}$/
 
 // Shows a string with quotes, so that "9600" is not taken for the number 9600
 function show(value: unknown): string {
@@ -46,7 +48,7 @@ export function validateIdentification(identification: unknown): void {
     }
     if (typeof value !== 'string' || !IDENTIFICATION_TEXT.test(value)) {
       throw new Error(
-        `Device identification needs ${name} as a text of 1 to 241 ASCII characters (put a number in quotes), got ${show(value)}`
+        `Device identification needs ${name} as a text of 1 to 58 ASCII characters (put a number in quotes), got ${show(value)}`
       )
     }
   }

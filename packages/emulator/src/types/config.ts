@@ -58,7 +58,7 @@ export interface TimingBehavior {
 }
 
 /**
- * Answer to Read Device Identification (function code 0x2B). Every text is 1 to 241 printable
+ * Answer to Read Device Identification (function code 0x2B). Every text is 1 to 58 printable
  * ASCII characters.
  */
 export interface DeviceIdentification {

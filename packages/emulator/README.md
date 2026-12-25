@@ -391,7 +391,7 @@ The emulator cannot serve some requests. The response depends on the transport:
 
 The RTU transport behaves like a slave on a serial line, which ignores a request for an address that is not its own. The TCP transport behaves like a Modbus TCP gateway, which answers with exception 0x0B when the target device does not respond.
 
-On the TCP and RTU transports, `modbus-serial` answers some requests itself, for every slave ID, also for one that has no device: a function code that it does not handle gets exception 0x01, a Read Device Identification with a read code that does not exist gets exception 0x03, and a read with a quantity of 0 gets exception 0x02.
+On the TCP and RTU transports, `modbus-serial` answers some requests itself, for every slave ID, also for one that has no device: a function code that it does not handle gets exception 0x01, a Read Device Identification with a read code that does not exist gets exception 0x03, one for a single object with an ID from 0x07 to 0x7F gets exception 0x02, and a read with a quantity of 0 gets exception 0x02.
 
 ### Exception Codes
 
@@ -435,7 +435,7 @@ devices:
       modelName: Example 1 # Optional
 ```
 
-- `vendorName`, `productCode` and `revision` are required. Every text has 1 to 241 printable ASCII characters.
+- `vendorName`, `productCode` and `revision` are required. Every text has 1 to 58 printable ASCII characters.
 - A request for the model name of a device that has none gets exception 0x02.
 - A device without `identification` answers with exception 0x01, like many real devices.
 - The memory transport answers every such request with exception 0x01, also for a device with `identification`.
