@@ -1,6 +1,6 @@
 {
   "name": "@ya-modbus/driver-autonics-tf3",
-  "version": "0.3.30",
+  "version": "0.3.31",
   "description": "Autonics TF3 temperature controller driver for ya-modbus",
   "keywords": [
     "modbus",

@@ -1,6 +1,6 @@
 {
   "name": "@ya-modbus/driver-dds519mr",
-  "version": "0.1.36",
+  "version": "0.1.37",
   "description": "Sinotimer DDS519MR single-phase energy meter driver for ya-modbus",
   "keywords": [
     "modbus",
