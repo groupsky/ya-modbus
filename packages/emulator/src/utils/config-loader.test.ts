@@ -57,6 +57,32 @@ devices:
       expect(config.devices[0]?.registers?.holding?.[0]).toBe(230)
     })
 
+    it('should load the identification of a device', async () => {
+      testFilePath = join(testDir, 'identification.yaml')
+      const configContent = `
+transport:
+  type: memory
+
+devices:
+  - slaveId: 1
+    identification:
+      vendorName: Example
+      productCode: EX-1
+      revision: '1.0'
+      modelName: Example 1
+`
+      await writeFile(testFilePath, configContent, 'utf-8')
+
+      const config = await loadConfig(testFilePath)
+
+      expect(config.devices[0]?.identification).toEqual({
+        vendorName: 'Example',
+        productCode: 'EX-1',
+        revision: '1.0',
+        modelName: 'Example 1',
+      })
+    })
+
     it('should load YAML file with .yml extension', async () => {
       testFilePath = join(testDir, 'config.yml')
       const configContent = `

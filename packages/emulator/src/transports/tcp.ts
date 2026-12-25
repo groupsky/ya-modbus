@@ -11,7 +11,7 @@ import { ServerTCP } from 'modbus-serial'
 
 import type { VerboseLogger } from '../verbose-logger.js'
 
-import { BaseTransport } from './base.js'
+import { BaseTransport, type IdentifyHandler } from './base.js'
 import { createServiceVector, type RequestHandler } from './service-vector.js'
 
 export interface TcpTransportConfig {
@@ -88,6 +88,7 @@ function closeWhenInitialized(server: ServerTCP): Promise<void> {
 export class TcpTransport extends BaseTransport {
   private config: TcpTransportConfig
   private requestHandler?: RequestHandler
+  private identifyHandler?: IdentifyHandler
   private server?: ServerTCP
   private started = false
   private initReject?: (reason: Error) => void
@@ -118,7 +119,9 @@ export class TcpTransport extends BaseTransport {
     }
 
     const { host } = this.config
-    const serviceVector = createServiceVector(() => this.requestHandler)
+    const serviceVector = createServiceVector(() => this.requestHandler, {
+      getIdentifyHandler: () => this.identifyHandler,
+    })
 
     // ServerTCP uses `options.port || 502`, so port 0 would become 502. The string '0' passes that
     // check, and net.Server.listen() takes it as port 0: the system picks a free port.
@@ -251,5 +254,9 @@ export class TcpTransport extends BaseTransport {
 
   onRequest(handler: RequestHandler): void {
     this.requestHandler = handler
+  }
+
+  override onIdentify(handler: IdentifyHandler): void {
+    this.identifyHandler = handler
   }
 }

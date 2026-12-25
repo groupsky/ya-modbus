@@ -57,9 +57,23 @@ export interface TimingBehavior {
   minGapAfterOtherSlave?: number
 }
 
+/**
+ * Answer to Read Device Identification (function code 0x2B). Every text is 1 to 241 printable
+ * ASCII characters.
+ */
+export interface DeviceIdentification {
+  vendorName: string
+  productCode: string
+  /** Major and minor revision */
+  revision: string
+  modelName?: string
+}
+
 export interface DeviceConfig {
   /** Slave ID (1-247) */
   slaveId: number
+  /** Answer to Read Device Identification, TCP and RTU only - default: exception 0x01 */
+  identification?: DeviceIdentification
   /** Initial register values */
   registers?: RegisterStorage
   /** Timing behavior configuration */

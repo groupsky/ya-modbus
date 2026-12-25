@@ -10,6 +10,9 @@ const MIN_SLAVE_ID = 1
 const MAX_SLAVE_ID = 247
 const DEFAULTS = { baudRate: 9600, parity: 'none', dataBits: 8, stopBits: 1 } as const
 
+// modbus-serial cannot send a longer text in one response, and it counts characters, not bytes
+const IDENTIFICATION_TEXT = /^[\x20-\x7e]{1,241}$/
+
 // Shows a string with quotes, so that "9600" is not taken for the number 9600
 function show(value: unknown): string {
   return typeof value === 'string' ? JSON.stringify(value) : String(value)
@@ -24,6 +27,28 @@ export function validateSlaveId(slaveId: unknown): void {
     throw new Error(
       `Slave ID must be a whole number from ${MIN_SLAVE_ID} to ${MAX_SLAVE_ID}, got ${show(slaveId)}`
     )
+  }
+}
+
+export function validateIdentification(identification: unknown): void {
+  if (typeof identification !== 'object' || identification === null) {
+    throw new Error(
+      `Device identification must have vendorName, productCode and revision, got ${show(identification)}`
+    )
+  }
+
+  const fields = identification as Record<string, unknown>
+  for (const name of ['vendorName', 'productCode', 'revision', 'modelName']) {
+    const value = fields[name]
+    // An empty key in a YAML config file is null
+    if (name === 'modelName' && (value === undefined || value === null)) {
+      continue
+    }
+    if (typeof value !== 'string' || !IDENTIFICATION_TEXT.test(value)) {
+      throw new Error(
+        `Device identification needs ${name} as a text of 1 to 241 ASCII characters (put a number in quotes), got ${show(value)}`
+      )
+    }
   }
 }
 
