@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.13.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.12.29...@ya-modbus/device-profiler@0.13.0) (2026-12-25)
+
+### Features
+
+* **device-profiler:** show the elapsed and the remaining time of a scan ([#962](https://github.com/groupsky/ya-modbus/issues/962)) ([07bc092](https://github.com/groupsky/ya-modbus/commit/07bc0920db65544790c11a213e000994750daccc)), closes [#120](https://github.com/groupsky/ya-modbus/issues/120) [#137](https://github.com/groupsky/ya-modbus/issues/137)
+
+## [0.12.29](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.12.28...@ya-modbus/device-profiler@0.12.29) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/device-profiler
+
 ## [0.12.28](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.12.27...@ya-modbus/device-profiler@0.12.28) (2026-12-24)
 
 ### Bug Fixes

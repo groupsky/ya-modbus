@@ -35,7 +35,7 @@ src/
 
 ### Device Identifier
 
-- Uses FC43 (Read Device Identification) to probe for device presence and gather vendor/product info. A second FC43 request reads the model name of a found device that supports the read of a single object
+- Uses FC43 (Read Device Identification) to probe for device presence and gather vendor/product info. A second FC43 request reads the model name of a found device that supports the read of a single object. A device can split its answer ("more follows"): `device-identifier.ts` ends these follow-up requests itself, because `modbus-serial` has no limit and throws outside of the promise when one fails
 - Distinguishes timeout (no device) vs exception (device present but unsupported function) vs CRC error (wrong serial params). Gateway exceptions 0x0A and 0x0B mean no device
 - Measures response time for each device
 
@@ -44,7 +44,7 @@ src/
 - Creates one ModbusRTU client per serial configuration (baud rate, parity, data bits, stop bits) and reuses it for all slave IDs with `setID`. Closes it after the last slave ID of that configuration.
 - Configurable delay between attempts (default 100ms) to prevent bus contention. After an attempt that does not find a device, it waits only `delay - timeout` ms (and only when `delay` is larger than `timeout`), because the timeout already used that time. After a found device it waits the full delay, unless `--max-devices` is reached and the scan stops.
 - Progress callbacks for real-time status updates
-- Error handling: connection errors don't stop the scan
+- Error handling: serial settings that cannot be opened are skipped with a warning on stderr. When none can be opened, `scanForDevices` throws the first error
 
 ### Progress Tracking
 
@@ -71,6 +71,7 @@ With default timeout=1000ms, delay=100ms:
 
 - `parameter-generator.test.ts`: Verifies combination generation, prioritization, DEFAULT_CONFIG handling
 - `device-identifier.test.ts`: Mocks ModbusRTU client, tests FC43 device identification, error classification
+- `device-identifier.integration.test.ts`: Split FC43 answers with the real `modbus-serial` client on a fake port
 
 ## Future Enhancements
 

@@ -14,7 +14,7 @@
  * Power is in W. The manual says kW; the real meters return W.
  */
 
-import { readFloatBE } from '@ya-modbus/driver-sdk'
+import { readBlocks, readFloatBE, type RegisterBlock } from '@ya-modbus/driver-sdk'
 import type {
   CreateDriverFunction,
   DataPoint,
@@ -52,25 +52,20 @@ export const DEFAULT_CONFIG = {
   defaultAddress: 1,
 } as const satisfies DefaultSerialConfig
 
-/** One request reads one block of input registers. */
-interface Block {
-  address: number
-  count: number
-}
-
-const ELECTRICAL: Block = { address: 0x00, count: 20 }
-const POWER_FACTOR_FREQUENCY: Block = { address: 0x2a, count: 14 }
-const ACTIVE_ENERGY: Block = { address: 0x100, count: 2 }
+// One request reads one block of input registers.
+const ELECTRICAL: RegisterBlock = { address: 0x00, count: 20 }
+const POWER_FACTOR_FREQUENCY: RegisterBlock = { address: 0x2a, count: 14 }
+const ACTIVE_ENERGY: RegisterBlock = { address: 0x100, count: 2 }
 
 interface Register {
-  block: Block
+  block: RegisterBlock
   /** Input register address */
   register: number
   point: DataPoint
 }
 
 function floatPoint(
-  block: Block,
+  block: RegisterBlock,
   register: number,
   id: string,
   name: string,
@@ -136,7 +131,7 @@ const REGISTERS: ReadonlyArray<Register> = [
 
 const DATA_POINTS: ReadonlyArray<DataPoint> = REGISTERS.map((r) => r.point)
 
-const REGISTER_BY_ID = new Map(REGISTERS.map((r) => [r.point.id, r]))
+const REGISTER_BY_ID = new Map(REGISTERS.map((r) => [r.point.id, { ...r, decode: readFloatBE }]))
 
 /**
  * Create DDS519MR device driver
@@ -144,26 +139,10 @@ const REGISTER_BY_ID = new Map(REGISTERS.map((r) => [r.point.id, r]))
 export const createDriver: CreateDriverFunction = (config: DriverConfig) => {
   const { transport } = config
 
-  /** Read each needed block once and decode the requested ids */
-  async function read(ids: string[]): Promise<Record<string, unknown>> {
-    const unknown = ids.filter((id) => !REGISTER_BY_ID.has(id))
-    if (unknown.length > 0) {
-      throw new Error(`Unknown data points: ${unknown.join(', ')}`)
-    }
-
-    const wanted = ids.map((id) => REGISTER_BY_ID.get(id) as Register)
-    const blocks = new Set(wanted.map((r) => r.block))
-    const buffers = new Map<Block, Buffer>()
-    for (const block of blocks) {
-      buffers.set(block, await transport.readInputRegisters(block.address, block.count))
-    }
-
-    const result: Record<string, unknown> = {}
-    for (const { block, register, point } of wanted) {
-      result[point.id] = readFloatBE(buffers.get(block) as Buffer, (register - block.address) * 2)
-    }
-    return result
-  }
+  const read = (ids: string[]): Promise<Record<string, unknown>> =>
+    readBlocks(ids, REGISTER_BY_ID, (address, count) =>
+      transport.readInputRegisters(address, count)
+    )
 
   const driver: DeviceDriver = {
     name: 'DDS519MR',
