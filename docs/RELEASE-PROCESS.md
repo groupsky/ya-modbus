@@ -29,11 +29,11 @@ Key features:
 
 ### Production Releases
 
-Production releases are published to npm with the `latest` dist-tag and are automatically triggered when changes are pushed to the `main` branch.
+Production releases are published to npm with the `latest` dist-tag. The Release workflow makes one release a day with all changes that reached `main` since the last one.
 
 **Characteristics:**
 
-- Automatically triggered on push to `main`
+- Runs once a day, and by hand for an urgent fix
 - Creates git tags for each released package (e.g., `@ya-modbus/cli@1.2.3`)
 - Creates a GitHub release with the changelog for each version that lists a change in its changelog (see [Dependent Packages](#dependent-packages))
 - Publishes to npm with `latest` dist-tag
@@ -42,10 +42,12 @@ Production releases are published to npm with the `latest` dist-tag and are auto
 
 **When it runs:**
 
-- On every push to `main` that contains package changes
-- Skipped when commit message starts with `chore(release):`
-- Skipped when only ignored files changed (see [Ignored Changes](#ignored-changes))
-- Manually on `main` to repair a failed publish (see [Publish Failed After Versioning](#publish-failed-after-versioning))
+- Every day at 03:23 UTC. GitHub can start a scheduled run later when it is busy
+- By hand on `main`, for an urgent fix or to repair a failed publish (see [Release Now](#release-now))
+- A push to `main` does not start it
+- A run with nothing to release ends green before the build and the tests
+
+GitHub stops scheduled workflows in a public repository after 60 days without activity in the repository. Turn the schedule on again with `gh workflow enable release.yml`, or in the Actions tab.
 
 ### Preview Packages (Pull Requests)
 
@@ -289,7 +291,7 @@ This command lists the packages that would get a new version, including the depe
 
 ### Production Release
 
-Production releases are **fully automated** and require no manual intervention.
+Production releases are **fully automated**: the changes on `main` are released with the next daily run.
 
 **Prerequisites:**
 
@@ -301,14 +303,22 @@ Production releases are **fully automated** and require no manual intervention.
 1. Open a pull request with your changes
 2. Wait for CI checks to pass
 3. Get PR approval and merge to `main`
-4. GitHub Actions automatically triggers the release workflow
-5. Packages are versioned, tagged, and published to npm
+4. The next daily run versions, tags and publishes the packages to npm
 
-**Automatic skip conditions:**
+**Nothing is released when:**
 
-- Commit message starts with `chore(release):`
-- No package changes detected
-- Only ignored files changed
+- No package changed since the last release, or only ignored files changed
+- And all versions on `main` are on npm. A version that an earlier run left unpublished is published by the next run
+
+### Release Now
+
+For an urgent fix, do not wait for the daily run. Merge the fix, then start the workflow on `main`:
+
+```bash
+gh workflow run release.yml
+```
+
+Or in the browser: Actions → Release → Run workflow. Leave the `attempt` input at 1. The run releases everything that is on `main` and not released yet, not only the fix.
 
 ### Preview Packages (Pull Requests)
 
@@ -392,13 +402,13 @@ Understanding the release process helps troubleshoot issues and set expectations
 
 ### Production Release Flow
 
-1. **Trigger**: Push to `main` branch
-2. **Skip check**: Workflow checks if release should be skipped (see [Automatic skip conditions](#production-release))
-3. **Checkout**: Workflow checks out code with full git history
-4. **Setup**: Node.js and npm dependencies installed
+1. **Trigger**: Daily schedule, or a start by hand
+2. **Checkout**: Workflow checks out the newest `main` with full git history
+3. **Setup**: Node.js and npm dependencies installed
+4. **Check**: `scripts/release-needed.mjs` looks for new versions to make and for versions that are not on npm. If there are none, the run skips steps 5 to 8 and ends green
 5. **Build**: All packages built (`npm run build`)
 6. **Test**: Full test suite runs (`npm run test:ci`)
-7. **Version**:
+7. **Version** (`scripts/release-version.sh`):
    - Lerna analyzes conventional commits since last release
    - Determines which packages changed
    - Calculates version bumps for each package
@@ -407,13 +417,15 @@ Understanding the release process helps troubleshoot issues and set expectations
    - Generates changelogs
    - Creates GitHub releases for the versions that list a change in their changelog
    - Commits version changes to `main`
+   - If another commit reached `main` during the run, nothing is released, and the workflow starts again from the newest `main`. It fails when this happens in 3 runs one after the other
 8. **Publish** (runs also when nothing was versioned):
-   - Skipped when `main` moved on during the run; the run for the newer commit publishes
    - Authenticates to npm using OIDC (trusted publishers)
    - Publishes every non-private package whose `package.json` version is not on npm yet, with `latest` dist-tag (this includes a version that an earlier failed run did not publish, if no newer version replaced it)
    - Retries once when the publish fails
    - Includes provenance attestations
 9. **Success**: Packages available on npm
+10. **Container image**: The bridge image is pushed if the image of the current version does not exist yet
+11. **Failure**: When a job of the run fails or reaches its time limit, the workflow opens the issue "Release run failed" with a link to the run. If that issue is already open, the workflow comments on it
 
 ### Preview Package Flow
 
@@ -446,19 +458,23 @@ Understanding the release process helps troubleshoot issues and set expectations
 
 ### No Packages Published
 
-**Symptom:** Release workflow completes successfully but no packages published.
+**Symptom:** A change is on `main`, but no packages are published.
 
 **Possible causes:**
 
-1. **Only ignored files changed**
+1. **The daily run did not start yet**
+   - Solution: Wait for it, or see [Release Now](#release-now)
+   - No run for more than a day: GitHub may have stopped the schedule, see [Production Releases](#production-releases)
+
+2. **Only ignored files changed**
    - Solution: Check if changes match ignored patterns (see [Ignored Changes](#ignored-changes))
    - Run: `npx lerna changed` to see which packages would be published
 
-2. **Only a development dependency changed**
+3. **Only a development dependency changed**
    - A package gets no new version when a package in its `devDependencies` changes
    - See: [Dependent Packages](#dependent-packages)
 
-3. **Changes already released**
+4. **Changes already released**
    - Solution: Check if another workflow already published these changes
    - Review git tags: `git tag -l`
 
@@ -472,7 +488,7 @@ Understanding the release process helps troubleshoot issues and set expectations
 
 **Symptom:** "Publish to npm" step failed. The release commit and tags exist, but some versions are not on npm.
 
-**Solution:** Run the Release workflow manually on `main` right away, before more PRs are merged. The next release run also publishes a missing version, but only if it does not bump that package again. Re-running the failed run does not help.
+**Solution:** Start the Release workflow by hand on `main` right away, before more PRs are merged (see [Release Now](#release-now)). The next daily run also publishes a missing version, but only if it does not bump that package again.
 
 See: `/docs/PUBLISHING-SETUP.md` → "Publish Failed After Versioning"
 
@@ -559,7 +575,7 @@ See: `/docs/PUBLISHING-SETUP.md` → "Publish Failed After Versioning"
 
 1. **Version already published manually**
    - Solution: Check npm to see if version exists
-   - If testing, wait for next commit to trigger new version
+   - If it exists, the next change of the package gives a new version
 
 2. **Multiple workflows running simultaneously**
    - Solution: Workflows are protected by concurrency group
