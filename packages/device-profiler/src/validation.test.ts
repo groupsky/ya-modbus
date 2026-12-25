@@ -82,6 +82,11 @@ describe('validateOptions', () => {
       message: 'Invalid slave ID: -1. Must be between 1 and 247 (Modbus specification)',
     },
     {
+      name: 'batch size above 125 for input registers',
+      override: { type: RegisterType.Input, batch: 126 },
+      message: 'Invalid batch size: 126. Must be between 1 and 125 (Modbus limit for one read)',
+    },
+    {
       name: 'batch size above 2000 for coils',
       override: { type: RegisterType.Coil, batch: 2001 },
       message: 'Invalid batch size: 2001. Must be between 1 and 2000 (Modbus limit for one read)',

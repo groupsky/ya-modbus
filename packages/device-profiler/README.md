@@ -179,7 +179,7 @@ Scan complete!
 └─────────┴──────┴────────┴───────┴─────────────┴───────┘
 ```
 
-A device that does not support coils or discrete inputs refuses the function code. Then every address has the status `FAIL`.
+A device that does not support coils or discrete inputs refuses the function code. Then every address has the status `FAIL`. A device that does not answer at all gives a timeout for every address. Both are slow, because each address is tried on its own: use a small range first.
 
 ### JSON Format
 
