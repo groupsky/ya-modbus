@@ -788,10 +788,10 @@ describe('RtuTransport', () => {
 
       expect(ServerSerial).toHaveBeenCalledWith(
         expect.any(Object),
+        expect.any(Object),
         expect.objectContaining({
           dataBits: 7,
-        }),
-        expect.any(Object)
+        })
       )
     })
 
@@ -802,10 +802,10 @@ describe('RtuTransport', () => {
 
       expect(ServerSerial).toHaveBeenCalledWith(
         expect.any(Object),
+        expect.any(Object),
         expect.objectContaining({
           stopBits: 2,
-        }),
-        expect.any(Object)
+        })
       )
     })
 
@@ -883,11 +883,11 @@ describe('RtuTransport', () => {
           path: '/dev/ttyUSB0',
           baudRate: 19200,
           parity: 'even',
-          dataBits: 8,
-          stopBits: 2,
           unitID: 255,
         }),
         expect.objectContaining({
+          dataBits: 8,
+          stopBits: 2,
           lock: false,
         })
       )

@@ -430,7 +430,7 @@ The emulator checks these values, no matter if they come from code, a config fil
 | `maxConnections` |               | TCP: a whole number of 1 or more. Not set: no limit                               |
 | `baudRate`       | `--baud-rate` | A whole number above 0. Which rates work depends on the serial adapter            |
 | `parity`         | `--parity`    | `none`, `even` or `odd`                                                           |
-| `dataBits`       |               | `7` or `8`                                                                        |
+| `dataBits`       |               | `7` or `8`. Modbus RTU needs 8: with 7 the frames are damaged                     |
 | `stopBits`       |               | `1` or `2`                                                                        |
 
 ### Device Identification
