@@ -1128,6 +1128,34 @@ describe('CLI Entry Point - Integration Tests', () => {
       )
     })
 
+    // Commander keeps only the last value of a repeated option, so a device was not found (#966)
+    it.each([
+      { flag: '--id', option: 'id', values: ['1', '5'] },
+      { flag: '--id', option: 'id', values: ['1,2', '5-7', '10'] },
+      { flag: '--id', option: 'id', values: ['1,5'] },
+      { flag: '--parity', option: 'parity', values: ['none', 'even'] },
+      { flag: '--parity', option: 'parity', values: ['none,even'] },
+      { flag: '--baud-rate', option: 'baudRate', values: ['9600', '19200'] },
+      { flag: '--baud-rate', option: 'baudRate', values: ['9600,19200'] },
+    ])('should pass all values of $flag: $values', async ({ flag, option, values }) => {
+      const mockDiscoverCommand = jest.mocked(discoverModule.discoverCommand)
+      mockDiscoverCommand.mockResolvedValue()
+
+      await program.parseAsync([
+        'node',
+        'ya-modbus',
+        'discover',
+        '-p',
+        '/dev/ttyUSB0',
+        ...values.flatMap((value) => [flag, value]),
+      ])
+
+      expect(mockDiscoverCommand).toHaveBeenCalledTimes(1)
+      expect(mockDiscoverCommand).toHaveBeenCalledWith(
+        expect.objectContaining({ [option]: values })
+      )
+    })
+
     it('should handle strategy option correctly', async () => {
       const mockDiscoverCommand = jest.mocked(discoverModule.discoverCommand)
       mockDiscoverCommand.mockResolvedValue()
