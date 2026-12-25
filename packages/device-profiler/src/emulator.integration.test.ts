@@ -5,10 +5,17 @@
  * also refuse requests, which the emulator does not do for a function code that it supports.
  */
 
+import { rmSync } from 'node:fs'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { connect, createServer, type AddressInfo, type Server, type Socket } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { ModbusEmulator } from '@ya-modbus/emulator'
 import { load } from 'js-yaml'
+
+// The loader of the emulator command line tool, which the package does not export
+import { loadConfig } from '../../emulator/src/utils/config-loader.js'
 
 import { program } from './program.js'
 
@@ -26,7 +33,7 @@ interface Request {
 type Refuse = (request: Request) => number | undefined
 
 interface Report {
-  scan: { type: string }
+  scan: { type: string | string[] }
   results: Array<{
     address: number
     type: string
@@ -199,6 +206,174 @@ describe('scan of an emulated device', () => {
     const report = await scan('--type coil --end 3')
 
     expect(values(report)).toEqual([true, false, null, true])
+  })
+
+  it('scans several register types in one run', async () => {
+    const report = await scan('--type coil input coil --end 1')
+
+    expect(report.scan.type).toEqual(['coil', 'input'])
+    expect(report.results).toMatchObject([
+      { type: 'coil', address: 0, value: true },
+      { type: 'coil', address: 1, value: false },
+      { type: 'input', address: 0, value: 7 },
+      { type: 'input', address: 1, value: 0 },
+    ])
+  })
+
+  it('shows one progress for all register types', async () => {
+    const output = await profile('--type holding coil --end 1')
+
+    expect(output).toContain('Scanning holding registers and coils from 0 to 1...')
+    const progress = jest.mocked(process.stdout.write).mock.calls.map(([text]) => String(text))
+    expect(progress.at(-1)).toContain('Progress: 4/4 (100%)')
+  })
+
+  describe('--emulator-config', () => {
+    const ALL_TYPES = '--type holding input coil discrete --end 19'
+    let directory: string
+    let consoleError: jest.SpyInstance
+
+    beforeEach(async () => {
+      directory = await mkdtemp(join(tmpdir(), 'profiler-emulator-'))
+      consoleError = jest.spyOn(console, 'error').mockImplementation()
+    })
+
+    afterEach(async () => {
+      await rm(directory, { recursive: true, force: true })
+    })
+
+    /** Replaces the emulated device by one from the config file */
+    const startFromFile = async (file: string): Promise<void> => {
+      const { transport, devices } = await loadConfig(file)
+      await emulator.stop()
+      // Port 0 is a free port, so the test does not need the port of the file
+      emulator = new ModbusEmulator({ ...transport, transport: transport.type, port: 0 })
+      devices.forEach((device) => emulator.addDevice(device))
+      await emulator.start()
+    }
+
+    it.each(['yaml', 'yml', 'json'])(
+      'gives the same registers and values when the emulator starts with the .%s file',
+      async (extension) => {
+        const file = join(directory, `device.${extension}`)
+
+        const first = await scan(`${ALL_TYPES} --emulator-config ${file}`)
+        await startFromFile(file)
+        const second = await scan(ALL_TYPES)
+
+        const readings = ({ results }: Report): unknown[] =>
+          results.map(({ type, address, success, value }) => ({ type, address, success, value }))
+        expect(readings(first)).toHaveLength(80)
+        expect(
+          readings(first).filter((reading) => JSON.stringify(reading).includes('null'))
+        ).toEqual([])
+        expect(readings(second)).toEqual(readings(first))
+        expect(consoleError.mock.calls).toEqual([
+          [`Wrote an emulator config with 80 values to ${file}`],
+        ])
+      }
+    )
+
+    it('leaves out what the device refused, and says so', async () => {
+      const file = join(directory, 'device.json')
+      refuse = ({ functionCode, address, count }) =>
+        functionCode === 2 || address + count > 2 ? ILLEGAL_DATA_ADDRESS : undefined
+
+      await scan(`--type holding discrete --end 2 --emulator-config ${file}`)
+
+      expect(JSON.parse(await readFile(file, 'utf8'))).toEqual({
+        transport: { type: 'tcp', host: '127.0.0.1', port: 5020 },
+        devices: [{ slaveId: 1, registers: { holding: { 0: 0x1234, 1: 1 } } }],
+      })
+      expect(consoleError).toHaveBeenCalledWith(
+        `Wrote an emulator config with 2 values to ${file}. 4 could not be read and are left out: the emulator answers 0`
+      )
+    })
+
+    it('writes no connection details of the device, and warns about sharing', async () => {
+      const file = join(directory, 'device.yaml')
+
+      await scan(`--type coil --end 1 --emulator-config ${file}`)
+
+      expect(await readFile(file, 'utf8'))
+        .toBe(`# Config for ya-modbus-emulator, made from a scan with ya-modbus-profile.
+# Before you share it: the registers of a device can hold its serial number or network settings.
+transport:
+  type: tcp
+  host: 127.0.0.1
+  port: 5020
+devices:
+  - slaveId: 1
+    registers:
+      coils:
+        0: true
+        1: false
+`)
+    })
+
+    describe('errors', () => {
+      beforeEach(() => {
+        jest.spyOn(process, 'exit').mockImplementation((() => undefined) as () => never)
+      })
+
+      it('prints the result and writes no file when nothing could be read', async () => {
+        const file = join(directory, 'device.yaml')
+        refuse = () => ILLEGAL_FUNCTION
+
+        const report = await scan(`--type coil --end 1 --emulator-config ${file}`)
+
+        expect(report.results).toHaveLength(2)
+        await expect(readFile(file)).rejects.toThrow('ENOENT')
+        expect(consoleError).toHaveBeenCalledWith(
+          'Error:',
+          `No address could be read, so there is no emulator config to write to ${file}`
+        )
+        expect(process.exit).toHaveBeenCalledWith(1)
+      })
+
+      it('prints the result when the file cannot be written after the scan', async () => {
+        const file = join(directory, 'device.yaml')
+        // The directory is there when the scan starts, and gone when it ends
+        refuse = () => {
+          rmSync(directory, { recursive: true, force: true })
+          return undefined
+        }
+
+        const report = await scan(`--type coil --end 1 --emulator-config ${file}`)
+
+        expect(values(report)).toEqual([true, false])
+        expect(consoleError).toHaveBeenCalledWith(
+          'Error:',
+          expect.stringContaining(`Cannot write to ${file}: ENOENT`)
+        )
+        expect(process.exit).toHaveBeenCalledWith(1)
+      })
+
+      it.each([
+        {
+          name: 'a name that the emulator cannot read',
+          file: 'device.txt',
+          message: 'Use a .yaml',
+        },
+        { name: 'a missing directory', file: 'missing/device.yaml', message: 'Cannot write to' },
+        {
+          name: 'the same file as --output',
+          file: 'device.yaml',
+          args: '--output ./device.yaml',
+          message: 'must be two different files',
+        },
+      ])('rejects $name before the scan', async ({ file, args = '', message }) => {
+        const inDirectory = (text: string): string => text.replace('./', `${directory}/./`)
+
+        await profile(
+          `--end 1 --emulator-config ${join(directory, file)} ${inDirectory(args)}`.trim()
+        )
+
+        expect(consoleError).toHaveBeenCalledWith('Error:', expect.stringContaining(message))
+        expect(process.exit).toHaveBeenCalledWith(1)
+        expect(requests).toEqual([])
+      })
+    })
   })
 
   it('sends only read requests, also when the device refuses them', async () => {

@@ -13,6 +13,7 @@ Device profiler for discovering Modbus register maps through automated scanning.
 - Summary table of discovered registers
 - **JSON and YAML output formats** for automation and integration
 - Writes the result to a JSON or YAML file with `--output`
+- Makes a config file for the [emulator](https://github.com/groupsky/ya-modbus/tree/main/packages/emulator#readme) from a scan, to test a driver without the device
 
 ## Installation
 
@@ -52,10 +53,10 @@ Options:
 
 - `--port` - Serial port (e.g., `/dev/ttyUSB0`) or TCP host:port (e.g., `localhost:502`)
 - `--slave-id` - Modbus slave ID (1-247)
-- `--type` - Register type: `holding`, `input`, `coil` or `discrete` (discrete inputs) (default: `holding`)
+- `--type` - Register type: `holding`, `input`, `coil` or `discrete` (discrete inputs) (default: `holding`). For several types in one scan, put a space between them: `--type holding coil`
 - `--start` - Start register address, 0-65535, not greater than `--end` (default: `0`)
 - `--end` - End register address, 0-65535 (default: `100`)
-- `--batch` - Batch size for reads, 1-125 registers, or 1-2000 coils or discrete inputs (default: `10`). Use `1` to get the time of each register, see [Table Format](#table-format-default)
+- `--batch` - Batch size for reads, 1-125 registers, or 1-2000 when only coils or discrete inputs are scanned (default: `10`). Use `1` to get the time of each register, see [Table Format](#table-format-default)
 - `--baud` - Baud rate for RTU, greater than 0 (default: `9600`)
 - `--parity` - Parity for RTU: `none`, `even`, `odd` (default: `none`)
 - `--data-bits` - Data bits for RTU (default: `8`)
@@ -63,6 +64,7 @@ Options:
 - `--timeout` - Response timeout in milliseconds, 1-2147483647 (default: `1000`). For TCP, also the longest time to open the connection
 - `-f, --format` - Output format: `table`, `json` or `yaml` (default: `table`, or the format named by the `--output` file extension)
 - `--output` - Write the result to a `json` or `yaml` file instead of printing it, see [Output File](#output-file)
+- `--emulator-config` - Also write the values to a `yaml` or `json` config file for the emulator, see [Test a Driver Without the Device](#test-a-driver-without-the-device)
 
 ### Programmatic
 
@@ -195,13 +197,13 @@ The JSON output includes:
 
 - **`timestamp`** (string): ISO 8601 timestamp when the scan completed
 - **`scan`** (object): Scan configuration
-  - `type` (string): Register type (`"holding"`, `"input"`, `"coil"` or `"discrete"`)
+  - `type` (string | string[]): Register type (`"holding"`, `"input"`, `"coil"` or `"discrete"`), or an array when several types were scanned
   - `startAddress` (number): Starting register address
   - `endAddress` (number): Ending register address (inclusive)
   - `batchSize` (number): Batch size used for reading
 - **`connection`** (object): Connection details
   - `port` (string): Serial port path or TCP host:port
-- **`results`** (array): Array of scan results, one per register
+- **`results`** (array): Array of scan results, one per register, in the order of the types and then of the addresses
   - `address` (number): Register address
   - `type` (string): Register type (`"holding"`, `"input"`, `"coil"` or `"discrete"`)
   - `success` (boolean): Whether the read succeeded
@@ -355,6 +357,58 @@ ya-modbus-profile --port /dev/ttyUSB0 --slave-id 1 --format yaml --output scan.t
 - **The file must be writable.** This is checked before the device is contacted, so a wrong path (a missing directory, a directory instead of a file, a read-only file, a symbolic link to a missing directory) does not cost a long scan. A named pipe (FIFO) is accepted without waiting for a reader.
 - **If the file cannot be written after the scan** (for example, the disk is full), the result is not lost: the same document is printed to standard output and the error goes to standard error.
 - **Exit code** is `0` when the file was written and `1` on any error.
+
+## Test a Driver Without the Device
+
+Scan the real device once with `--emulator-config`. The profiler writes the values to a config file that the emulator starts with. Then you can test the driver against the emulator, as often as you want and also with writes.
+
+1. Scan every register type and address that the driver uses:
+
+   ```bash
+   npx ya-modbus-profile --port /dev/ttyUSB0 --slave-id 1 \
+     --type holding input --start 0 --end 100 --emulator-config device.yaml
+   ```
+
+   The result is printed as usual, or written to the `--output` file. The config file is one more file, and its extension must be `.yaml`, `.yml` or `.json`. An existing file is overwritten.
+
+2. Start the emulator with the file. It listens on `127.0.0.1`, TCP port 5020:
+
+   ```bash
+   npx ya-modbus-emulator --config device.yaml
+   ```
+
+3. Read the emulated device with the driver, in a second terminal:
+
+   ```bash
+   npx ya-modbus read --host 127.0.0.1 --tcp-port 5020 --slave-id 1 \
+     --driver @ya-modbus/driver-ex9em --all
+   ```
+
+   In the directory of your own driver, leave out `--driver`.
+
+The file looks like this:
+
+```yaml
+transport:
+  type: tcp
+  host: 127.0.0.1
+  port: 5020
+devices:
+  - slaveId: 1
+    registers:
+      holding:
+        0: 2300
+        1: 52
+```
+
+Good to know:
+
+- **Addresses that could not be read are not in the file**, and the profiler says how many. The emulator does not refuse them: it answers `0`, or `false` for a coil or discrete input. So the emulator does not show that a driver reads an address that the real device refuses.
+- **When no address could be read**, no file is written and the exit code is `1`.
+- **One scan has one address range.** For more ranges, scan each one to its own file, and copy the registers into one file.
+- **The values are the ones at the time of the scan.** They change only when you write to the emulator or change the file.
+
+**Before you share the file:** it has no port, host name or address of your device, only its slave ID. But it has all values that were read, and many devices keep their serial number, network settings, a password or a location in registers. Look these registers up in the manual of the device, and set them to made-up values. The same is true for the result of a scan, which also has the port of the device in `connection`.
 
 ## License
 

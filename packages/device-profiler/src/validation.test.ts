@@ -5,7 +5,7 @@ import { parseInteger, validateOptions, type ProfileOptions } from './validation
 
 const validOptions: ProfileOptions = {
   slaveId: 1,
-  type: RegisterType.Holding,
+  type: [RegisterType.Holding],
   start: 0,
   end: 100,
   batch: 10,
@@ -47,11 +47,11 @@ describe('validateOptions', () => {
     { name: 'largest batch size', override: { batch: 125 } },
     {
       name: 'largest batch size of coils',
-      override: { type: RegisterType.Coil, batch: 2000 },
+      override: { type: [RegisterType.Coil], batch: 2000 },
     },
     {
-      name: 'largest batch size of discrete inputs',
-      override: { type: RegisterType.Discrete, batch: 2000 },
+      name: 'largest batch size of coils and discrete inputs',
+      override: { type: [RegisterType.Coil, RegisterType.Discrete], batch: 2000 },
     },
     { name: 'smallest timeout', override: { timeout: 1 } },
     { name: 'largest timeout', override: { timeout: 2147483647 } },
@@ -83,12 +83,17 @@ describe('validateOptions', () => {
     },
     {
       name: 'batch size above 125 for input registers',
-      override: { type: RegisterType.Input, batch: 126 },
+      override: { type: [RegisterType.Input], batch: 126 },
+      message: 'Invalid batch size: 126. Must be between 1 and 125 (Modbus limit for one read)',
+    },
+    {
+      name: 'batch size above 125 for coils together with registers',
+      override: { type: [RegisterType.Coil, RegisterType.Holding], batch: 126 },
       message: 'Invalid batch size: 126. Must be between 1 and 125 (Modbus limit for one read)',
     },
     {
       name: 'batch size above 2000 for coils',
-      override: { type: RegisterType.Coil, batch: 2001 },
+      override: { type: [RegisterType.Coil], batch: 2001 },
       message: 'Invalid batch size: 2001. Must be between 1 and 2000 (Modbus limit for one read)',
     },
     {

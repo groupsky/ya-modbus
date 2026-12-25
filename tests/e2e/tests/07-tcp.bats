@@ -240,6 +240,45 @@ teardown() {
   '
 }
 
+@test "emulator starts with the config file that the profiler wrote, and gives the same scan" {
+  run start_tcp_emulator "$TCP_FIXTURE"
+  assert_success
+  EMULATOR_PID="$output"
+
+  local config="$BATS_TEST_TMPDIR/recorded.yaml"
+  local types=(holding input coil discrete)
+  local values='[.results[] | {type, address, success, value}]'
+
+  run --separate-stderr timeout 30 node "$PROFILER_BIN" \
+    --port "127.0.0.1:$TCP_EMULATOR_PORT" \
+    --slave-id 1 \
+    --type "${types[@]}" \
+    --end 43 \
+    --format json \
+    --emulator-config "$config"
+  assert_success
+  local first
+  first=$(jq -c "$values" <<< "$output")
+  [[ "$first" == *'{"type":"holding","address":0,"success":true,"value":2300}'* ]]
+
+  stop_test_emulator "$EMULATOR_PID"
+  EMULATOR_PID=""
+
+  # The file as it is: the emulator listens on the port that the profiler chose
+  run start_test_emulator "$config"
+  assert_success
+  EMULATOR_PID="$output"
+
+  run --separate-stderr timeout 30 node "$PROFILER_BIN" \
+    --port 127.0.0.1:5020 \
+    --slave-id 1 \
+    --type "${types[@]}" \
+    --end 43 \
+    --format json
+  assert_success
+  [ "$(jq -c "$values" <<< "$output")" = "$first" ]
+}
+
 @test "profiler rejects an invalid TCP port number" {
   local port
   for port in 0 65536 -1 abc; do
