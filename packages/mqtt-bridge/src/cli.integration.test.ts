@@ -99,6 +99,31 @@ describe('CLI Integration Tests', () => {
       }
     })
 
+    test('should start with a config file that still has stateDir, with one warning', async () => {
+      const configPath = join(testDir, 'config.json')
+      await writeFile(
+        configPath,
+        JSON.stringify({ mqtt: { url: broker.url }, stateDir: '/var/lib/ya-modbus' })
+      )
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const clientReadyPromise = waitForClientReady(broker)
+
+      await runProgram(['run', '--config', configPath])
+
+      try {
+        await clientReadyPromise
+
+        expect(broker.broker.connectedClients).toBe(1)
+        expect(warn.mock.calls).toEqual([
+          [expect.stringContaining(`stateDir is not an option any more`)],
+        ])
+        expect(warn.mock.calls[0]?.[0]).toContain(`Delete it from ${configPath}`)
+      } finally {
+        triggerSignal('SIGTERM')
+        await waitForAllClientsToDisconnect(broker, 2000)
+      }
+    })
+
     test('should start bridge via CLI with command-line options', async () => {
       // Set up client ready listener BEFORE starting the program
       const clientReadyPromise = waitForClientReady(broker)

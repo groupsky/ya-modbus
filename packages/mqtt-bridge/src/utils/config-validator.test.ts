@@ -67,7 +67,6 @@ describe('validateConfig', () => {
         password: 'pass',
         reconnectPeriod: 5000,
       },
-      stateDir: '/tmp/state',
       topicPrefix: 'test',
     }
 
