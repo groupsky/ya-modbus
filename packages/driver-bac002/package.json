@@ -1,6 +1,6 @@
 {
   "name": "@ya-modbus/driver-bac002",
-  "version": "0.2.20",
+  "version": "0.2.22",
   "description": "BAC-002 room thermostat driver for ya-modbus",
   "keywords": [
     "modbus",
@@ -49,7 +49,7 @@
   },
   "devDependencies": {
     "@ya-modbus/cli": "^0.21.13",
-    "@ya-modbus/emulator": "^0.17.9",
+    "@ya-modbus/emulator": "^0.17.11",
     "@ya-modbus/transport": "^0.18.2"
   },
   "engines": {

@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.17.11](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.17.10...@ya-modbus/emulator@0.17.11) (2026-12-25)
+
+### Bug Fixes
+
+* **emulator:** reject a slave ID or serial setting that is not valid ([#956](https://github.com/groupsky/ya-modbus/issues/956)) ([3e8adcf](https://github.com/groupsky/ya-modbus/commit/3e8adcf9c3a7825924857c34caddf741b2ca21e2)), closes [#247](https://github.com/groupsky/ya-modbus/issues/247)
+
+## [0.17.10](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.17.9...@ya-modbus/emulator@0.17.10) (2026-12-25)
+
+### Bug Fixes
+
+* **emulator:** make overlapping start() and stop() calls safe ([#953](https://github.com/groupsky/ya-modbus/issues/953)) ([ad2d78c](https://github.com/groupsky/ya-modbus/commit/ad2d78cce701b679895b574a8ade4172d6067654)), closes [#272](https://github.com/groupsky/ya-modbus/issues/272)
+
 ## [0.17.9](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.17.8...@ya-modbus/emulator@0.17.9) (2026-12-24)
 
 ### Bug Fixes
