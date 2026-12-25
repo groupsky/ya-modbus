@@ -110,6 +110,7 @@ tests/e2e/
 │   ├── emulators/
 │   │   ├── port1-single-device.json     # Single device emulator config
 │   │   ├── port1-single-device-alt.json # Single device with other register values
+│   │   ├── port1-identified-device.json # Slave ID 2 with an identification
 │   │   ├── port2-multi-device.json      # Multi-device emulator config
 │   │   ├── tcp-single-device.json       # Single device emulator config (Modbus TCP)
 │   │   └── tcp-slow-device.json         # Emulator on Modbus TCP that answers after 1500 ms
