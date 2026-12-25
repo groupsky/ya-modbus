@@ -17,7 +17,6 @@ export function parseIdRange(spec: string): number[] {
     spec,
     label: 'ID',
     formatExamples: ['"1,2,3"', '"1-5"'],
-    skipEmptyParts: true,
     parseSingle: (value, context) => {
       const id = parseInteger(value, context, 'ID')
       validateModbusAddress(id, context)

@@ -2,7 +2,7 @@
  * @ya-modbus/device-profiler - Device profiler for discovering Modbus register maps
  */
 
-export { classifyError, ErrorType } from './error-classifier.js'
+export { classifyError, ErrorType } from '@ya-modbus/transport'
 export { formatProgress, formatSummary } from './console-formatter.js'
 export { formatJSON, type JSONFormatterOptions } from './json-formatter.js'
 export { testRead, RegisterType, type ReadTestResult } from './read-tester.js'

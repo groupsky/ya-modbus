@@ -94,12 +94,14 @@ describe('parseSpec', () => {
       expect(() => parseSpec({ ...numberOptions, spec: '  ' })).toThrow(/empty string/i)
     })
 
-    test('throws error for empty part by default', () => {
-      expect(() => parseSpec({ ...numberOptions, spec: '1,,3' })).toThrow(/empty value/i)
+    test.each(['1,,3', ',1,3', '1,3,', ' , 1, ,3 , '])('skips the empty parts of "%s"', (spec) => {
+      expect(parseSpec({ ...numberOptions, spec })).toEqual([1, 3])
     })
 
-    test('skips empty parts when skipEmptyParts=true', () => {
-      expect(parseSpec({ ...numberOptions, spec: '1,,3', skipEmptyParts: true })).toEqual([1, 3])
+    test.each([',', ' , ,'])('throws error for "%s", a list without a value', (spec) => {
+      expect(() => parseSpec({ ...numberOptions, spec })).toThrow(
+        `Invalid number specification: no value in "${spec}". Expected format: "1,2,3"`
+      )
     })
   })
 

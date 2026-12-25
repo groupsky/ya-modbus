@@ -1,5 +1,6 @@
+import { ErrorType } from '@ya-modbus/transport'
+
 import { formatProgress, formatSummary } from './console-formatter.js'
-import { ErrorType } from './error-classifier.js'
 import { RegisterType } from './read-tester.js'
 import type { ScanResult } from './register-scanner.js'
 

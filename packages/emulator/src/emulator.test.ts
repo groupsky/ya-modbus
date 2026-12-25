@@ -126,6 +126,18 @@ describe('ModbusEmulator', () => {
       }).toThrow('RTU transport requires port')
     })
 
+    it.each([
+      [0, '0'],
+      [-1, '-1'],
+      [1.5, '1.5'],
+      ['2', '"2"'],
+    ])('should throw for maxConnections %j', (maxConnections, shown) => {
+      const config = { transport: 'tcp', host: 'localhost', port: 0, maxConnections }
+      expect(() => new ModbusEmulator(config as EmulatorConfig)).toThrow(
+        `Maximum number of connections must be a whole number of 1 or more, got ${shown}`
+      )
+    })
+
     it.each(['', '   '])('should throw for the RTU port %j', (port) => {
       expect(() => new ModbusEmulator({ transport: 'rtu', port })).toThrow(
         'RTU transport requires port (serial port path)'

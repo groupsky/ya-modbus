@@ -162,6 +162,10 @@ try {
 
 `normalizeModbusError(error)` applies the same conversion to any caught value.
 
+`classifyError(error)` tells what kind of error any caught value is: `ErrorType.Timeout`,
+`ErrorType.CRC`, `ErrorType.ModbusException` or `ErrorType.Unknown`. It checks the properties
+above first, and the text of the message only after that.
+
 ### Errors of failed requests
 
 Only `TransportManager.getTransport()`, `createRTUTransport()` and `createTCPTransport()` add the

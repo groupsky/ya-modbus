@@ -11,12 +11,14 @@ import { ServerTCP } from 'modbus-serial'
 
 import type { VerboseLogger } from '../verbose-logger.js'
 
-import { BaseTransport } from './base.js'
+import { BaseTransport, type IdentifyHandler } from './base.js'
 import { createServiceVector, type RequestHandler } from './service-vector.js'
 
 export interface TcpTransportConfig {
   host: string
   port: number
+  /** Connections above this number are closed. Default: no limit */
+  maxConnections?: number
 }
 
 const INIT_TIMEOUT_MS = 10000
@@ -32,10 +34,15 @@ function removeListeners(server: ServerTCP, ...events: string[]): void {
   }
 }
 
-// The port net.Server listens on. modbus-serial keeps its net.Server in `_server` and does not
-// type it. Falls back to the configured port when the address is not known (a mocked server).
+// modbus-serial keeps its net.Server in `_server` and does not type it. A mocked server has none.
+function netServer(server: ServerTCP): Server | undefined {
+  return (server as unknown as { _server?: Server })._server
+}
+
+// The port net.Server listens on. Falls back to the configured port when the address is not
+// known (a mocked server).
 function boundPort(server: ServerTCP, configured: number): number {
-  const address = (server as unknown as { _server?: Server })._server?.address()
+  const address = netServer(server)?.address()
   return typeof address === 'object' && address !== null ? address.port : configured
 }
 
@@ -88,6 +95,7 @@ function closeWhenInitialized(server: ServerTCP): Promise<void> {
 export class TcpTransport extends BaseTransport {
   private config: TcpTransportConfig
   private requestHandler?: RequestHandler
+  private identifyHandler?: IdentifyHandler
   private server?: ServerTCP
   private started = false
   private initReject?: (reason: Error) => void
@@ -118,7 +126,9 @@ export class TcpTransport extends BaseTransport {
     }
 
     const { host } = this.config
-    const serviceVector = createServiceVector(() => this.requestHandler)
+    const serviceVector = createServiceVector(() => this.requestHandler, {
+      getIdentifyHandler: () => this.identifyHandler,
+    })
 
     // ServerTCP uses `options.port || 502`, so port 0 would become 502. The string '0' passes that
     // check, and net.Server.listen() takes it as port 0: the system picks a free port.
@@ -132,6 +142,13 @@ export class TcpTransport extends BaseTransport {
     const server = new ServerTCP(serviceVector, options)
     const emitter = server as unknown as EventEmitter
     this.server = server
+
+    // net.Server closes the connections above the limit by itself
+    const { maxConnections } = this.config
+    const listener = netServer(server)
+    if (listener && maxConnections !== undefined) {
+      listener.maxConnections = maxConnections
+    }
 
     // Wait for initialized event with timeout
     return new Promise<void>((resolve, reject) => {
@@ -251,5 +268,9 @@ export class TcpTransport extends BaseTransport {
 
   onRequest(handler: RequestHandler): void {
     this.requestHandler = handler
+  }
+
+  override onIdentify(handler: IdentifyHandler): void {
+    this.identifyHandler = handler
   }
 }

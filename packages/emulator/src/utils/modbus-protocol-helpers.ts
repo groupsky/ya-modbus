@@ -33,6 +33,12 @@ export interface CoilWriteRequest {
   value: boolean
 }
 
+/** Function code of Read Device Identification */
+export const READ_DEVICE_IDENTIFICATION = 0x2b
+
+/** Exception code of a function that the device does not support */
+export const ILLEGAL_FUNCTION = 0x01
+
 /** Exception code of a request for a slave ID that has no device */
 export const GATEWAY_TARGET_DEVICE_FAILED = 0x0b
 

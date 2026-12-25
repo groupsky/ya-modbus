@@ -12,14 +12,14 @@ The register tables below copy the values of the JSON files. Update them when yo
 
 `setup/create-virtual-ports.sh` creates two port pairs with socat. Data written to one port of a pair arrives at the other port.
 
-| Pair | Emulator port | Client port (CLI, bridge, profiler) | Fixtures that use the pair                                                       |
-| ---- | ------------- | ----------------------------------- | -------------------------------------------------------------------------------- |
-| 1    | `/tmp/ttyV0`  | `/tmp/ttyV1`                        | `port1-single-device.json`, `port1-single-device-alt.json`, `bridge-config.json` |
-| 2    | `/tmp/ttyV2`  | `/tmp/ttyV3`                        | `port2-multi-device.json`, `bridge-config-multi-device.json`                     |
+| Pair | Emulator port | Client port (CLI, bridge, profiler) | Fixtures that use the pair                                                                                       |
+| ---- | ------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 1    | `/tmp/ttyV0`  | `/tmp/ttyV1`                        | `port1-single-device.json`, `port1-single-device-alt.json`, `port1-identified-device.json`, `bridge-config.json` |
+| 2    | `/tmp/ttyV2`  | `/tmp/ttyV3`                        | `port2-multi-device.json`, `bridge-config-multi-device.json`                                                     |
 
 The `port1-*` and `port2-*` emulator fixtures use RTU at 9600 baud with even parity and `"lock": false`, because virtual ports do not support exclusive locking. The bridge fixtures use 8 data bits and 1 stop bit. The `tcp-*` emulator fixtures use Modbus TCP and no serial port (see "Modbus TCP Fixtures").
 
-All devices use the same timing, except the device in `tcp-slow-device.json`: `pollingInterval` 10 ms, `commandDetectionDelay` 2-5 ms, `processingDelay` 1-3 ms, `perRegisterDelay` 0.1 ms.
+All devices use the same timing, except the device in `tcp-slow-device.json` and the one in `port1-identified-device.json`, which has no timing: `pollingInterval` 10 ms, `commandDetectionDelay` 2-5 ms, `processingDelay` 1-3 ms, `perRegisterDelay` 0.1 ms.
 
 ## Reading the Register Tables
 
@@ -27,7 +27,7 @@ All devices use the same timing, except the device in `tcp-slow-device.json`: `p
 - **Value**: the stored register value in decimal and in hex. The log shows the hex form with four digits (`0x08FC`).
 - **Decoded**: the value after the driver applies its scaling.
 
-The fixtures configure holding registers, except slave ID 1 in `port2-multi-device.json`, which also has input registers. No fixture has coils or discrete inputs. The emulator answers a read of a register that is not configured with the value 0, not with a Modbus exception. The emulator serves only the register functions 0x03, 0x04, 0x06 and 0x10.
+The fixtures configure holding registers, except slave ID 1 in `port2-multi-device.json`, which also has input registers. No fixture has coils or discrete inputs. The emulator answers a read of a register that is not configured with the value 0, not with a Modbus exception. The emulator answers the function codes in the [emulator README](../../../packages/emulator/README.md#supported-function-codes).
 
 The `deviceType` and `description` fields in the JSON files are labels. The emulator ignores them.
 
@@ -102,6 +102,19 @@ All registers and the timing are the same as in `port1-single-device.json`, exce
 | Address | Hex      | Value (dec) | Value (hex) | Field   | Decoded |
 | ------- | -------- | ----------- | ----------- | ------- | ------- |
 | 0       | `0x0000` | 2400        | `0x0960`    | Voltage | 240.0 V |
+
+### `emulators/port1-identified-device.json`
+
+- **Device**: slave ID 2 only, without registers, with an answer to Read Device Identification (function code 0x2B)
+- **Ports**: the same as `port1-single-device.json`
+- **Used by**: the test "discover finds only the slave ID that has a device, with its identification" in `04-cli`
+
+| Field         | Value       |
+| ------------- | ----------- |
+| `vendorName`  | `Example`   |
+| `productCode` | `EX-1`      |
+| `revision`    | `1.0`       |
+| `modelName`   | `Example 1` |
 
 ### `emulators/port2-multi-device.json`
 
