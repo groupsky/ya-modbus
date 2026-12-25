@@ -1,6 +1,6 @@
 {
   "name": "@ya-modbus/driver-sun2000",
-  "version": "0.2.30",
+  "version": "0.2.31",
   "description": "Huawei SUN2000 solar inverter driver (Modbus TCP) for ya-modbus",
   "keywords": [
     "modbus",
