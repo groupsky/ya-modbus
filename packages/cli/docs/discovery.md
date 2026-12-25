@@ -44,7 +44,7 @@ src/
 - Creates one ModbusRTU client per serial configuration (baud rate, parity, data bits, stop bits) and reuses it for all slave IDs with `setID`. Closes it after the last slave ID of that configuration.
 - Configurable delay between attempts (default 100ms) to prevent bus contention. After an attempt that does not find a device, it waits only `delay - timeout` ms (and only when `delay` is larger than `timeout`), because the timeout already used that time. After a found device it waits the full delay, unless `--max-devices` is reached and the scan stops.
 - Progress callbacks for real-time status updates
-- Error handling: connection errors don't stop the scan
+- Error handling: serial settings that cannot be opened are skipped with a warning on stderr. When none can be opened, `scanForDevices` throws the first error
 
 ### Progress Tracking
 
