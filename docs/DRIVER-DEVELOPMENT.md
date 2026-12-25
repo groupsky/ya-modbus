@@ -677,16 +677,16 @@ Tests pass with emulator but fail with real device.
 
 Complete driver examples in monorepo:
 
-- `packages/driver-xymd1/src/device.ts` - Temperature/humidity sensor reference implementation
-- `packages/driver-ex9em/src/device.ts` - Energy meter with multiple data points
+- `packages/driver-xymd1/src/index.ts` - Temperature/humidity sensor reference implementation
+- `packages/driver-ex9em/src/index.ts` - Energy meter with multiple data points
 - See other `packages/driver-*/` for additional examples
 
 Study these for patterns and conventions.
 
 ## Resources
 
-- **API Reference**: `packages/driver-sdk/docs/`
-- **Type Definitions**: `packages/driver-types/index.d.ts`
+- **API Reference**: `packages/driver-sdk/README.md`
+- **Type Definitions**: `packages/driver-types/src/`
 - **Emulator**: `packages/emulator/` for testing without hardware
 - **Architecture**: `docs/ARCHITECTURE.md`
 - **Contributing**: `CONTRIBUTING.md`
