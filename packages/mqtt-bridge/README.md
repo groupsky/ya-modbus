@@ -102,7 +102,6 @@ The `ya-modbus-bridge` command-line tool provides the following commands:
 - `--mqtt-password <password>` - MQTT authentication password
 - `--mqtt-reconnect-period <ms>` - Reconnection interval in milliseconds, after the first successful connection. Use `0` to disable automatic reconnects.
 - `--topic-prefix <prefix>` - Topic prefix for all MQTT topics (default: modbus)
-- `--state-dir <path>` - Not used yet: the bridge keeps no state on disk, and it warns at startup when this is set
 - `--stats-interval <seconds>` - Publish device stats every N seconds (default: off). See [Device Stats](#device-stats)
 - `--stats-log` - Also log one line per device at every stats interval
 
@@ -173,7 +172,7 @@ The smallest useful config has an MQTT broker and one device:
 }
 ```
 
-This config sets every option. Most values are the defaults. These values are not: `polling.mode` is `"continuous"`, `polling.retryDelay` is 2000 and `polling.retryBackoff` is 4000 (the continuous-mode defaults are 5000 and 10000), `allowWrites` is `true`, `publish.mode` is `"on-change"` with a `heartbeat`, `pollOrder` is `"fixed"`, and `statsInterval`, `statsLog` and `stateDir` are set (stats are off by default). `stateDir` is accepted but not used: the bridge prints a warning at startup when it is set. Drop the options you do not need. The example leaves out `device`, because the drivers named here have only one model.
+This config sets every option. Most values are the defaults. These values are not: `polling.mode` is `"continuous"`, `polling.retryDelay` is 2000 and `polling.retryBackoff` is 4000 (the continuous-mode defaults are 5000 and 10000), `allowWrites` is `true`, `publish.mode` is `"on-change"` with a `heartbeat`, `pollOrder` is `"fixed"`, and `statsInterval` and `statsLog` are set (stats are off by default). Drop the options you do not need. The example leaves out `device`, because the drivers named here have only one model.
 
 ```json
 {
@@ -185,7 +184,6 @@ This config sets every option. Most values are the defaults. These values are no
     "reconnectPeriod": 5000
   },
   "topicPrefix": "modbus",
-  "stateDir": "/var/lib/ya-modbus",
   "statsInterval": 60,
   "statsLog": true,
   "devices": [
@@ -256,7 +254,6 @@ Each key must be one of the options below. A key that is not an option there is 
 - `mqtt.password` (optional) - Authentication password. Default: none
 - `mqtt.reconnectPeriod` (optional) - Time between reconnect attempts in milliseconds (0-86400000, default: 5000). Use `0` to disable automatic reconnects. It applies only after the first successful connection, see [Broker Down at Start](#broker-down-at-start).
 - `topicPrefix` (optional) - Topic prefix for all MQTT topics (default: `modbus`). It can have more than one level, for example `home/modbus`: the data of device `meter1` then goes to `home/modbus/meter1/data`. It must not be empty. It must not start or end with `/`, and must not contain `//`. It must not contain `+`, `#`, `$` or the null character.
-- `stateDir` (optional) - Not used yet: the bridge keeps no state on disk, and it warns at startup when this is set.
 - `statsInterval` (optional) - Seconds between the messages on `{topicPrefix}/{deviceId}/stats` (0-86400, default: not set). Without it, or with `0`, the bridge publishes no stats. See [Device Stats](#device-stats).
 - `statsLog` (optional) - Also write one line per device to stdout at every `statsInterval` (default: false). It does nothing without `statsInterval`.
 - `devices` (optional) - Array of device configurations that the bridge loads at startup (default: no devices). The number of devices is not limited. See [Loading Devices](#loading-devices).

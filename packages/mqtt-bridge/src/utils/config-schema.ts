@@ -30,7 +30,6 @@ export const mqttConfigSchema = z.strictObject({
 
 export const mqttBridgeConfigSchema = z.strictObject({
   mqtt: mqttConfigSchema,
-  stateDir: z.string().optional(),
   // Levels joined with `/`, such as `home/modbus`. The bridge adds `/{deviceId}/data` and others.
   topicPrefix: z
     .string()
