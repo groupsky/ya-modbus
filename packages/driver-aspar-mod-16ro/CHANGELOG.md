@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.3.20](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-aspar-mod-16ro@0.3.19...@ya-modbus/driver-aspar-mod-16ro@0.3.20) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-aspar-mod-16ro
+
 ## [0.3.19](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-aspar-mod-16ro@0.3.18...@ya-modbus/driver-aspar-mod-16ro@0.3.19) (2026-12-25)
 
 **Note:** Version bump only for package @ya-modbus/driver-aspar-mod-16ro
