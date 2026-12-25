@@ -81,6 +81,19 @@ describe('TcpTransport with the real ServerTCP', () => {
     await expect(isPortFree(port)).resolves.toBe(true)
   })
 
+  it('resolves two stop() calls at the same time after the port is released', async () => {
+    // Issue #272: the second call rejected with "Server is not running."
+    const port = await getFreePort()
+    transport = new TcpTransport({ host: HOST, port })
+    await transport.start()
+
+    const firstStop = transport.stop()
+    await expect(transport.stop()).resolves.toBeUndefined()
+
+    await expect(isPortFree(port)).resolves.toBe(true)
+    await expect(firstStop).resolves.toBeUndefined()
+  })
+
   describe('port 0', () => {
     // Issue #705: ServerTCP alone turns port 0 into 502
     it('listens on a free port that the system picks, and getPort() tells it', async () => {

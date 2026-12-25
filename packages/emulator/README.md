@@ -141,6 +141,10 @@ await emulator.start()
 await emulator.stop()
 ```
 
+### Stopping
+
+`stop()` resolves when the port is free again. It is safe to call it more than once, also at the same time. When you call it while `start()` is still pending, `start()` rejects with `Transport stopped during initialization`. When closing the port fails, `stop()` rejects, and you can call it again.
+
 ## CLI Usage
 
 The emulator can be used from the command line for quick testing:
