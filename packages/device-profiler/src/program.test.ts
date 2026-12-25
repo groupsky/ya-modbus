@@ -93,11 +93,14 @@ describe('CLI Program - Integration Tests', () => {
           -V, --version          output the version number
           --port <port>          Serial port (e.g., /dev/ttyUSB0) or TCP host:port
           --slave-id <id>        Modbus slave ID (1-247)
-          --type <type>          Register type: holding or input (default: "holding")
+          --type <type>          Register type (choices: "holding", "input", "coil",
+                                 "discrete", default: "holding")
           --start <address>      Start register address (default: 0)
           --end <address>        End register address (default: 100)
-          --batch <size>         Batch size for reads. Timing is the average of a batch;
-                                 use 1 for the time of each register (default: 10)
+          --batch <size>         Batch size for reads: up to 125 registers, or 2000
+                                 coils or discrete inputs. Timing is the average of a
+                                 batch; use 1 for the time of each register (default:
+                                 10)
           --baud <rate>          Baud rate for RTU (default: 9600)
           --parity <parity>      Parity for RTU (choices: "none", "even", "odd",
                                  default: "none")
@@ -181,6 +184,21 @@ describe('CLI Program - Integration Tests', () => {
           type: 'input',
         })
       )
+    })
+
+    // A mistyped type was taken as holding, so the scan showed other registers than asked for
+    it('should reject an unknown register type', async () => {
+      const mockRunProfileScan = jest.fn().mockResolvedValue(undefined)
+      ;(cliModule.runProfileScan as jest.Mock) = mockRunProfileScan
+
+      await expect(
+        program.parseAsync('--port /dev/ttyUSB0 --slave-id 1 --type coils'.split(' '), {
+          from: 'user',
+        })
+      ).rejects.toThrow()
+
+      expect(processExitSpy).toHaveBeenCalledWith(1)
+      expect(mockRunProfileScan).not.toHaveBeenCalled()
     })
 
     it('should parse address range options', async () => {

@@ -4,6 +4,7 @@
 
 import type { RegisterType } from './read-tester.js'
 import type { ScanResult } from './register-scanner.js'
+import { decodeValue } from './register-value.js'
 
 /**
  * Scan configuration and connection details stored in a report
@@ -51,7 +52,7 @@ export function buildReport(results: ReadonlyArray<ScanResult>, options: ReportO
       address: result.address,
       type: result.type,
       success: result.success,
-      value: result.value ? result.value.readUInt16BE(0) : null,
+      value: result.value ? decodeValue(result.type, result.value) : null,
       timing: result.timing,
       ...(result.error && { error: result.error }),
       ...(result.errorType && { errorType: result.errorType }),

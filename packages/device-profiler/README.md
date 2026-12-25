@@ -4,7 +4,8 @@ Device profiler for discovering Modbus register maps through automated scanning.
 
 ## Features
 
-- Scans holding registers (FC03) and input registers (FC04)
+- Scans holding registers (FC03), input registers (FC04), coils (FC01) and discrete inputs (FC02)
+- Only reads: it never sends a write request to the device
 - Batch reading with automatic fallback on errors
 - Real-time progress display with the elapsed and the remaining time
 - Timing measurement for each read operation
@@ -39,6 +40,9 @@ ya-modbus-profile --port /dev/ttyUSB0 --slave-id 1 --format json
 # YAML output
 ya-modbus-profile --port /dev/ttyUSB0 --slave-id 1 --format yaml
 
+# Coils 0 to 31, all in one read
+ya-modbus-profile --port /dev/ttyUSB0 --slave-id 1 --type coil --end 31 --batch 32
+
 # Write the result to a file (the format comes from the file extension)
 ya-modbus-profile --port /dev/ttyUSB0 --slave-id 1 --output scan.json
 ya-modbus-profile --port /dev/ttyUSB0 --slave-id 1 --output scan.yaml
@@ -48,10 +52,10 @@ Options:
 
 - `--port` - Serial port (e.g., `/dev/ttyUSB0`) or TCP host:port (e.g., `localhost:502`)
 - `--slave-id` - Modbus slave ID (1-247)
-- `--type` - Register type: `holding` or `input` (default: `holding`)
+- `--type` - Register type: `holding`, `input`, `coil` or `discrete` (discrete inputs) (default: `holding`)
 - `--start` - Start register address, 0-65535, not greater than `--end` (default: `0`)
 - `--end` - End register address, 0-65535 (default: `100`)
-- `--batch` - Batch size for reads, 1-125 registers (default: `10`). Use `1` to get the time of each register, see [Table Format](#table-format-default)
+- `--batch` - Batch size for reads, 1-125 registers, or 1-2000 coils or discrete inputs (default: `10`). Use `1` to get the time of each register, see [Table Format](#table-format-default)
 - `--baud` - Baud rate for RTU, greater than 0 (default: `9600`)
 - `--parity` - Parity for RTU: `none`, `even`, `odd` (default: `none`)
 - `--data-bits` - Data bits for RTU (default: `8`)
@@ -110,6 +114,8 @@ const json = formatJSON(results, {
 })
 ```
 
+`value` of a `ScanResult` is a `Buffer`: the 2 bytes of a register, or 1 byte (`0` or `1`) for a coil or discrete input.
+
 `formatYAML` takes the same arguments and returns the YAML document of `--format yaml`.
 
 ## Output
@@ -119,9 +125,9 @@ const json = formatJSON(results, {
 The scanner produces a summary table showing:
 
 - Register address
-- Register type (holding/input)
+- Register type (holding/input/coil/discrete)
 - Read success/failure
-- Register value (hex-encoded)
+- Value: a register in hex, a coil or discrete input as `true` or `false`
 - Response time (milliseconds)
 - Error details (if any)
 
@@ -153,6 +159,28 @@ Scan complete!
 └─────────┴─────────┴────────┴───────┴─────────────┴──────────────────────────────┘
 ```
 
+Example of coils (`--type coil --end 2`):
+
+```
+Scanning coils from 0 to 2...
+
+Progress: 3/3 (100%) | Elapsed: 0s
+
+Scan complete!
+
+┌─────────┬──────┬────────┬───────┬─────────────┬───────┐
+│ Address │ Type │ Status │ Value │ Timing (ms) │ Error │
+├─────────┼──────┼────────┼───────┼─────────────┼───────┤
+│ 0       │ coil │ OK     │ true  │ 5.1         │ -     │
+├─────────┼──────┼────────┼───────┼─────────────┼───────┤
+│ 1       │ coil │ OK     │ false │ 5.1         │ -     │
+├─────────┼──────┼────────┼───────┼─────────────┼───────┤
+│ 2       │ coil │ OK     │ true  │ 5.1         │ -     │
+└─────────┴──────┴────────┴───────┴─────────────┴───────┘
+```
+
+A device that does not support coils or discrete inputs refuses the function code. Then every address has the status `FAIL`. A device that does not answer at all gives a timeout for every address. Both are slow, because each address is tried on its own: use a small range first.
+
 ### JSON Format
 
 For automation and integration with other tools, use `--format json` to output machine-readable JSON:
@@ -167,7 +195,7 @@ The JSON output includes:
 
 - **`timestamp`** (string): ISO 8601 timestamp when the scan completed
 - **`scan`** (object): Scan configuration
-  - `type` (string): Register type (`"holding"` or `"input"`)
+  - `type` (string): Register type (`"holding"`, `"input"`, `"coil"` or `"discrete"`)
   - `startAddress` (number): Starting register address
   - `endAddress` (number): Ending register address (inclusive)
   - `batchSize` (number): Batch size used for reading
@@ -175,9 +203,9 @@ The JSON output includes:
   - `port` (string): Serial port path or TCP host:port
 - **`results`** (array): Array of scan results, one per register
   - `address` (number): Register address
-  - `type` (string): Register type (`"holding"` or `"input"`)
+  - `type` (string): Register type (`"holding"`, `"input"`, `"coil"` or `"discrete"`)
   - `success` (boolean): Whether the read succeeded
-  - `value` (number | null): 16-bit register value (0-65535) or `null` if failed
+  - `value` (number | boolean | null): 16-bit register value (0-65535), `true` or `false` for a coil or discrete input, or `null` if failed
   - `timing` (number): Read operation duration in milliseconds, with its retries. On a serial port, the wait for late replies after an earlier timeout is not included. For registers of one batch, it is the time of the batch divided by their number; `--batch 1` gives the time of each register
   - `error` (string, optional): Error message (only present when `success=false`)
   - `errorType` (string, optional): Error classification (only present when `success=false`)

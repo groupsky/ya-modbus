@@ -5,7 +5,7 @@
 export { classifyError, ErrorType } from '@ya-modbus/transport'
 export { formatProgress, formatSummary } from './console-formatter.js'
 export { formatJSON, type JSONFormatterOptions } from './json-formatter.js'
-export { testRead, RegisterType, type ReadTestResult } from './read-tester.js'
+export { testRead, RegisterType, type ReadTestResult, type ReadTransport } from './read-tester.js'
 export { scanRegisters, type ScanOptions, type ScanResult } from './register-scanner.js'
 export { formatYAML, type YAMLFormatterOptions } from './yaml-formatter.js'
 export {

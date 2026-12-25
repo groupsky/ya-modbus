@@ -10,8 +10,9 @@ import { formatProgress, formatSummary } from './console-formatter.js'
 import { DEFAULT_BATCH_SIZE, PROGRESS_UPDATE_INTERVAL_MS } from './constants.js'
 import { formatJSON } from './json-formatter.js'
 import type { OutputFormat } from './output-format.js'
-import { RegisterType } from './read-tester.js'
+import type { ReadTransport, RegisterType } from './read-tester.js'
 import { scanRegisters, type ScanResult } from './register-scanner.js'
+import { isBitType, REGISTER_TYPE_LABELS } from './register-value.js'
 import { formatYAML } from './yaml-formatter.js'
 
 const REPORT_FORMATTERS = { json: formatJSON, yaml: formatYAML }
@@ -21,7 +22,7 @@ const REPORT_FORMATTERS = { json: formatJSON, yaml: formatYAML }
  */
 export interface ProfileScanOptions {
   /** Modbus transport */
-  transport: Transport
+  transport: ReadTransport & Pick<Transport, 'close'>
   /** Register type to scan */
   type: RegisterType
   /** Starting register address */
@@ -89,7 +90,7 @@ export async function runProfileScan(options: ProfileScanOptions): Promise<void>
 
   try {
     if (isTable) {
-      console.log(`Scanning ${type} registers from ${startAddress} to ${endAddress}...`)
+      console.log(`Scanning ${REGISTER_TYPE_LABELS[type]} from ${startAddress} to ${endAddress}...`)
       console.log()
     }
 
@@ -153,7 +154,7 @@ export async function runProfileScan(options: ProfileScanOptions): Promise<void>
         await writeReportFile(outputFile, report)
         const failed = results.filter((result) => !result.success).length
         console.error(
-          `Wrote ${results.length} registers (${results.length - failed} ok, ${failed} failed) to ${outputFile}`
+          `Wrote ${results.length} ${isBitType(type) ? REGISTER_TYPE_LABELS[type] : 'registers'} (${results.length - failed} ok, ${failed} failed) to ${outputFile}`
         )
       }
     }
