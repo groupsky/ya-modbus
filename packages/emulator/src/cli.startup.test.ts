@@ -2,7 +2,10 @@
  * The bin file imports cli.ts and calls main(). Importing cli.ts must not start the
  * emulator by itself, otherwise it starts twice and prints the startup banner twice.
  */
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createConnection } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { getFreePort } from './transports/test-free-port.js'
 
@@ -183,4 +186,27 @@ test.each([
 
   expect(process.exit).toHaveBeenCalledWith(1)
   expect(errorSpy).toHaveBeenCalledWith('[ERROR]', message)
+})
+
+test('a config file can set maxConnections', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'emulator-cli-'))
+  const file = join(dir, 'config.yaml')
+  writeFileSync(
+    file,
+    'transport: { type: tcp, host: 127.0.0.1, port: 0, maxConnections: 0 }\ndevices: [{ slaveId: 1 }]\n'
+  )
+  process.argv = ['node', 'ya-modbus-emulator', '--config', file]
+  const errorSpy = jest.spyOn(console, 'error').mockImplementation()
+  try {
+    const { main } = await import('./cli.js')
+    await expect(main()).rejects.toThrow('process.exit called')
+  } finally {
+    rmSync(dir, { recursive: true })
+  }
+
+  // The error shows that the value reaches the emulator
+  expect(errorSpy).toHaveBeenCalledWith(
+    '[ERROR]',
+    'Maximum number of connections must be a whole number of 1 or more, got 0'
+  )
 })
