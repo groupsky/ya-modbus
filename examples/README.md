@@ -34,7 +34,7 @@ async function main() {
 }
 ```
 
-**Key verification**: Named exports are available directly on the `require()` result, without `.default` access (no package has a default export)
+**Key verification**: Named exports are available directly on the `require()` result, without `.default` access (no package has a default export). The test fails when a package gets one
 
 **Note**: JavaScript consumers cannot import type-only packages like `@ya-modbus/driver-types`
 
@@ -124,9 +124,10 @@ async function main() {
 
 This script:
 
-1. **Verifies package coverage** - Ensures all packages are declared and imported
-2. **Runs all 4 consumer examples** - Tests CJS, ESM, TypeScript CJS, and TypeScript ESM
-3. **Reports results** - Shows which examples passed/failed
+1. **Checks the build** - Stops and names the packages that are not built. Run `npm run build` from the root of the repo first
+2. **Verifies package coverage** - Ensures all packages are declared and imported
+3. **Runs all 4 consumer examples** - Tests CJS, ESM, TypeScript CJS, and TypeScript ESM
+4. **Reports results** - Shows which examples passed/failed
 
 ### Run Package Coverage Verification Only
 
@@ -190,7 +191,7 @@ This ensures package compatibility is never broken.
 When you add a new publishable package to the monorepo:
 
 1. The `verify-coverage.js` script will **automatically detect it**
-2. CI will **fail** until the package is added to all consumer examples
+2. CI will **fail** until the package is added to all consumer examples. The script prints the files to change and the dependency lines to add
 3. Add the package to each consumer's `package.json`:
    ```json
    "@ya-modbus/your-new-package": "file:../../packages/your-new-package"

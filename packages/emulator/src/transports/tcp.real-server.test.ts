@@ -5,7 +5,7 @@
  * real server binds one.
  */
 
-import { createServer, type AddressInfo } from 'node:net'
+import { createServer, type AddressInfo, type Server } from 'node:net'
 
 import { describe, it, expect, afterEach, jest } from '@jest/globals'
 import ModbusRTU from 'modbus-serial'
@@ -135,6 +135,26 @@ describe('TcpTransport with the real ServerTCP', () => {
   })
 
   describe('errors of the server', () => {
+    it('names the host and the picked port in the message of an error after start()', async () => {
+      // Issue #276: with several emulators, the message did not say which one failed
+      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+      try {
+        transport = new TcpTransport({ host: HOST, port: 0 })
+        await transport.start()
+        const { server } = transport as unknown as { server: { _server: Server } }
+        const error = new Error('accept EMFILE')
+
+        server._server.emit('error', error)
+
+        expect(consoleErrorSpy).toHaveBeenCalledWith(
+          `TCP transport error on ${HOST}:${transport.getPort()}:`,
+          error
+        )
+      } finally {
+        consoleErrorSpy.mockRestore()
+      }
+    })
+
     it('rejects start() with EADDRINUSE when another server holds the port', async () => {
       // Issue #582: ServerTCP reports a failed listen() as 'serverError'. start() rejects with
       // that error and does not wait for the 10 s initialization timeout.
