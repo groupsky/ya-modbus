@@ -190,7 +190,7 @@ This ensures package compatibility is never broken.
 When you add a new publishable package to the monorepo:
 
 1. The `verify-coverage.js` script will **automatically detect it**
-2. CI will **fail** until the package is added to all consumer examples
+2. CI will **fail** until the package is added to all consumer examples. The script prints the lines to add and the files to change
 3. Add the package to each consumer's `package.json`:
    ```json
    "@ya-modbus/your-new-package": "file:../../packages/your-new-package"
