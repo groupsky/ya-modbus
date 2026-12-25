@@ -207,3 +207,26 @@ describe('EmulatedDevice register storage', () => {
     })
   })
 })
+
+describe('slave ID', () => {
+  it.each([1, 247])('accepts %d', (slaveId) => {
+    expect(new ModbusEmulator({ transport: 'memory' }).addDevice({ slaveId }).slaveId).toBe(slaveId)
+  })
+
+  it.each([
+    [0, '0'],
+    [248, '248'],
+    [300, '300'],
+    [-1, '-1'],
+    [1.5, '1.5'],
+    [NaN, 'NaN'],
+    ['1', '"1"'],
+    [undefined, 'undefined'],
+    [null, 'null'],
+  ])('rejects %p', (slaveId, shown) => {
+    const emulator = new ModbusEmulator({ transport: 'memory' })
+    expect(() => emulator.addDevice({ slaveId: slaveId as number })).toThrow(
+      `Slave ID must be a whole number from 1 to 247, got ${shown}`
+    )
+  })
+})
