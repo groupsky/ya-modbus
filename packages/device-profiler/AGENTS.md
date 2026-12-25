@@ -25,6 +25,7 @@ See: README.md for usage examples
 - register-value.ts - Values of registers, coils and discrete inputs
 - register-scanner.ts - Batch reads with fallback
 - console-formatter.ts - Progress display
+- emulator-config.ts - Config file for the emulator from a scan
 
 ## Testing
 
