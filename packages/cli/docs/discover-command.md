@@ -292,6 +292,18 @@ Progress: 35% (520/1482) | Devices found: 1 | Elapsed: 8m 40s | ETA: 16m 2s
 
 ## Troubleshooting
 
+### The Serial Port Cannot Be Opened
+
+When the port cannot be opened with any of the serial settings, `discover` prints the reason, for example `Error: No such file or directory, cannot open /dev/ttyUSB0`, and the exit code is 1.
+
+When only some of the settings cannot be opened, for example because the adapter does not support a baud rate, the scan goes on. A warning on stderr names each skipped setting and the reason, also with `--silent`:
+
+```
+Warning: skipped 14400/even/8/1, could not open /dev/ttyUSB0: ...
+```
+
+A scan that opens the port and finds no device has exit code 0.
+
 ### No Devices Found
 
 **Possible causes:**
