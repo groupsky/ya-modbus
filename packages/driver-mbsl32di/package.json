@@ -1,6 +1,6 @@
 {
   "name": "@ya-modbus/driver-mbsl32di",
-  "version": "0.2.27",
+  "version": "0.2.28",
   "description": "MBSL32DI 32 digital input module driver for ya-modbus",
   "keywords": [
     "modbus",
@@ -47,9 +47,9 @@
     "@ya-modbus/driver-types": "^0.10.3"
   },
   "devDependencies": {
-    "@ya-modbus/cli": "^0.22.0",
+    "@ya-modbus/cli": "^0.22.1",
     "@ya-modbus/emulator": "^0.19.0",
-    "@ya-modbus/transport": "^0.18.2"
+    "@ya-modbus/transport": "^0.18.3"
   },
   "engines": {
     "node": ">=22.12.0 <26.4.0"

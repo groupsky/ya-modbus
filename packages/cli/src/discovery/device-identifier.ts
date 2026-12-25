@@ -1,3 +1,4 @@
+import { classifyError, ErrorType } from '@ya-modbus/transport'
 import type ModbusRTU from 'modbus-serial'
 
 /**
@@ -95,50 +96,6 @@ function isModbusException(error: unknown): number | undefined {
     return typeof code === 'number' ? code : undefined
   }
   return undefined
-}
-
-/**
- * Check if error is a timeout (device not responding)
- *
- * The modbus-serial library can return timeout errors in different formats:
- * - Error with message containing "timeout" (most common)
- * - Error with errno='ETIMEDOUT' (serial port timeout)
- * - Error with code='ETIMEDOUT' (TCP socket timeout)
- *
- * We check all three formats to handle different error sources reliably.
- */
-function isTimeout(error: unknown): boolean {
-  if (!error || typeof error !== 'object') {
-    return false
-  }
-
-  const err = error as { message?: string; errno?: string; code?: string }
-
-  return Boolean(
-    (err.message?.toLowerCase().includes('timeout') ?? false) ||
-    err.errno === 'ETIMEDOUT' ||
-    err.code === 'ETIMEDOUT'
-  )
-}
-
-/**
- * Check if error is a CRC error (wrong serial parameters)
- *
- * The modbus-serial library can return CRC errors in different formats:
- * - Error with message containing "crc" (most common, e.g., "CRC error")
- * - Error with errno='CRC' (serial port CRC validation failure)
- *
- * CRC errors indicate wrong serial parameters (baud rate, parity, etc.)
- * and are distinguished from timeouts to guide parameter tuning.
- */
-function isCRCError(error: unknown): boolean {
-  if (!error || typeof error !== 'object') {
-    return false
-  }
-
-  const err = error as { message?: string; errno?: string }
-
-  return Boolean((err.message?.toLowerCase().includes('crc') ?? false) || err.errno === 'CRC')
 }
 
 /** Objects of a device, by object ID */
@@ -279,7 +236,8 @@ async function tryFC43(client: ModbusRTU, startTime: number): Promise<DeviceIden
       result.revision = revision
     }
 
-    // Other devices get no second request, because they do not support it
+    // Devices of another level get no second request, because they do not support it. The level is
+    // not known after a follow-up was ended.
     if (conformityLevel === undefined || FC43_INDIVIDUAL_ACCESS.includes(conformityLevel)) {
       const modelName = await readModelName(client)
       if (modelName !== undefined) {
@@ -343,7 +301,9 @@ export async function identifyDevice(client: ModbusRTU): Promise<DeviceIdentific
     // Communication error - classify and return appropriate result
     const responseTime = performance.now() - startTime
 
-    if (isTimeout(error)) {
+    const errorType = classifyError(error)
+
+    if (errorType === ErrorType.Timeout) {
       return {
         present: false,
         timeout: true,
@@ -351,7 +311,7 @@ export async function identifyDevice(client: ModbusRTU): Promise<DeviceIdentific
       }
     }
 
-    if (isCRCError(error)) {
+    if (errorType === ErrorType.CRC) {
       return {
         present: false,
         crcError: true,

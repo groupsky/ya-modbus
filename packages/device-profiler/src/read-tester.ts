@@ -3,8 +3,7 @@
  */
 
 import type { Transport } from '@ya-modbus/driver-types'
-
-import { classifyError, ErrorType } from './error-classifier.js'
+import { classifyError, ErrorType } from '@ya-modbus/transport'
 
 /**
  * Modbus register type

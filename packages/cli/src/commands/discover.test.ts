@@ -1,4 +1,5 @@
 import * as driverLoader from '@ya-modbus/driver-loader'
+import type { DefaultSerialConfig, SupportedSerialConfig } from '@ya-modbus/driver-types'
 
 import type { DiscoveredDevice } from '../discovery/scanner.js'
 import * as scanner from '../discovery/scanner.js'
@@ -343,6 +344,40 @@ describe('Discover Command', () => {
 
       expect(consoleLogSpy).toHaveBeenCalledWith(
         'Using driver SUPPORTED_CONFIG to limit parameter combinations'
+      )
+    })
+
+    test('should use both configs of a driver and pass them to the scanner', async () => {
+      const defaultConfig: DefaultSerialConfig = {
+        baudRate: 19200,
+        parity: 'even',
+        dataBits: 8,
+        stopBits: 1,
+        defaultAddress: 52,
+      }
+      const supportedConfig: SupportedSerialConfig = {
+        validBaudRates: [9600, 19200],
+        validParity: ['none', 'even'],
+        validDataBits: [8],
+        validStopBits: [1],
+        validAddressRange: [1, 247],
+      }
+      const scanSpy = jest.spyOn(scanner, 'scanForDevices').mockResolvedValue(mockDevices)
+      jest
+        .spyOn(driverLoader, 'loadDriver')
+        .mockResolvedValue({ createDriver: jest.fn(), defaultConfig, supportedConfig })
+
+      await discoverCommand({ port: '/dev/ttyUSB0', format: 'table' })
+
+      expect(consoleLogSpy).toHaveBeenCalledWith(
+        'Using driver DEFAULT_CONFIG for parameter prioritization'
+      )
+      expect(consoleLogSpy).toHaveBeenCalledWith(
+        'Using driver SUPPORTED_CONFIG to limit parameter combinations'
+      )
+      expect(scanSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ defaultConfig, supportedConfig }),
+        expect.any(Object)
       )
     })
 
@@ -1041,6 +1076,17 @@ describe('Discover Command', () => {
       // Verify even parity is displayed as 'E' in verbose output
       expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('2@19200,E,8,1'))
     })
+  })
+
+  test('should pass on an error of the scan without saying that it is complete', async () => {
+    jest.spyOn(driverLoader, 'loadDriver').mockResolvedValue({ createDriver: jest.fn() })
+    jest.spyOn(scanner, 'scanForDevices').mockRejectedValue(new Error('Port access denied'))
+
+    await expect(discoverCommand({ port: '/dev/ttyUSB0', format: 'table' })).rejects.toThrow(
+      'Port access denied'
+    )
+
+    expect(consoleLogSpy).not.toHaveBeenCalledWith(expect.stringContaining('Discovery complete!'))
   })
 
   describe('no devices found', () => {
