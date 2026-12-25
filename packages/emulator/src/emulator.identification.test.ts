@@ -18,25 +18,31 @@ const REGULAR = 2
 const SPECIFIC = 4
 const MODEL_NAME = 5
 
-const mockSerial: { vector?: ConstructorParameters<typeof ServerTCP>[0] } = {}
+type Vector = ConstructorParameters<typeof ServerTCP>[0]
+const mockSerial: { vector: Vector } = { vector: {} }
 
 jest.mock('modbus-serial', () => ({
   ...jest.requireActual<object>('modbus-serial'),
   __esModule: true,
-  ServerSerial: jest.fn(
-    (vector: typeof mockSerial.vector, options: { openCallback: (err: null) => void }) => {
-      mockSerial.vector = vector
-      setImmediate(() => options.openCallback(null))
-      return { on: jest.fn(), close: (cb: (err: null) => void) => cb(null) }
-    }
-  ),
+  ServerSerial: jest.fn((vector: Vector, options: { openCallback: (err: null) => void }) => {
+    mockSerial.vector = vector
+    setImmediate(() => options.openCallback(null))
+    return { on: jest.fn(), close: (cb: (err: null) => void) => cb(null) }
+  }),
 }))
 
 const IDENTIFICATION = { vendorName: 'Example', productCode: 'EX-1', revision: '1.0' }
+const LONGEST = {
+  vendorName: 'v'.repeat(58),
+  productCode: 'p'.repeat(58),
+  revision: 'r'.repeat(58),
+  modelName: 'm'.repeat(58),
+}
 const DEVICES: DeviceConfig[] = [
   { slaveId: 1, identification: { ...IDENTIFICATION, modelName: 'Example 1' } },
   { slaveId: 2, identification: IDENTIFICATION },
   { slaveId: 3 },
+  { slaveId: 5, identification: LONGEST },
   { slaveId: 4, identification: IDENTIFICATION, timing: { minGapAfterOtherSlave: 60_000 } },
 ]
 const NO_DEVICE = 9
@@ -61,7 +67,7 @@ describe.each(['tcp', 'rtu'] as const)('Read Device Identification on %s', (tran
     if (transport === 'rtu') {
       // ServerTCP turns the number 0 into 502, but not the string
       const options = { host: HOST, port: '0' as unknown as number, unitID: 255 }
-      const server = new ServerTCP(mockSerial.vector ?? {}, options)
+      const server = new ServerTCP(mockSerial.vector, options)
       await new Promise<void>((resolve) => server.once('initialized', resolve))
       serialServer = server
       port = (
@@ -96,6 +102,16 @@ describe.each(['tcp', 'rtu'] as const)('Read Device Identification on %s', (tran
       ['[VERBOSE] IDENTIFY slave=2'],
       ['[VERBOSE] IDENTIFY slave=1'],
     ])
+  })
+
+  it('answers with the longest texts in one response', async () => {
+    // A second part that starts at the model name would never come (see validate-config.ts)
+    await expect(identify(5)).resolves.toEqual({
+      0: LONGEST.vendorName,
+      1: LONGEST.productCode,
+      2: LONGEST.revision,
+      5: LONGEST.modelName,
+    })
   })
 
   it('answers a request for the model name only', async () => {
@@ -136,10 +152,6 @@ describe('identification of a device config', () => {
 
   it.each([
     { name: 'the required fields', identification: IDENTIFICATION },
-    {
-      name: 'the longest text',
-      identification: { ...IDENTIFICATION, vendorName: 'x'.repeat(241) },
-    },
     // An empty key in a YAML config file is null
     { name: 'an empty model name', identification: { ...IDENTIFICATION, modelName: null } },
     { name: 'an empty identification', identification: null },
@@ -152,10 +164,10 @@ describe('identification of a device config', () => {
     { field: 'productCode', value: '', shown: '""' },
     { field: 'revision', value: 1.1, shown: '1.1' },
     { field: 'modelName', value: 'Größe', shown: '"Größe"' },
-    { field: 'vendorName', value: 'x'.repeat(242), shown: `"${'x'.repeat(242)}"` },
+    { field: 'vendorName', value: 'x'.repeat(59), shown: `"${'x'.repeat(59)}"` },
   ])('rejects $field $shown', ({ field, value, shown }) => {
     expect(() => add({ ...IDENTIFICATION, [field]: value })).toThrow(
-      `Device identification needs ${field} as a text of 1 to 241 ASCII characters (put a number in quotes), got ${shown}`
+      `Device identification needs ${field} as a text of 1 to 58 ASCII characters (put a number in quotes), got ${shown}`
     )
   })
 
