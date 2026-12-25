@@ -346,8 +346,9 @@ describe('RtuTransport', () => {
         () => 'started',
         (err: Error) => err.message
       )
-      await transport.stop()
-      pending.openCallback(null) // the port finishes opening after stop()
+      const stopped = transport.stop()
+      pending.openCallback(null) // the port finishes opening after the call of stop()
+      await stopped
 
       expect(await startResult).toBe('Transport stopped during initialization')
       expect(pending.server.listenerCount('error')).toBe(0)
@@ -358,8 +359,9 @@ describe('RtuTransport', () => {
       transport = new RtuTransport({ port: '/dev/ttyUSB0' })
 
       const startResult = transport.start().catch(() => undefined)
-      await transport.stop()
+      const stopped = transport.stop()
       pending.openCallback(null)
+      await stopped
       await startResult
 
       await expect(transport.send(1, Buffer.from([0x01, 0x03]))).rejects.toThrow(
@@ -367,35 +369,88 @@ describe('RtuTransport', () => {
       )
     })
 
-    it('should close a port that finishes opening after stop()', async () => {
+    it('should resolve stop() only after the opened port is closed', async () => {
       const pending = await mockPortStillOpening()
       transport = new RtuTransport({ port: '/dev/ttyUSB0' })
 
       const startResult = transport.start().catch(() => undefined)
-      await transport.stop()
+      let isStopped = false
+      const stopped = transport.stop().then(() => {
+        isStopped = true
+      })
+      await new Promise((resolve) => setImmediate(resolve))
       expect(pending.server.close).not.toHaveBeenCalled() // nothing is open yet
+      expect(isStopped).toBe(false)
 
       pending.openCallback(null)
-      await startResult
+      await Promise.all([startResult, stopped])
 
       expect(pending.server.close).toHaveBeenCalledTimes(1)
     })
 
-    it('should log when closing a port that opened after stop() fails', async () => {
+    it('should reject stop() when closing the opened port fails, and try again on the next stop()', async () => {
+      const closeError = new Error('Failed to close port')
+      const pending = await mockPortStillOpening()
+      transport = new RtuTransport({ port: '/dev/ttyUSB0' })
+
+      const settled = Promise.allSettled([transport.start(), transport.stop(), transport.stop()])
+      pending.server.close.mockImplementationOnce((cb) => cb?.(closeError))
+      pending.openCallback(null)
+      const [start, ...stops] = await settled
+
+      expect(start.status).toBe('rejected')
+      const failed = { status: 'rejected', reason: closeError }
+      expect(stops).toEqual([failed, failed])
+      await expect(transport.start()).rejects.toThrow('Transport already started')
+
+      await expect(transport.stop()).resolves.toBeUndefined()
+      expect(pending.server.close).toHaveBeenCalledTimes(2)
+    })
+
+    it('should stop waiting for a port that does not open before the timeout', async () => {
+      jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] })
+      try {
+        const pending = await mockPortStillOpening()
+        transport = new RtuTransport({ port: '/dev/ttyUSB0' })
+        const settled = Promise.allSettled([transport.start(), transport.stop()])
+
+        jest.advanceTimersByTime(10000)
+        const [start, stop] = await settled
+
+        expect(start.status).toBe('rejected')
+        expect(stop.status).toBe('fulfilled')
+        expect(jest.getTimerCount()).toBe(0)
+
+        // A port that opens after the timeout is still closed, and a new start() is not affected
+        await transport.start()
+        pending.openCallback(null)
+        await new Promise((resolve) => setImmediate(resolve))
+        expect(pending.server.close).toHaveBeenCalledTimes(1)
+        expect(mockServerInstance.close).not.toHaveBeenCalled()
+        await expect(transport.send(1, Buffer.from([0x01, 0x03]))).resolves.toBeUndefined()
+      } finally {
+        jest.useRealTimers()
+      }
+    })
+
+    it('should log when closing a port that opened after the timeout fails', async () => {
       const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+      jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] })
       try {
         const closeError = new Error('Failed to close port')
         const pending = await mockPortStillOpening()
         transport = new RtuTransport({ port: '/dev/ttyUSB0' })
+        const settled = Promise.allSettled([transport.start(), transport.stop()])
+        jest.advanceTimersByTime(10000)
+        await settled
 
-        const startResult = transport.start().catch(() => undefined)
-        await transport.stop()
         pending.server.close.mockImplementation((cb) => cb?.(closeError))
         pending.openCallback(null)
-        await startResult
+        await new Promise((resolve) => setImmediate(resolve))
 
         expect(consoleErrorSpy).toHaveBeenCalledWith('RTU transport error:', closeError)
       } finally {
+        jest.useRealTimers()
         consoleErrorSpy.mockRestore()
       }
     })
@@ -408,8 +463,9 @@ describe('RtuTransport', () => {
         () => 'started',
         (err: Error) => err.message
       )
-      await transport.stop()
+      const stopped = transport.stop()
       pending.openCallback(new Error('Failed to open port'))
+      await stopped
 
       expect(await startResult).toBe('Transport stopped during initialization')
       expect(pending.server.close).not.toHaveBeenCalled()
@@ -432,13 +488,15 @@ describe('RtuTransport', () => {
       transport = new RtuTransport({ port: '/dev/ttyUSB0' })
 
       const firstStart = transport.start().catch((err: Error) => err.message)
-      await transport.stop()
+      const stopped = transport.stop()
+      await expect(transport.start()).rejects.toThrow('Transport is stopping')
+      first.openCallback(null)
+      await stopped
       await transport.start() // second attempt opens normally
-      first.openCallback(null) // the abandoned first port opens late
 
       expect(await firstStart).toBe('Transport stopped during initialization')
       expect(first.server.close).toHaveBeenCalledTimes(1)
-      // The running transport is not affected by the abandoned attempt
+      // The running transport is not affected by the cancelled attempt
       expect(mockServerInstance.close).not.toHaveBeenCalled()
       await expect(transport.send(1, Buffer.from([0x01, 0x03]))).resolves.toBeUndefined()
     })
@@ -836,11 +894,64 @@ describe('RtuTransport', () => {
     })
   })
 
+  describe('two stop() calls at the same time', () => {
+    // Issue #272: the second call closed the server again, which fails
+    let closeCallbacks: Array<(err: Error | null) => void>
+
+    beforeEach(async () => {
+      closeCallbacks = []
+      transport = new RtuTransport({ port: '/dev/ttyUSB0' })
+      await transport.start()
+      mockServerInstance.close.mockImplementation((cb: (err: Error | null) => void) =>
+        closeCallbacks.push(cb)
+      )
+    })
+
+    it('should close the server once and resolve both after it is closed', async () => {
+      let resolved = 0
+      const stops = [transport.stop(), transport.stop()].map((stop) => stop.then(() => resolved++))
+      await new Promise((resolve) => setImmediate(resolve))
+      expect(resolved).toBe(0)
+
+      closeCallbacks[0]?.(null)
+      await Promise.all(stops)
+
+      expect(closeCallbacks).toHaveLength(1)
+    })
+
+    it('should reject both when closing fails, and try again on the next stop()', async () => {
+      const closeError = new Error('Failed to close port')
+      const stops = Promise.allSettled([transport.stop(), transport.stop()])
+      closeCallbacks[0]?.(closeError)
+
+      const failed = { status: 'rejected', reason: closeError }
+      expect(await stops).toEqual([failed, failed])
+      expect(mockServerInstance.listenerCount('error')).toBe(1) // the server is still running
+
+      const retry = transport.stop()
+      closeCallbacks[1]?.(null)
+      await expect(retry).resolves.toBeUndefined()
+    })
+  })
+
   describe('edge cases', () => {
     it('should handle stop() when server is not initialized', async () => {
       transport = new RtuTransport({ port: '/dev/ttyUSB0' })
       // Don't call start(), just call stop()
       await expect(transport.stop()).resolves.not.toThrow()
+    })
+
+    it('should stop when the port is closed already, and start again', async () => {
+      // serialport closes the port by itself when the adapter is unplugged
+      transport = new RtuTransport({ port: '/dev/ttyUSB0' })
+      await transport.start()
+      mockServerInstance.getPort = () => ({ isOpen: false })
+      mockServerInstance.close.mockImplementation((cb: (err: Error | null) => void) =>
+        cb(new Error('Port is not open'))
+      )
+
+      await expect(transport.stop()).resolves.toBeUndefined()
+      await expect(transport.start()).resolves.toBeUndefined()
     })
 
     it('should handle stop() called multiple times', async () => {
