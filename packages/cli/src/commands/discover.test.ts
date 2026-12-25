@@ -542,17 +542,6 @@ describe('Discover Command', () => {
     })
   })
 
-  test('should pass on an error of the scan without saying that it is complete', async () => {
-    jest.spyOn(driverLoader, 'loadDriver').mockResolvedValue({ createDriver: jest.fn() })
-    jest.spyOn(scanner, 'scanForDevices').mockRejectedValue(new Error('Port access denied'))
-
-    await expect(discoverCommand({ port: '/dev/ttyUSB0', format: 'table' })).rejects.toThrow(
-      'Port access denied'
-    )
-
-    expect(consoleLogSpy).not.toHaveBeenCalledWith(expect.stringContaining('Discovery complete!'))
-  })
-
   describe('--id option (slave ID filtering)', () => {
     test('should show filtered IDs when --id is specified', async () => {
       jest.spyOn(scanner, 'scanForDevices').mockResolvedValue(mockDevices)
@@ -1075,6 +1064,17 @@ describe('Discover Command', () => {
       // Verify even parity is displayed as 'E' in verbose output
       expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('2@19200,E,8,1'))
     })
+  })
+
+  test('should pass on an error of the scan without saying that it is complete', async () => {
+    jest.spyOn(driverLoader, 'loadDriver').mockResolvedValue({ createDriver: jest.fn() })
+    jest.spyOn(scanner, 'scanForDevices').mockRejectedValue(new Error('Port access denied'))
+
+    await expect(discoverCommand({ port: '/dev/ttyUSB0', format: 'table' })).rejects.toThrow(
+      'Port access denied'
+    )
+
+    expect(consoleLogSpy).not.toHaveBeenCalledWith(expect.stringContaining('Discovery complete!'))
   })
 
   describe('no devices found', () => {
