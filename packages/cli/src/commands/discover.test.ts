@@ -507,6 +507,18 @@ describe('Discover Command', () => {
     })
   })
 
+  // `--id ,` scanned 0 combinations and ended with "Found 0 device(s)"
+  test.each([{ id: ',' }, { parity: ' , ' }, { baudRate: ',,' }])(
+    'should fail without a scan for a list that has no value: %j',
+    async (options) => {
+      await expect(
+        discoverCommand({ port: '/dev/ttyUSB0', format: 'table', ...options })
+      ).rejects.toThrow('no value in')
+
+      expect(scanner.scanForDevices).not.toHaveBeenCalled()
+    }
+  )
+
   describe('--id option (slave ID filtering)', () => {
     test('should show filtered IDs when --id is specified', async () => {
       jest.spyOn(scanner, 'scanForDevices').mockResolvedValue(mockDevices)

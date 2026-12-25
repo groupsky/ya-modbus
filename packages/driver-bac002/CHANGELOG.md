@@ -3,6 +3,26 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.2.28](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-bac002@0.2.27...@ya-modbus/driver-bac002@0.2.28) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-bac002
+
+## [0.2.27](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-bac002@0.2.26...@ya-modbus/driver-bac002@0.2.27) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-bac002
+
+## [0.2.26](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-bac002@0.2.25...@ya-modbus/driver-bac002@0.2.26) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-bac002
+
+## [0.2.25](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-bac002@0.2.24...@ya-modbus/driver-bac002@0.2.25) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-bac002
+
+## [0.2.24](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-bac002@0.2.23...@ya-modbus/driver-bac002@0.2.24) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/driver-bac002
+
 ## [0.2.23](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/driver-bac002@0.2.22...@ya-modbus/driver-bac002@0.2.23) (2026-12-25)
 
 **Note:** Version bump only for package @ya-modbus/driver-bac002

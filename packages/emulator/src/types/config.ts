@@ -9,7 +9,7 @@ export interface EmulatorConfig {
   port?: number | string
   /** Host address for TCP transport */
   host?: string
-  /** Maximum number of connections (TCP) */
+  /** Maximum number of connections at the same time (TCP) - default: no limit */
   maxConnections?: number
   /** Baud rate for RTU transport */
   baudRate?: number

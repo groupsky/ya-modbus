@@ -3,6 +3,24 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.22.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.16...@ya-modbus/cli@0.22.0) (2026-12-25)
+
+### Features
+
+* **cli:** show the loaded driver with --verbose ([#965](https://github.com/groupsky/ya-modbus/issues/965)) ([3c2f0bf](https://github.com/groupsky/ya-modbus/commit/3c2f0bf2821e2192e9a3eb8e50bc8c9fa39e964b)), closes [#42](https://github.com/groupsky/ya-modbus/issues/42)
+
+## [0.21.16](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.15...@ya-modbus/cli@0.21.16) (2026-12-25)
+
+### Bug Fixes
+
+* **cli:** treat empty parts in --id, --baud-rate and --parity the same way ([#960](https://github.com/groupsky/ya-modbus/issues/960)) ([7bb2b86](https://github.com/groupsky/ya-modbus/commit/7bb2b860c6ccbfd1e08761b918b3e9480e9bf848)), closes [#334](https://github.com/groupsky/ya-modbus/issues/334)
+
+## [0.21.15](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.14...@ya-modbus/cli@0.21.15) (2026-12-25)
+
+### Bug Fixes
+
+* **cli:** reject an unknown --format instead of printing a table ([#959](https://github.com/groupsky/ya-modbus/issues/959)) ([e996c73](https://github.com/groupsky/ya-modbus/commit/e996c736d2098353c8a93e8fe4ffdf8ddaad7300)), closes [#948](https://github.com/groupsky/ya-modbus/issues/948)
+
 ## [0.21.14](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.21.13...@ya-modbus/cli@0.21.14) (2026-12-25)
 
 ### Bug Fixes
