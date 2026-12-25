@@ -839,6 +839,61 @@ describe('Write Command', () => {
     expect(process.exitCode).toBeUndefined()
   })
 
+  // The clock runs on between the write and the read back (#967)
+  test.each([
+    { written: '2026-12-25T10:00:00', readBack: '2026-12-25T10:00:00', ok: true },
+    { written: '2026-12-25T10:00:00', readBack: '2026-12-25T10:00:01', ok: true },
+    { written: '2026-12-25T10:00:00', readBack: '2026-12-25T10:00:05', ok: true },
+    { written: '2026-12-31T23:59:59', readBack: '2027-01-01T00:00:01', ok: true },
+    { written: '2026-12-25T10:00:00Z', readBack: '2026-12-25T12:00:01+02:00', ok: true },
+    { written: '2026-12-25T10:00:00', readBack: '2026-12-25T09:59:59', ok: false },
+    { written: '2026-12-25T10:00:00', readBack: '2026-12-25T10:00:06', ok: false },
+    { written: '2026-12-25T10:00:00', readBack: '2026-12-26T10:00:00', ok: false },
+    // Local time and a time with an offset cannot be compared
+    { written: '2026-12-25T10:00:00', readBack: '2026-12-25T10:00:01Z', ok: false },
+    { written: '2026-12-25T10:00:00', readBack: '2026-45-25T10:00:01', ok: false },
+    { written: '2026-12-25T10:00:00', readBack: 'unknown', ok: false },
+    { written: '2026-12-25T10:00:00', readBack: null, ok: false },
+  ])(
+    'should verify a clock set to $written and read back as $readBack: $ok',
+    async ({ written, readBack, ok }) => {
+      mockDriver.dataPoints = [{ id: 'clock', type: 'timestamp', access: 'rw' }]
+      mockDriver.writeDataPoint.mockResolvedValue(undefined)
+      mockDriver.readDataPoint.mockResolvedValue(readBack)
+
+      await writeCommand({
+        port: '/dev/ttyUSB0',
+        slaveId: 1,
+        dataPoint: 'clock',
+        value: written,
+        yes: true,
+        verify: true,
+      })
+
+      expect(process.exitCode).toBe(ok ? undefined : 1)
+      expect(consoleLogSpy.mock.calls.join().includes('Verification: OK')).toBe(ok)
+      expect(consoleErrorSpy.mock.calls.join().includes('MISMATCH')).toBe(!ok)
+    }
+  )
+
+  test('should not accept a later time for a data point that is not a timestamp', async () => {
+    mockDriver.dataPoints = [{ id: 'label', type: 'string', access: 'rw' }]
+    mockDriver.writeDataPoint.mockResolvedValue(undefined)
+    mockDriver.readDataPoint.mockResolvedValue('2026-12-25T10:00:01')
+
+    await writeCommand({
+      port: '/dev/ttyUSB0',
+      slaveId: 1,
+      dataPoint: 'label',
+      value: '2026-12-25T10:00:00',
+      yes: true,
+      verify: true,
+    })
+
+    expect(consoleErrorSpy).toHaveBeenCalledWith(expect.stringContaining('MISMATCH'))
+    expect(process.exitCode).toBe(1)
+  })
+
   test('should handle write-only data point in confirmation flow (no current value)', async () => {
     mockDriver.dataPoints = [
       {
