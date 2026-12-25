@@ -787,6 +787,9 @@ teardown() {
   assert_output_json '[.[] | .slaveId] | unique | sort == [1, 2]'
 }
 
+# The filter tests below that scan the bus use --id 1: slave IDs without a device do not answer, so a scan of all 247 IDs
+# waits for a timeout on each of them.
+
 @test "discover with --parity filter accepts single value" {
   run start_test_emulator "fixtures/emulators/port1-single-device.json"
   assert_success
@@ -796,6 +799,7 @@ teardown() {
     --port /tmp/ttyV1 \
     --driver @ya-modbus/driver-ex9em \
     --parity even \
+    --id 1 \
     --strategy quick \
     --max-devices 5 \
     --silent \
@@ -816,6 +820,7 @@ teardown() {
     --driver @ya-modbus/driver-ex9em \
     --parity even \
     --parity none \
+    --id 1 \
     --strategy quick \
     --max-devices 5 \
     --silent \
@@ -835,6 +840,7 @@ teardown() {
     --port /tmp/ttyV1 \
     --driver @ya-modbus/driver-ex9em \
     --parity "none,even" \
+    --id 1 \
     --strategy quick \
     --max-devices 5 \
     --silent \
@@ -854,6 +860,7 @@ teardown() {
     --port /tmp/ttyV1 \
     --driver @ya-modbus/driver-ex9em \
     --baud-rate 9600 \
+    --id 1 \
     --strategy quick \
     --max-devices 5 \
     --silent \
@@ -874,6 +881,7 @@ teardown() {
     --driver @ya-modbus/driver-ex9em \
     --baud-rate 9600 \
     --baud-rate 19200 \
+    --id 1 \
     --strategy quick \
     --max-devices 5 \
     --silent \
@@ -893,6 +901,7 @@ teardown() {
     --port /tmp/ttyV1 \
     --driver @ya-modbus/driver-ex9em \
     --baud-rate "9600,19200" \
+    --id 1 \
     --strategy quick \
     --max-devices 5 \
     --silent \
@@ -912,6 +921,7 @@ teardown() {
     --port /tmp/ttyV1 \
     --driver @ya-modbus/driver-ex9em \
     --baud-rate "4800-19200" \
+    --id 1 \
     --strategy quick \
     --max-devices 5 \
     --silent \
