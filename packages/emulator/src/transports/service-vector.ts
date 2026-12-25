@@ -15,8 +15,12 @@ import {
   buildCoilWriteRequest,
   validateWriteResponse,
   ModbusExceptionError,
+  ILLEGAL_FUNCTION,
+  READ_DEVICE_IDENTIFICATION,
   GATEWAY_TARGET_DEVICE_FAILED,
 } from '../utils/modbus-protocol-helpers.js'
+
+import type { IdentifyHandler } from './base.js'
 
 export type RequestHandler = (slaveId: number, request: Buffer) => Promise<Buffer>
 
@@ -28,6 +32,14 @@ export interface ServiceVectorOptions {
    * so the client runs into its timeout. Default: 'exception'.
    */
   unknownSlave?: 'exception' | 'silence'
+  /** Gives the handler of Read Device Identification. Without it the answer is exception 0x01. */
+  getIdentifyHandler?: () => IdentifyHandler | undefined
+}
+
+/** modbus-serial also calls this function, but does not type it */
+export interface ServiceVector extends IServiceVector {
+  /** Returns the object texts of a device by their object ID */
+  readDeviceIdentification: (unitID: number) => Promise<Record<number, string>>
 }
 
 /**
@@ -42,7 +54,7 @@ export interface ServiceVectorOptions {
 export function createServiceVector(
   getRequestHandler: () => RequestHandler | undefined,
   options: ServiceVectorOptions = {}
-): IServiceVector {
+): ServiceVector {
   const requireRequestHandler = (): RequestHandler => {
     const requestHandler = getRequestHandler()
     if (!requestHandler) {
@@ -99,6 +111,15 @@ export function createServiceVector(
     validateWriteResponse(response, { unitID, functionCode })
   }
 
+  const handleIdentify = async (unitID: number): Promise<Record<number, string>> => {
+    const identifyHandler = options.getIdentifyHandler?.()
+    if (!identifyHandler) {
+      throw new ModbusExceptionError(READ_DEVICE_IDENTIFICATION, ILLEGAL_FUNCTION)
+    }
+    const { vendorName, productCode, revision, modelName } = await identifyHandler(unitID)
+    return { 0: vendorName, 1: productCode, 2: revision, ...(modelName && { 5: modelName }) }
+  }
+
   // The emulator answers exception 0x0B only for a slave ID that has no device
   const isSilenced = (err: unknown): boolean =>
     options.unknownSlave === 'silence' &&
@@ -121,13 +142,13 @@ export function createServiceVector(
       })
   }
 
-  // Returns the result of a write to modbus-serial
-  const replyToWrite = (result: Promise<void>): Promise<void> =>
+  // Returns the result of a write or of an identification to modbus-serial
+  const replyWithPromise = <T>(result: Promise<T>): Promise<T> =>
     result.catch((err: unknown) => {
       if (isSilenced(err)) {
         // modbus-serial sends a response only when the promise settles. A new promise for
         // every call, because the handlers that modbus-serial attaches to it pile up.
-        return new Promise<void>(() => undefined)
+        return new Promise<T>(() => undefined)
       }
       throw err
     })
@@ -174,9 +195,9 @@ export function createServiceVector(
       replyToRead(handleRegisterRead(unitID, 0x04, addr, length), cb, [])
     },
     setRegister: (addr: number, value: number, unitID: number) =>
-      replyToWrite(handleRegisterWrite(unitID, 0x06, addr, [value])),
+      replyWithPromise(handleRegisterWrite(unitID, 0x06, addr, [value])),
     setRegisterArray: (addr: number, values: number[], unitID: number) =>
-      replyToWrite(handleRegisterWrite(unitID, 0x10, addr, values)),
+      replyWithPromise(handleRegisterWrite(unitID, 0x10, addr, values)),
     getCoil: (addr: number, unitID: number, cb: (err: Error | null, value: boolean) => void) => {
       replyToRead(handleCoilRead(unitID, 0x01, addr, 1), cb, false)
     },
@@ -188,6 +209,7 @@ export function createServiceVector(
       replyToRead(handleCoilRead(unitID, 0x02, addr, 1), cb, false)
     },
     setCoil: (addr: number, value: boolean, unitID: number) =>
-      replyToWrite(handleCoilWrite(unitID, 0x05, addr, value)),
+      replyWithPromise(handleCoilWrite(unitID, 0x05, addr, value)),
+    readDeviceIdentification: (unitID: number) => replyWithPromise(handleIdentify(unitID)),
   }
 }

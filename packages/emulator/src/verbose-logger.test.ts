@@ -24,6 +24,12 @@ describe('VerboseLogger', () => {
       expect(consoleLogSpy).not.toHaveBeenCalled()
     })
 
+    test('does not log an identification when disabled', () => {
+      new VerboseLogger(false).logIdentify(1)
+
+      expect(consoleLogSpy).not.toHaveBeenCalled()
+    })
+
     test('does not log write operations when disabled', () => {
       const logger = new VerboseLogger(false)
 

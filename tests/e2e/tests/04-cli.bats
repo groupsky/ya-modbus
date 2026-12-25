@@ -402,6 +402,30 @@ teardown() {
   assert_output_contains "Slave ID 2 @ 9600,"
 }
 
+@test "discover finds only the slave ID that has a device, with its identification" {
+  run start_test_emulator "fixtures/emulators/port1-identified-device.json" "--verbose"
+  assert_success
+  EMULATOR_PID="$output"
+
+  # Slave IDs 1 and 3 have no device, so nothing answers them
+  run node "$CLI_BIN" discover \
+    --port /tmp/ttyV1 \
+    --driver @ya-modbus/driver-ex9em \
+    --id 1-3 \
+    --baud-rate 9600 \
+    --parity even \
+    --timeout 500 \
+    --max-devices 0 \
+    --silent \
+    --format json
+
+  assert_success
+  assert_output_json 'length == 1 and .[0].slaveId == 2'
+  assert_output_json '.[0].identification | .vendorName == "Example" and .productCode == "EX-1"'
+  assert_output_json '.[0].identification | .revision == "1.0" and .modelName == "Example 1"'
+  assert_emulator_log_contains "$EMULATOR_PID" "\[VERBOSE\] IDENTIFY slave=2"
+}
+
 @test "discover outputs JSON format" {
   run start_test_emulator "fixtures/emulators/port1-single-device.json"
   assert_success
