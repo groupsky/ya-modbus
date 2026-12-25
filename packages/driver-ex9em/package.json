@@ -1,6 +1,6 @@
 {
   "name": "@ya-modbus/driver-ex9em",
-  "version": "0.6.52",
+  "version": "0.6.53",
   "description": "NOARK Ex9EM Energy Meter driver for ya-modbus",
   "keywords": [
     "modbus",
@@ -46,7 +46,7 @@
     "typecheck": "../../node_modules/.bin/tsc --noEmit"
   },
   "dependencies": {
-    "@ya-modbus/driver-sdk": "^0.8.8",
+    "@ya-modbus/driver-sdk": "^0.8.9",
     "@ya-modbus/driver-types": "^0.10.3"
   },
   "devDependencies": {
