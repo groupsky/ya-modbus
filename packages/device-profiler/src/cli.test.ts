@@ -70,14 +70,14 @@ describe('runProfileScan', () => {
     /** Scan 4 batches of registers; each read takes 20 seconds of the fake clock */
     async function scan(format: 'table' | 'json' | 'yaml', batchSize = 1): Promise<string[]> {
       const mockTransport = {
-        readHoldingRegisters: jest.fn((_address: number, count: number) => {
-          jest.advanceTimersByTime(20_000)
-          return Promise.resolve(Buffer.alloc(count * 2))
-        }),
+        readHoldingRegisters: jest.fn(
+          (_address: number, count: number) =>
+            new Promise((resolve) => setTimeout(() => resolve(Buffer.alloc(count * 2)), 20_000))
+        ),
         close: jest.fn().mockResolvedValue(undefined),
       } as unknown as Transport
 
-      await runProfileScan({
+      const scanned = runProfileScan({
         transport: mockTransport,
         type: RegisterType.Holding,
         startAddress: 0,
@@ -85,6 +85,8 @@ describe('runProfileScan', () => {
         batchSize,
         format,
       })
+      await jest.runAllTimersAsync()
+      await scanned
 
       return mockWrite.mock.calls.map(([text]) => String(text))
     }
