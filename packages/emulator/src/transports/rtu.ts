@@ -23,6 +23,21 @@ export interface RtuTransportConfig {
 const OPEN_TIMEOUT_MS = 10000
 
 /**
+ * Close a server. A port that is closed already counts as closed: serialport closes the port by
+ * itself when the adapter is unplugged, and it also gives the port up when closing it fails.
+ * ServerSerial.close() would fail with 'Port is not open' then, on every call.
+ */
+function closePort(server: ServerSerial): Promise<void> {
+  const { getPort } = server as unknown as { getPort?: () => { isOpen: boolean } }
+  if (getPort?.call(server).isOpen === false) {
+    return Promise.resolve()
+  }
+  return new Promise<void>((resolve, reject) => {
+    server.close((err) => (err ? reject(err) : resolve()))
+  })
+}
+
+/**
  * Close a server whose start() was cancelled by stop().
  *
  * A serial port that is still opening cannot be closed. So the server is closed once its port
@@ -38,24 +53,19 @@ function closeWhenOpened(server: ServerSerial, opened: Promise<boolean>): Promis
       resolve()
     }, OPEN_TIMEOUT_MS)
 
-    void opened.then((isOpen) => {
-      clearTimeout(timeout)
-      if (isOpen) {
-        server.close((err) => {
-          if (err && timedOut) {
-            // stop() has resolved already, so nothing else reports that the port stays open
-            console.error('RTU transport error:', err)
-          }
-          if (err) {
-            reject(err)
-          } else {
-            resolve()
-          }
-        })
-      } else {
-        resolve()
-      }
-    })
+    opened
+      .then((isOpen) => {
+        clearTimeout(timeout)
+        return isOpen ? closePort(server) : undefined
+      })
+      .catch((err: unknown) => {
+        if (timedOut) {
+          // stop() has resolved already, so nothing else reports that the port stays open
+          console.error('RTU transport error:', err)
+        }
+        throw err
+      })
+      .then(resolve, reject)
   })
 }
 
@@ -179,9 +189,7 @@ export class RtuTransport extends BaseTransport {
 
   private async closeServer(server: ServerSerial): Promise<void> {
     if (this.started) {
-      await new Promise<void>((resolve, reject) => {
-        server.close((err) => (err ? reject(err) : resolve()))
-      })
+      await closePort(server)
     } else {
       // If initialization is pending, reject it (issue #297)
       this.initReject?.(new Error('Transport stopped during initialization'))

@@ -941,6 +941,19 @@ describe('RtuTransport', () => {
       await expect(transport.stop()).resolves.not.toThrow()
     })
 
+    it('should stop when the port is closed already, and start again', async () => {
+      // serialport closes the port by itself when the adapter is unplugged
+      transport = new RtuTransport({ port: '/dev/ttyUSB0' })
+      await transport.start()
+      mockServerInstance.getPort = () => ({ isOpen: false })
+      mockServerInstance.close.mockImplementation((cb: (err: Error | null) => void) =>
+        cb(new Error('Port is not open'))
+      )
+
+      await expect(transport.stop()).resolves.toBeUndefined()
+      await expect(transport.start()).resolves.toBeUndefined()
+    })
+
     it('should handle stop() called multiple times', async () => {
       transport = new RtuTransport({ port: '/dev/ttyUSB0' })
       await transport.start()
