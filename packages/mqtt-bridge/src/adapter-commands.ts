@@ -1,6 +1,7 @@
 import type { SerialPortInfo } from '@ya-modbus/transport'
 import { z } from 'zod'
 
+import { toError } from './to-error.js'
 import type { AdapterProbeResult, AdapterSelector, Logger, MqttMessage } from './types.js'
 
 // No control characters: the name is written to the log
@@ -73,7 +74,7 @@ async function handleCommand<Command>(
     command = parse(message.payload)
     result = await run(command)
   } catch (error) {
-    result = { error: (error as Error).message }
+    result = { error: toError(error).message }
   }
   const { error } = result
   if (error !== undefined) logger.warn(`Adapter command for device ${deviceId} failed: ${error}`)

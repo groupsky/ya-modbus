@@ -16,6 +16,7 @@ import { DriverLoader } from './driver-loader.js'
 import { closeMqttClient } from './mqtt-close.js'
 import { DEFAULT_MAX_RETRIES, PollingScheduler } from './polling-scheduler.js'
 import { PublishFilter } from './publish-filter.js'
+import { toError } from './to-error.js'
 import type {
   MqttBridgeConfig,
   MqttBridge,
@@ -207,7 +208,7 @@ export function createBridge(
           save()
         })
         .then(() => undefined)
-        .catch((error: Error) => error)
+        .catch(toError)
       // Also when it failed: the device may be back on its old adapter. Not for a removed device.
       if (deviceReconnect.getDevice(deviceId) === device) {
         publishFilter.forget(deviceId)

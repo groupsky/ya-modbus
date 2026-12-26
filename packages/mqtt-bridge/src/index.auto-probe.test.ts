@@ -329,10 +329,30 @@ describe('port.probe', () => {
     await bridge.addDevice(meter(true))
     await jest.advanceTimersByTimeAsync(HOUR)
 
+    // Also not with a new adapter: the one that is gone can have given a good answer
+    plugged(second, third)
+    await jest.advanceTimersByTimeAsync(HOUR)
+
     expect(opened).toEqual(['/dev/ttyUSB0', '/dev/ttyUSB1'])
     expect(results()).toMatchObject([
       { ok: false, automatic: true, error: expect.stringContaining('/dev/ttyUSB0') },
     ])
+  })
+
+  test('selects nothing when an adapter that came later is unplugged during the probe', async () => {
+    answering = ['/dev/ttyUSB0']
+    // The probe finds one more adapter than the search before it
+    jest.mocked(listSerialPorts).mockResolvedValueOnce([first, second])
+    plugged(first, second, third)
+    onOpen = (path) => {
+      if (path === '/dev/ttyUSB1') plugged(first, second)
+    }
+
+    await bridge.addDevice(meter(true))
+    await jest.advanceTimersByTimeAsync(HOUR)
+
+    expect(opened).toEqual(['/dev/ttyUSB0', '/dev/ttyUSB1'])
+    expect(results()).toMatchObject([{ ok: false, error: expect.stringContaining('/dev/ttyUSB2') }])
   })
 
   test('opens no port when an adapter is unplugged while the probe waits for another one', async () => {
@@ -366,8 +386,47 @@ describe('port.probe', () => {
     expect(bridge.getDevice('meter1')?.state).toBe('error')
   })
 
+  // The two devices have the same USB identity, but not the same connection
+  test('leaves a device alone that works while another one finds several adapters', async () => {
+    answering = ['/dev/ttyUSB0', '/dev/ttyUSB1']
+    plugged(first)
+    await bridge.addDevice(meter(true))
+    await jest.advanceTimersByTimeAsync(5000)
+    expect(bridge.getDevice('meter1')?.state).toBe('connected')
+
+    plugged(first, second)
+    const other = meter(false, 'meter2')
+    await bridge.addDevice({ ...other, connection: { ...other.connection, baudRate: 4800 } })
+    await jest.advanceTimersByTimeAsync(HOUR)
+
+    expect(opened).toEqual(['/dev/ttyUSB0'])
+    expect(results()).toEqual([])
+    await expect(bridge.probeDeviceAdapter('meter1')).rejects.toThrow('is open')
+  })
+
+  test('does not open the adapter that another device found', async () => {
+    answering = ['/dev/ttyUSB1']
+    await bridge.addDevice(meter(true))
+    await bridge.addDevice(meter(true, 'meter2'))
+    await jest.advanceTimersByTimeAsync(HOUR)
+
+    expect(opened).toEqual(['/dev/ttyUSB0', '/dev/ttyUSB1', '/dev/ttyUSB1', '/dev/ttyUSB0'])
+    expect(results()).toMatchObject([
+      { deviceId: 'meter1', ok: true, selected: second },
+      {
+        deviceId: 'meter2',
+        ok: false,
+        probed: [{ ok: false }, { ok: false, error: 'It belongs to device meter1' }],
+      },
+    ])
+  })
+
   // A driver from somebody else can throw anything
-  test('a driver that throws a text gives no good answer', async () => {
+  test.each([
+    ['a text', 'refused', 'refused'],
+    ['nothing', undefined, 'undefined'],
+    ['an object without a text', Object.create(null), '[Object: null prototype] {}'],
+  ])('a driver that throws %s gives no good answer', async (_name, thrown, error) => {
     const module = await loadDriver({ driverPackage: 'test' })
     jest.mocked(loadDriver).mockResolvedValue({
       ...module,
@@ -375,7 +434,7 @@ describe('port.probe', () => {
         const driver = await module.createDriver(options)
         return {
           ...driver,
-          readDataPoints: jest.fn<DeviceDriver['readDataPoints']>().mockRejectedValue('refused'),
+          readDataPoints: jest.fn<DeviceDriver['readDataPoints']>().mockRejectedValue(thrown),
         }
       },
     })
@@ -383,26 +442,32 @@ describe('port.probe', () => {
     await bridge.addDevice(meter(true))
     await jest.advanceTimersByTimeAsync(HOUR)
 
-    expect(results()).toMatchObject([
-      { ok: false, probed: [{ error: 'refused' }, { error: 'refused' }] },
-    ])
+    expect(results()).toMatchObject([{ ok: false, probed: [{ error }, { error }] }])
   })
 
-  test('publishes the text that a driver throws when it cannot load for the adapter', async () => {
-    answering = ['/dev/ttyUSB1']
-    const module = await loadDriver({ driverPackage: 'test' })
-    jest
-      .mocked(loadDriver)
-      .mockResolvedValueOnce(module)
-      .mockResolvedValueOnce(module)
-      .mockResolvedValueOnce(module)
-      .mockRejectedValueOnce('broken driver')
+  test.each([true, false])(
+    'publishes the text that a driver throws when it cannot load (automatic: %s)',
+    async (automatic) => {
+      answering = ['/dev/ttyUSB1']
+      const module = await loadDriver({ driverPackage: 'test' })
+      jest
+        .mocked(loadDriver)
+        .mockResolvedValueOnce(module)
+        .mockResolvedValueOnce(module)
+        .mockResolvedValueOnce(module)
+        .mockRejectedValueOnce(undefined)
 
-    await bridge.addDevice(meter(true))
-    await jest.advanceTimersByTimeAsync(HOUR)
+      await bridge.addDevice(meter(automatic))
+      if (!automatic) {
+        const packet = { qos: 0, retain: false }
+        client.emit('message', 'modbus/meter1/adapter/probe', Buffer.from('{"probe":true}'), packet)
+      }
+      await jest.advanceTimersByTimeAsync(HOUR)
 
-    expect(results()).toMatchObject([{ ok: false, error: 'broken driver' }])
-  })
+      expect(results()).toMatchObject([{ ok: false, error: 'undefined' }])
+      expect(bridge.getDevice('meter1')?.state).toBe('error')
+    }
+  )
 
   test('publishes no result for a device that is removed meanwhile', async () => {
     const module = await loadDriver({ driverPackage: 'test' })

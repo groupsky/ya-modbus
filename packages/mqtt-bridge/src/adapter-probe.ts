@@ -13,6 +13,7 @@ import {
 
 import { identifyAdapter, withSelected, type AdapterChange } from './adapter-selection.js'
 import { polledPoints } from './polled-points.js'
+import { toError } from './to-error.js'
 import type {
   AdapterProbeResult,
   DeviceConfig,
@@ -113,8 +114,8 @@ interface AdapterProbeOptions<Device extends { config: DeviceConfig }> {
  *
  * An adapter is not free when another device uses it, or names it in its config.
  *
- * With `expected`, it selects nothing when one of these adapters is unplugged: that one can be the
- * right one.
+ * With `expected`, it rejects when one of these adapters, or one that it tries, is unplugged: that
+ * one can be the right one.
  *
  * @returns Function that rejects when the device cannot be probed now, or when the adapter that was
  *   found cannot be selected
@@ -190,10 +191,9 @@ export function createAdapterProbe<Device extends { config: DeviceConfig }>({
     return selected
   }
 
-  const checkExpected = async (expected: readonly SerialPortInfo[]): Promise<void> => {
-    if (expected.length === 0) return
+  const checkPlugged = async (needed: readonly SerialPortInfo[]): Promise<void> => {
     const ports = await listPorts()
-    const missing = expected.find((adapter) => !ports.some((port) => isSameListing(port, adapter)))
+    const missing = needed.find((adapter) => !ports.some((port) => isSameListing(port, adapter)))
     if (missing) {
       throw new Error(
         `The adapter ${missing.path} was unplugged or got another path while the bridge looked ` +
@@ -220,7 +220,7 @@ export function createAdapterProbe<Device extends { config: DeviceConfig }>({
     }
   }
 
-  return (deviceId, expected = []) => {
+  return (deviceId, expected) => {
     if (isChanging(deviceId)) {
       return Promise.reject(new Error(`The adapter of device ${deviceId} is changing`))
     }
@@ -229,20 +229,20 @@ export function createAdapterProbe<Device extends { config: DeviceConfig }>({
       const candidates = matchSerialPorts(await listPorts(), port.usb)
       if (candidates.length === 0) throw new Error('No adapter fits the config')
 
+      const needed = expected && [...expected, ...candidates]
       const probed: ProbedAdapter[] = []
       for (const adapter of candidates) {
-        await checkExpected(expected)
+        if (needed) await checkPlugged(needed)
         const error = await withoutWrites(() => readOn(device, port, adapter)).then(
           () => undefined,
-          // A driver can throw anything
-          (reason: unknown) => (reason instanceof Error ? reason.message : String(reason))
+          (reason: unknown) => toError(reason).message
         )
         checkDevice(device)
         logger.info(`Looked for device ${deviceId} on ${adapter.path}: ${error ?? 'good answer'}`)
         probed.push({ adapter, ok: error === undefined, ...(error !== undefined && { error }) })
       }
 
-      await checkExpected(expected)
+      if (needed) await checkPlugged(needed)
       const good = probed.filter(({ ok }) => ok)
       const [found] = good
       if (!found || good.length > 1) return { selected: undefined, probed }

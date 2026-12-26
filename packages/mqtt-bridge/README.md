@@ -1043,8 +1043,8 @@ With `"probe": true` in `port`, the bridge does this by itself when several adap
 ```
 
 - The result comes on the same topic, with `"automatic": true` and without `command`.
-- The bridge tries the same adapters only once. It looks again when an adapter that it has not tried yet matches too, or after a restart of the bridge. When the device was off at that moment, send the command.
-- When one of the adapters is unplugged while the bridge looks, it selects nothing, because that one can be the right one. Plug it in and send the command.
+- The bridge tries the same adapters only once. It looks again when an adapter that it has not tried yet matches too, or after a restart of the bridge. When the device was off at that moment, send the command. An adapter that belonged to another device counts as tried too.
+- When one of the adapters is unplugged while the bridge looks, it selects nothing, because that one can be the right one. After that, or after another error, it does not look again by itself: plug the adapter in and send the command.
 - After several good answers, also to a command, it does not look again by itself, also when one of these adapters is unplugged. Select the adapter, or send the command.
 - It does not try the only adapter that is left of several, because the right one can be the missing one.
 - Set `stateDir`, so that the bridge keeps the adapter after a restart. Without it, it looks again at each start.

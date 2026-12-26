@@ -1,11 +1,14 @@
 import type { PortResolution, SerialPortInfo } from '@ya-modbus/transport'
 
+import { toError } from './to-error.js'
 import type { AdapterProbeResult, DeviceConfig, Logger } from './types.js'
 import { usbPortOf } from './usb-ports.js'
 
 /** Name of an adapter that stays the same when it is plugged in again */
 const nameOf = ({ path, serialNumber, locations }: SerialPortInfo): string =>
-  locations.length > 0 ? JSON.stringify([...locations].sort()) : (serialNumber ?? path)
+  locations.length > 0
+    ? JSON.stringify([...locations].sort().concat(serialNumber ?? []))
+    : (serialNumber ?? path)
 
 const wantsProbe = ({ connection }: DeviceConfig): boolean => {
   const port = usbPortOf(connection)
@@ -17,7 +20,7 @@ interface AutoProbeOptions<Device extends { config: DeviceConfig }> {
   getDevice: (deviceId: string) => Device | undefined
   /** True while the adapter of the device changes, or while a probe of it waits or runs */
   isChanging: (deviceId: string) => boolean
-  /** Selects nothing when one of the `expected` adapters is unplugged */
+  /** Rejects when one of the `expected` adapters is unplugged */
   probe: (deviceId: string, expected?: readonly SerialPortInfo[]) => Promise<AdapterProbeResult>
   /** Called with the result of each probe, or its error */
   onResult: (deviceId: string, result: AdapterProbeResult | Error) => void
@@ -29,7 +32,8 @@ interface AutoProbeOptions<Device extends { config: DeviceConfig }> {
  *
  * The same adapters are not tried again: only a match with an adapter that was not there before
  * starts another probe. After several good answers there is no other probe, also when one of these
- * adapters is unplugged: the one that is left can be the wrong one.
+ * adapters is unplugged: the one that is left can be the wrong one. After a probe that failed there
+ * is none either, because its good answers are not known.
  */
 export function createAutoProbe<Device extends { config: DeviceConfig }>({
   getDevice,
@@ -70,9 +74,10 @@ export function createAutoProbe<Device extends { config: DeviceConfig }>({
     device: Device,
     candidates: readonly SerialPortInfo[]
   ): Promise<void> => {
-    const result = await probeAndRemember(deviceId, candidates).catch((error: unknown) =>
-      error instanceof Error ? error : new Error(String(error))
-    )
+    const result = await probeAndRemember(deviceId, candidates).catch((error: unknown) => {
+      stateOf(device).stopped = true
+      return toError(error)
+    })
     // Not for a device that was removed during the probe
     if (getDevice(deviceId) === device) onResult(deviceId, result)
   }
@@ -86,8 +91,6 @@ export function createAutoProbe<Device extends { config: DeviceConfig }>({
     const state = stateOf(device)
     const names = resolution.candidates.map(nameOf)
     if (state.stopped || names.every((name) => state.tried.has(name))) return
-    // Before the probe, so that a probe that fails is not repeated either
-    for (const name of names) state.tried.add(name)
 
     logger.info(
       `Several adapters match device ${deviceId}, the bridge looks for the one that answers`
