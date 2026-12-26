@@ -95,7 +95,6 @@ describe('Bridge that is started again after a stop', () => {
       const topics: string[] = []
       broker.broker.on('publish', ({ topic }) => topics.push(topic))
       await bridge.start()
-      // On the same connection, so its first poll waits for the old write
       const data = waitForPublish(broker, 'modbus/new/data', 2000)
       await bridge.addDevice(device('new'))
       endWrite()

@@ -122,12 +122,19 @@ describe('PollingScheduler writeDevice', () => {
     scheduler.stop()
     scheduler.clear()
     scheduler.start()
-    endRead({ setpoint: 1 })
+    const newRead = jest.fn<DeviceDriver['readDataPoints']>().mockResolvedValue({ setpoint: 2 })
+    scheduler.scheduleDevice('new', config, { ...driver, readDataPoints: newRead })
     await jest.advanceTimersByTimeAsync(INTERVAL * 2)
+    // On the same connection, where a late reply to the old read could still come
+    expect(newRead).not.toHaveBeenCalled()
 
-    expect(onData).not.toHaveBeenCalled()
-    // It would count in the stats of a new device with the same ID
-    expect(onRead).not.toHaveBeenCalled()
+    endRead({ setpoint: 1 })
+    await jest.advanceTimersByTimeAsync(0)
+
+    expect(newRead).toHaveBeenCalledTimes(1)
+    expect(onData.mock.calls).toEqual([['new', { setpoint: 2 }, { readMs: 0 }]])
+    // The old read would count in the stats of a new device with the same ID
+    expect(onRead.mock.calls).toEqual([['new', 0, true]])
     expect(readDataPoints).toHaveBeenCalledTimes(1)
   })
 
