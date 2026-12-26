@@ -174,12 +174,7 @@ export async function runProfileScan(options: ProfileScanOptions): Promise<void>
       // The caller exits right after an error. Wait until the printed result reached a slow pipe.
       await new Promise<void>((resolve) => process.stdout.write('', () => resolve()))
       const { file, slaveId } = emulatorConfig
-      const count = await writeEmulatorConfig(file, results, slaveId)
-      const left = results.length - count
-      console.error(
-        `Wrote an emulator config with ${count} values to ${file}` +
-          (left > 0 ? `. ${left} could not be read and are left out: the emulator answers 0` : '')
-      )
+      console.error(await writeEmulatorConfig(file, results, slaveId))
     }
 
     // An error in one of the two outputs must not cost the other one

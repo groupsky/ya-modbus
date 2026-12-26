@@ -93,6 +93,10 @@ function handleReadBits(
     return createExceptionResponse(slaveId, functionCode, ILLEGAL_DATA_ADDRESS)
   }
 
+  if (device.refuses(functionCode === 0x01 ? 'coils' : 'discreteInputs', startAddress, quantity)) {
+    return createExceptionResponse(slaveId, functionCode, ILLEGAL_DATA_ADDRESS)
+  }
+
   const byteCount = Math.ceil(quantity / 8)
   const response = Buffer.alloc(3 + byteCount)
   response[0] = slaveId
@@ -131,6 +135,10 @@ function handleReadHoldingRegisters(
   const startAddress = request.readUInt16BE(2)
   const quantity = request.readUInt16BE(4)
 
+  if (device.refuses('holding', startAddress, quantity)) {
+    return createExceptionResponse(slaveId, 0x03, ILLEGAL_DATA_ADDRESS)
+  }
+
   const byteCount = quantity * 2
   const response = Buffer.alloc(3 + byteCount)
 
@@ -165,6 +173,10 @@ function handleReadInputRegisters(
   const slaveId = request[0]!
   const startAddress = request.readUInt16BE(2)
   const quantity = request.readUInt16BE(4)
+
+  if (device.refuses('input', startAddress, quantity)) {
+    return createExceptionResponse(slaveId, 0x04, ILLEGAL_DATA_ADDRESS)
+  }
 
   const byteCount = quantity * 2
   const response = Buffer.alloc(3 + byteCount)
@@ -203,6 +215,10 @@ function handleWriteSingleCoil(
     return createExceptionResponse(slaveId, 0x05, ILLEGAL_DATA_VALUE)
   }
 
+  if (device.refuses('coils', address, 1)) {
+    return createExceptionResponse(slaveId, 0x05, ILLEGAL_DATA_ADDRESS)
+  }
+
   device.setCoil(address, value === COIL_ON)
 
   verboseLogger?.logWrite(slaveId, 0x05, address, 1, [value === COIL_ON ? 1 : 0])
@@ -228,6 +244,10 @@ function handleWriteSingleRegister(
   const slaveId = request[0]!
   const address = request.readUInt16BE(2)
   const value = request.readUInt16BE(4)
+
+  if (device.refuses('holding', address, 1)) {
+    return createExceptionResponse(slaveId, 0x06, ILLEGAL_DATA_ADDRESS)
+  }
 
   device.setHoldingRegister(address, value)
 
@@ -268,6 +288,9 @@ function handleWriteMultipleCoils(
     return createExceptionResponse(slaveId, 0x0f, ILLEGAL_DATA_VALUE)
   }
   if (startAddress + quantity > COIL_ADDRESS_COUNT) {
+    return createExceptionResponse(slaveId, 0x0f, ILLEGAL_DATA_ADDRESS)
+  }
+  if (device.refuses('coils', startAddress, quantity)) {
     return createExceptionResponse(slaveId, 0x0f, ILLEGAL_DATA_ADDRESS)
   }
 
@@ -312,6 +335,10 @@ function handleWriteMultipleRegisters(
 
   if (request.length < 7 + byteCount) {
     return createExceptionResponse(slaveId, 0x10, ILLEGAL_DATA_VALUE)
+  }
+
+  if (device.refuses('holding', startAddress, quantity)) {
+    return createExceptionResponse(slaveId, 0x10, ILLEGAL_DATA_ADDRESS)
   }
 
   // Write registers

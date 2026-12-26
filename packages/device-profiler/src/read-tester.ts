@@ -3,7 +3,7 @@
  */
 
 import type { Transport } from '@ya-modbus/driver-types'
-import { classifyError, ErrorType } from '@ya-modbus/transport'
+import { classifyError, normalizeModbusError, ErrorType } from '@ya-modbus/transport'
 
 /**
  * Modbus register type
@@ -46,6 +46,8 @@ export interface ReadTestResult {
   error?: string
   /** Classified error type if failed */
   errorType?: ErrorType
+  /** Code of the Modbus exception if the device answered with one, for example 2 */
+  exceptionCode?: number
 }
 
 /**
@@ -81,12 +83,14 @@ export async function testRead(
   } catch (err) {
     const timing = now() - startTime
     const error = err instanceof Error ? err : new Error(String(err))
+    const { modbusCode } = normalizeModbusError(err)
 
     return {
       success: false,
       timing,
       error: error.message,
       errorType: classifyError(error),
+      ...(modbusCode !== undefined && { exceptionCode: modbusCode }),
     }
   }
 }

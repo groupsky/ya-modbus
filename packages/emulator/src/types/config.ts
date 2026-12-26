@@ -76,6 +76,11 @@ export interface DeviceConfig {
   identification?: DeviceIdentification
   /** Initial register values */
   registers?: RegisterStorage
+  /**
+   * Answer exception 0x02 (Illegal Data Address) to a read or write that touches an address that
+   * is not in `registers`, as many real devices do - default: false, the address reads as 0 or off
+   */
+  refuseUnknownAddresses?: boolean
   /** Timing behavior configuration */
   timing?: TimingBehavior
 }
