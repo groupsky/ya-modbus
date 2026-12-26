@@ -1,5 +1,6 @@
 import type { DriverLoader } from './driver-loader.js'
 import type { PollingScheduler } from './polling-scheduler.js'
+import { toError } from './to-error.js'
 import type { DeviceConfig, DeviceConnection, Logger } from './types.js'
 import { usbPortOf, type createKnownPorts } from './usb-ports.js'
 
@@ -17,8 +18,7 @@ export interface ReadyDevice {
   connection: DeviceConnection
 }
 
-const reasonOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
+const reasonOf = (error: unknown): string => toError(error).message
 
 /**
  * Moves a device to another connection while the bridge runs, with a new instance of its driver:

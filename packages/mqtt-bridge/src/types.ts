@@ -1,4 +1,4 @@
-import type { SerialPort, SerialPortInfo } from '@ya-modbus/transport'
+import type { SerialPortInfo, UsbSerialPort } from '@ya-modbus/transport'
 
 /**
  * Takes the log messages of the bridge. `console` is one. A method gets the text, and for some
@@ -170,6 +170,16 @@ export interface DeviceConfig {
   publish?: PublishConfig
 }
 
+/** A USB adapter, given by its USB identity */
+export interface UsbPortConfig extends UsbSerialPort {
+  /**
+   * When several adapters match, look for the device once on each free one, as with
+   * `probeDeviceAdapter()`, and select the only one with a good answer (default: false). The same
+   * adapters are not tried again until the bridge starts again.
+   */
+  probe?: boolean
+}
+
 /** How the bridge reaches a device: a serial port (RTU) or a TCP connection */
 export type DeviceConnection = RTUConnection | TCPConnection
 
@@ -182,11 +192,11 @@ export interface RTUConnection {
   type: 'rtu'
   /**
    * Path of the serial port, or the USB identity of the adapter:
-   * `{ usb: { vendorId, productId, serialNumber?, location? } }`. The bridge looks for the adapter
+   * `{ usb: { vendorId, productId, serialNumber?, location? }, probe? }`. The bridge looks for the adapter
    * each time it opens the port. When several adapters match, it opens none and publishes them on
    * `{topicPrefix}/{deviceId}/adapter`.
    */
-  port: SerialPort
+  port: string | UsbPortConfig
   baudRate?: number
   slaveId: number
   parity?: 'none' | 'even' | 'odd'

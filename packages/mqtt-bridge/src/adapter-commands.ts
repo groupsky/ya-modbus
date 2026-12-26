@@ -1,5 +1,7 @@
+import type { SerialPortInfo } from '@ya-modbus/transport'
 import { z } from 'zod'
 
+import { toError } from './to-error.js'
 import type { AdapterProbeResult, AdapterSelector, Logger, MqttMessage } from './types.js'
 
 // No control characters: the name is written to the log
@@ -72,7 +74,7 @@ async function handleCommand<Command>(
     command = parse(message.payload)
     result = await run(command)
   } catch (error) {
-    result = { error: (error as Error).message }
+    result = { error: toError(error).message }
   }
   const { error } = result
   if (error !== undefined) logger.warn(`Adapter command for device ${deviceId} failed: ${error}`)
@@ -93,19 +95,27 @@ export function handleAdapterCommand(
   })
 }
 
+/** Fields of the message about a probe. With an `error`, no adapter was selected. */
+export function describeProbe({ selected, probed }: AdapterProbeResult): {
+  error?: string
+  selected?: SerialPortInfo
+  probed: AdapterProbeResult['probed']
+} {
+  if (selected) return { selected, probed }
+  const good = probed.filter(({ ok }) => ok).map(({ adapter }) => adapter.path)
+  const error = good.length
+    ? `${good.length} adapters gave a good answer: ${good.join(', ')}. Select one of them`
+    : 'No adapter gave a good answer'
+  return { error, probed }
+}
+
 /** Handle a message on the topic `{deviceId}/adapter/probe`. Never rejects. */
 export function handleProbeCommand(
   deviceId: string,
   message: MqttMessage,
   options: CommandOptions & { probe: (deviceId: string) => Promise<AdapterProbeResult> }
 ): Promise<void> {
-  return handleCommand(deviceId, message, options, parseProbeCommand, async () => {
-    const { selected, probed } = await options.probe(deviceId)
-    if (selected) return { selected, probed }
-    const good = probed.filter(({ ok }) => ok).map(({ adapter }) => adapter.path)
-    const error = good.length
-      ? `${good.length} adapters gave a good answer: ${good.join(', ')}. Select one of them`
-      : 'No adapter gave a good answer'
-    return { error, probed }
-  })
+  return handleCommand(deviceId, message, options, parseProbeCommand, async () =>
+    describeProbe(await options.probe(deviceId))
+  )
 }

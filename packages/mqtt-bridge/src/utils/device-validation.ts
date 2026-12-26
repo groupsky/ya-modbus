@@ -1,7 +1,7 @@
-import type { SerialPort } from '@ya-modbus/transport'
 import { z } from 'zod'
 
 import { DRIVER_NAME_RULE, isValidDriverName } from '../driver-name.js'
+import type { UsbPortConfig } from '../types.js'
 
 /**
  * Longest duration a device config accepts: 24 hours. setTimeout runs delays above 2^31-1 ms
@@ -95,28 +95,31 @@ const usbLocationError = fieldError(
   'a name in /dev/serial/by-path, for example "pci-0000:00:14.0-usb-0:1.3:1.0-port0"'
 )
 
-const usbPortSchema = z.strictObject({
-  usb: z
-    .strictObject({
-      vendorId: usbIdSchema('USB vendor ID'),
-      productId: usbIdSchema('USB product ID'),
-      serialNumber: z.string(usbSerialNumberError).min(1, usbSerialNumberError).optional(),
-      location: z
-        .string(usbLocationError)
-        .regex(/^(?:\/dev\/serial\/by-path\/)?[^/]+$/, usbLocationError)
-        .optional(),
-    })
-    .transform(({ serialNumber, location, ...ids }) => ({
-      ...ids,
-      ...(serialNumber !== undefined ? { serialNumber } : {}),
-      ...(location !== undefined ? { location } : {}),
-    })),
-})
+const usbPortSchema = z
+  .strictObject({
+    usb: z
+      .strictObject({
+        vendorId: usbIdSchema('USB vendor ID'),
+        productId: usbIdSchema('USB product ID'),
+        serialNumber: z.string(usbSerialNumberError).min(1, usbSerialNumberError).optional(),
+        location: z
+          .string(usbLocationError)
+          .regex(/^(?:\/dev\/serial\/by-path\/)?[^/]+$/, usbLocationError)
+          .optional(),
+      })
+      .transform(({ serialNumber, location, ...ids }) => ({
+        ...ids,
+        ...(serialNumber !== undefined ? { serialNumber } : {}),
+        ...(location !== undefined ? { location } : {}),
+      })),
+    probe: z.boolean(fieldError('Probe', 'true or false')).optional(),
+  })
+  .transform(({ usb, probe }) => ({ usb, ...(probe !== undefined ? { probe } : {}) }))
 
 // Gives the messages of the fields, which z.union() would replace with one general message
 const usbObjectSchema = z
   .custom<object>((port) => typeof port === 'object' && port !== null && !Array.isArray(port))
-  .transform((port, ctx): SerialPort => {
+  .transform((port, ctx): string | UsbPortConfig => {
     const result = usbPortSchema.safeParse(port)
     if (result.success) return result.data
     for (const { message, path } of result.error.issues) {
