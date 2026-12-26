@@ -593,17 +593,21 @@ Error: Invalid configuration: mqtt.url: URL must start with mqtt://, mqtts://, w
 
 All topics start with `topicPrefix` (default: `modbus`).
 
-| Topic                                 | Direction                       | QoS              | Retained | Payload                                                                                                 |
-| ------------------------------------- | ------------------------------- | ---------------- | -------- | ------------------------------------------------------------------------------------------------------- |
-| `{topicPrefix}/bridge/status`         | bridge publishes and subscribes | 0 (last-will: 1) | yes      | `online` or `offline`, see [Bridge Status](#bridge-status)                                              |
-| `{topicPrefix}/{deviceId}/data`       | bridge publishes                | 0                | no       | JSON, see [Data Messages](#data-messages)                                                               |
-| `{topicPrefix}/{deviceId}/status`     | bridge publishes                | 0                | yes      | JSON, see [Device States](#device-states)                                                               |
-| `{topicPrefix}/{deviceId}/adapter`    | bridge publishes                | 0                | yes      | JSON, only with a USB identity in `port`, see [USB Identity of an Adapter](#usb-identity-of-an-adapter) |
-| `{topicPrefix}/{deviceId}/stats`      | bridge publishes                | 0                | no       | JSON, only with `statsInterval`, see [Device Stats](#device-stats)                                      |
-| `{topicPrefix}/{deviceId}/set`        | bridge subscribes               | 0 (subscription) | ignored  | JSON, see [Writing Data Points](#writing-data-points)                                                   |
-| `{topicPrefix}/{deviceId}/set/result` | bridge publishes                | 0                | no       | JSON, see [Writing Data Points](#writing-data-points)                                                   |
+| Topic                                     | Direction                       | QoS              | Retained | Payload                                                                                                             |
+| ----------------------------------------- | ------------------------------- | ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------- |
+| `{topicPrefix}/bridge/status`             | bridge publishes and subscribes | 0 (last-will: 1) | yes      | `online` or `offline`, see [Bridge Status](#bridge-status)                                                          |
+| `{topicPrefix}/{deviceId}/data`           | bridge publishes                | 0                | no       | JSON, see [Data Messages](#data-messages)                                                                           |
+| `{topicPrefix}/{deviceId}/status`         | bridge publishes                | 0                | yes      | JSON, see [Device States](#device-states)                                                                           |
+| `{topicPrefix}/{deviceId}/adapter`        | bridge publishes                | 0                | yes      | JSON, only with a USB identity in `port`, see [USB Identity of an Adapter](#usb-identity-of-an-adapter)             |
+| `{topicPrefix}/{deviceId}/adapter/set`    | bridge subscribes               | 0 (subscription) | ignored  | JSON, only with a USB identity in `port`, see [Selecting an Adapter at Run Time](#selecting-an-adapter-at-run-time) |
+| `{topicPrefix}/{deviceId}/adapter/result` | bridge publishes                | 0                | no       | JSON, only with a USB identity in `port`, see [Selecting an Adapter at Run Time](#selecting-an-adapter-at-run-time) |
+| `{topicPrefix}/{deviceId}/stats`          | bridge publishes                | 0                | no       | JSON, only with `statsInterval`, see [Device Stats](#device-stats)                                                  |
+| `{topicPrefix}/{deviceId}/set`            | bridge subscribes               | 0 (subscription) | ignored  | JSON, see [Writing Data Points](#writing-data-points)                                                               |
+| `{topicPrefix}/{deviceId}/set/result`     | bridge publishes                | 0                | no       | JSON, see [Writing Data Points](#writing-data-points)                                                               |
 
 The bridge uses no other topics.
+
+Anyone who can publish on the command topics `{topicPrefix}/{deviceId}/set` and `{topicPrefix}/{deviceId}/adapter/set` can write to devices with `allowWrites: true`, and can move a device with a USB identity to another adapter. Use the access rules (ACLs) of the broker, so that only the clients that need it can publish there.
 
 ## Data Messages
 
@@ -882,7 +886,35 @@ In a container, the bridge sees all serial ports of the host in `/sys`, also the
 
 #### Selecting an Adapter at Run Time
 
-A program that uses the bridge as a library can select one of the candidates while the bridge runs:
+You can select one of the candidates while the bridge runs. Publish a JSON object with exactly one of these keys on `{topicPrefix}/{deviceId}/adapter/set`, without retain:
+
+| Message                                                  | Meaning                                            |
+| -------------------------------------------------------- | -------------------------------------------------- |
+| `{ "location": "pci-0000:00:14.0-usb-0:1.4:1.0-port0" }` | The adapter with this location, as in `candidates` |
+| `{ "path": "/dev/ttyUSB1" }`                             | The adapter that has this path now                 |
+| `{ "reset": true }`                                      | Back to the adapter of the config                  |
+
+For example:
+
+```bash
+mosquitto_pub -t modbus/meter1/adapter/set -m '{"path":"/dev/ttyUSB1"}'
+```
+
+The bridge publishes the result on `{topicPrefix}/{deviceId}/adapter/result` (QoS 0, not retained). `command` is the message that was received. It is missing when the message is not valid.
+
+```json
+{
+  "deviceId": "meter1",
+  "timestamp": 1760000000000,
+  "ok": false,
+  "error": "No adapter that fits the config has the path /dev/ttyUSB7. These fit: /dev/ttyUSB0, /dev/ttyUSB1",
+  "command": { "path": "/dev/ttyUSB7" }
+}
+```
+
+The bridge ignores a retained command and logs a warning, because the broker sends it again at every start. A failed command is also logged.
+
+A program that uses the bridge as a library can call `setDeviceAdapter()`. It rejects where a command gives `"ok": false`:
 
 ```typescript
 await bridge.setDeviceAdapter('meter1', { location: 'pci-0000:00:14.0-usb-0:1.4:1.0-port0' })
@@ -895,7 +927,7 @@ await bridge.setDeviceAdapter('meter1', null)
 - The device must be added and enabled, and must have a USB identity in `connection.port`.
 - Only an adapter that is plugged in now and has the `vendorId`, the `productId` and the `serialNumber` of the config can be selected. A selected adapter replaces the `location` of the config.
 - The bridge remembers the `location` of the adapter, not its path. For an adapter without a location it remembers the serial number, when no other listed adapter has the same one. An adapter with neither cannot be selected. In a container, mount `/dev/serial/by-path`.
-- The device is loaded again on the new adapter. When that fails, when the port does not open, or when the selection cannot be saved, the promise rejects and the device goes back to its old adapter. `null` always goes back to the config, also when its adapter is missing or its port does not open.
+- The device is loaded again on the new adapter. When that fails, when the port does not open, or when the selection cannot be saved, the command fails and the device goes back to its old adapter. `{ "reset": true }` and `null` always go back to the config, also when its adapter is missing or its port does not open.
 - The bridge does not guess when a device goes back either: a device without `location` and `serialNumber` in the config is `ambiguous` when several adapters match now.
 - A device keeps its `pollOrder` on the bus of the selected adapter. The devices with `"fixed"` keep their order, and the other devices take turns in between.
 - Other devices do not change. Select the adapter for each device on the bus. Until then, a device with the same IDs and no `location` or `serialNumber` cannot open the selected adapter, because it belongs to a more precise device.
