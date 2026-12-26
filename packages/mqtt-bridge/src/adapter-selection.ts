@@ -117,6 +117,8 @@ export function createAdapterSelection<Device extends { config: DeviceConfig }>(
   dropOutdated: (config: DeviceConfig) => void
   /** Select an adapter, or go back to the config with `null` */
   select: (deviceId: string, selector: AdapterSelector | null) => Promise<void>
+  /** True while a change of the device waits or runs */
+  isChanging: (deviceId: string) => boolean
 } {
   /** The stored selection, unless the port in the config changed after it was made */
   const currentSelection = ({
@@ -163,6 +165,8 @@ export function createAdapterSelection<Device extends { config: DeviceConfig }>(
   }
 
   let last: Promise<unknown> = Promise.resolve()
+  // The device of each change that waits or runs
+  const changing: Device[] = []
   return {
     connectionOf: (config) => withSelection(config.connection, currentSelection(config)),
     dropOutdated(config) {
@@ -178,9 +182,13 @@ export function createAdapterSelection<Device extends { config: DeviceConfig }>(
       // The device now: another one can have the same ID when it is the turn of this change
       const device = getDevice(deviceId)
       if (!device) return Promise.reject(new Error(`Device ${deviceId} not found`))
-      const result = last.then(() => change(device, selector))
+      changing.push(device)
+      const result = last
+        .then(() => change(device, selector))
+        .finally(() => changing.splice(changing.indexOf(device), 1))
       last = result.catch(() => undefined)
       return result
     },
+    isChanging: (deviceId) => changing.some((device) => device === getDevice(deviceId)),
   }
 }

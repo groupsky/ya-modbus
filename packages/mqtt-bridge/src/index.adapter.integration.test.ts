@@ -340,6 +340,14 @@ describe('Bridge with the USB identity of an adapter', () => {
     await bridge.start()
     await bridge.addDevice(meter('meter1', '/dev/ttyUSB0'))
     await waitFor(({ topic }) => topic === 'modbus/meter1/data')
+    let received: (payload: string) => void = () => undefined
+    const own = new Promise<string>((resolve) => {
+      received = resolve
+    })
+    await bridge.subscribe('meter1/adapter/set', ({ payload }) => received(payload.toString()))
+    const unsubscribed = new Promise<string[]>((resolve) =>
+      broker.broker.once('unsubscribe', (topics) => resolve(topics))
+    )
     await bridge.removeDevice('meter1')
     await waitFor(({ topic, payload }) => topic === 'modbus/meter1/status' && payload === '')
 
@@ -348,7 +356,15 @@ describe('Bridge with the USB identity of an adapter', () => {
       'modbus/meter1/data',
       'modbus/meter1/status',
     ])
-    expect(subscribed).toEqual(['modbus/bridge/status', 'modbus/meter1/set'])
+    expect(subscribed).toEqual([
+      'modbus/bridge/status',
+      'modbus/meter1/set',
+      // From the caller, who keeps it
+      'modbus/meter1/adapter/set',
+    ])
+    await expect(unsubscribed).resolves.toEqual(['modbus/meter1/set'])
+    await bridge.publish('meter1/adapter/set', 'x')
+    await expect(own).resolves.toBe('x')
     expect(listSerialPorts).not.toHaveBeenCalled()
   })
 
@@ -914,7 +930,8 @@ describe('Bridge with the USB identity of an adapter', () => {
       }
       const add = async (): Promise<void> => {
         await start()
-        const subscribed = waitForSubscribe(broker, SET)
+        // The last subscription of the device
+        const subscribed = waitForSubscribe(broker, 'modbus/meter1/set')
         await bridge.addDevice(meter1)
         await subscribed
       }
@@ -988,6 +1005,52 @@ describe('Bridge with the USB identity of an adapter', () => {
           command: { path: '/dev/ttyS0' },
         })
         expect(opened).toEqual([])
+      })
+
+      test('takes the answer to the first candidates', async () => {
+        await start()
+        changed.on('message', () => {
+          const { topic } = messages.at(-1)!
+          if (topic === 'modbus/meter1/adapter') send(JSON.stringify({ location: RIGHT }))
+        })
+
+        await bridge.addDevice(meter1)
+
+        expect((await waitForResult()).payload).toMatchObject({ ok: true })
+        changed.removeAllListeners()
+      })
+
+      test('refuses a write while the adapter changes', async () => {
+        await add()
+        const publish = (topic: string, payload: string): void =>
+          broker.broker.publish(
+            {
+              cmd: 'publish',
+              topic,
+              payload: Buffer.from(payload),
+              qos: 0,
+              retain: false,
+              dup: false,
+            },
+            () => undefined
+          )
+
+        publish(SET, JSON.stringify({ location: RIGHT }))
+        publish('modbus/meter1/set', '{"power":1}')
+
+        const write = await waitFor(({ topic }) => topic === 'modbus/meter1/set/result')
+        expect(write.payload).toMatchObject({
+          ok: false,
+          error: 'The adapter of device meter1 is changing',
+          written: [],
+        })
+        expect((await waitForResult()).payload).toMatchObject({ ok: true })
+        messages = []
+        publish('modbus/meter1/set', '{"power":1}')
+        const later = await waitFor(({ topic }) => topic === 'modbus/meter1/set/result')
+        expect(later.payload).toMatchObject({
+          error: expect.stringContaining('does not allow writes'),
+        })
       })
 
       test('ignores a retained command', async () => {

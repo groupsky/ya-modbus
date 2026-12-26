@@ -768,15 +768,16 @@ When the write failed:
 
 `written` lists the IDs of the points that the driver wrote before the error, in the order of the message. It is `[]` when nothing was written. `values` is the message that was received. It is missing when the message is not a JSON object with at least one point. `error` says what is wrong, and names the point when the problem is a point:
 
-| `error`                                                             | Cause                                                                                                   |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `Device <deviceId> does not allow writes (allowWrites is not true)` | The device config does not have `allowWrites: true`. Nothing is written.                                |
-| `Data point <id> does not exist`                                    | The driver has no data point with this ID. Nothing is written.                                          |
-| `Data point <id> is read-only`                                      | The data point cannot be written. Nothing is written.                                                   |
-| `Failed to write data point <id>: <message>`                        | The driver failed to write this point. The points before it are written and listed in `written`.        |
-| `The message is not valid JSON`                                     | Nothing is written.                                                                                     |
-| `The message must be a JSON object of data point IDs and values`    | The message is an array, a number, a string, `null` or an empty object. Nothing is written.             |
-| `Device <deviceId> is not polled`                                   | The device was removed, or the bridge stopped, while the write waited for its turn. Nothing is written. |
+| `error`                                                             | Cause                                                                                                       |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `Device <deviceId> does not allow writes (allowWrites is not true)` | The device config does not have `allowWrites: true`. Nothing is written.                                    |
+| `Data point <id> does not exist`                                    | The driver has no data point with this ID. Nothing is written.                                              |
+| `Data point <id> is read-only`                                      | The data point cannot be written. Nothing is written.                                                       |
+| `The adapter of device <deviceId> is changing`                      | An [adapter command](#selecting-an-adapter-at-run-time) for the device is not done yet. Nothing is written. |
+| `Failed to write data point <id>: <message>`                        | The driver failed to write this point. The points before it are written and listed in `written`.            |
+| `The message is not valid JSON`                                     | Nothing is written.                                                                                         |
+| `The message must be a JSON object of data point IDs and values`    | The message is an array, a number, a string, `null` or an empty object. Nothing is written.                 |
+| `Device <deviceId> is not polled`                                   | The device was removed, or the bridge stopped, while the write waited for its turn. Nothing is written.     |
 
 The bridge also logs every failed write to stderr, as `Write to device <deviceId> failed: <error>`.
 
@@ -912,7 +913,9 @@ The bridge publishes the result on `{topicPrefix}/{deviceId}/adapter/result` (Qo
 }
 ```
 
-The bridge ignores a retained command and logs a warning, because the broker sends it again at every start. A failed command is also logged.
+Publish commands without retain, as [write messages](#writing-data-points). A command published with retain works once. The bridge ignores the copy that the broker keeps and sends again at every start of the bridge, and logs a warning. A failed command is also logged.
+
+Wait for the result before you write to the device. The bridge refuses a write while the adapter of the device changes.
 
 A program that uses the bridge as a library can call `setDeviceAdapter()`. It rejects where a command gives `"ok": false`:
 
