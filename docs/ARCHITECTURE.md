@@ -197,6 +197,9 @@ modbus/
 │   ├── set                  # Data points to write
 │   │   └── result           # Result of each write message
 │   ├── status               # Device status
+│   ├── adapter              # USB adapter of the device, or the candidates
+│   │   ├── set              # Select the USB adapter
+│   │   └── result           # Result of each adapter command
 │   └── errors/              # Device errors (planned)
 │
 └── bridge/
@@ -476,7 +479,7 @@ For 10 devices @ 9600 baud:
 ### MQTT Security
 
 - **Authentication**: Support username/password, TLS client certificates
-- **Authorization**: Use MQTT ACLs to restrict topic access
+- **Authorization**: Use MQTT ACLs to restrict topic access, first of all who can publish on the command topics `{deviceId}/set` and `{deviceId}/adapter/set`
 - **Encryption**: TLS 1.2+ for MQTT connections
 
 ### Modbus Security
@@ -508,6 +511,7 @@ modbus/bridge/status            # online/offline, retained, with a last-will
 modbus/bridge/status/health     # Overall bridge health (future)
 modbus/{deviceId}/status        # Per-device state, retained
 modbus/{deviceId}/adapter       # USB adapter of the device or the candidates, retained
+modbus/{deviceId}/adapter/result # Result of each adapter command
 modbus/{deviceId}/errors/*      # Per-device errors (future)
 ```
 

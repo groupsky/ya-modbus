@@ -26,6 +26,8 @@ The MQTT bridge orchestrates the following components:
 - `modbus/{deviceId}/data` - Device data publications (`src/index.ts`)
 - `modbus/{deviceId}/status` - Device state changes (`src/index.ts`, see README.md, Device States)
 - `modbus/{deviceId}/adapter` - USB adapter of a device with a USB identity in `connection.port`, or the candidates (`src/device-adapters.ts`, `src/usb-ports.ts`, see README.md, USB Identity of an Adapter)
+- `modbus/{deviceId}/adapter/set` - Selects the USB adapter of the device (`src/adapter-commands.ts`, see README.md, Selecting an Adapter at Run Time)
+- `modbus/{deviceId}/adapter/result` - Result of each adapter command
 - `modbus/{deviceId}/set` - Data points to write, as a JSON object of data point IDs and values (`src/index.ts`, `src/device-writes.ts`, see README.md, Writing Data Points)
 - `modbus/{deviceId}/set/result` - Result of each write message (`src/index.ts`)
 - `modbus/{deviceId}/errors/*` - Device errors (future)

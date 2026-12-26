@@ -150,7 +150,8 @@ describe('Bridge with the USB identity of an adapter', () => {
 
     broker = await startTestBroker()
     broker.broker.on('publish', ({ topic, payload, retain }) => {
-      if (!topic.startsWith('modbus/')) return
+      // Not the commands of the tests
+      if (!topic.startsWith('modbus/') || topic.endsWith('/set')) return
       const text = payload.toString()
       messages.push({
         topic,
@@ -333,10 +334,35 @@ describe('Bridge with the USB identity of an adapter', () => {
     expect(console.info).toHaveBeenCalledWith('Device meter1 found its adapter: COM3')
   })
 
+  test('a disabled device leaves the subscription of the caller alone', async () => {
+    await bridge.start()
+    await bridge.addDevice({ ...meter('meter1', usb), enabled: false })
+    let received: (payload: string) => void = () => undefined
+    const own = new Promise<string>((resolve) => {
+      received = resolve
+    })
+    await bridge.subscribe('meter1/adapter/set', ({ payload }) => received(payload.toString()))
+
+    await bridge.removeDevice('meter1')
+    await bridge.publish('meter1/adapter/set', 'x')
+
+    await expect(own).resolves.toBe('x')
+  })
+
   test('a device with a path uses the same topics as before', async () => {
+    const subscribed: string[] = []
+    broker.broker.on('subscribe', (topics) => subscribed.push(...topics.map(({ topic }) => topic)))
     await bridge.start()
     await bridge.addDevice(meter('meter1', '/dev/ttyUSB0'))
     await waitFor(({ topic }) => topic === 'modbus/meter1/data')
+    let received: (payload: string) => void = () => undefined
+    const own = new Promise<string>((resolve) => {
+      received = resolve
+    })
+    await bridge.subscribe('meter1/adapter/set', ({ payload }) => received(payload.toString()))
+    const unsubscribed = new Promise<string[]>((resolve) =>
+      broker.broker.once('unsubscribe', (topics) => resolve(topics))
+    )
     await bridge.removeDevice('meter1')
     await waitFor(({ topic, payload }) => topic === 'modbus/meter1/status' && payload === '')
 
@@ -345,6 +371,15 @@ describe('Bridge with the USB identity of an adapter', () => {
       'modbus/meter1/data',
       'modbus/meter1/status',
     ])
+    expect(subscribed).toEqual([
+      'modbus/bridge/status',
+      'modbus/meter1/set',
+      // From the caller, who keeps it
+      'modbus/meter1/adapter/set',
+    ])
+    await expect(unsubscribed).resolves.toEqual(['modbus/meter1/set'])
+    await bridge.publish('meter1/adapter/set', 'x')
+    await expect(own).resolves.toBe('x')
     expect(listSerialPorts).not.toHaveBeenCalled()
   })
 
@@ -893,6 +928,202 @@ describe('Bridge with the USB identity of an adapter', () => {
       await waitForData('meter2')
 
       expect(opened).toEqual(['/dev/ttyUSB1'])
+    })
+
+    describe('over MQTT', () => {
+      const SET = 'modbus/meter1/adapter/set'
+      const send = (payload: string, retain = false): void => {
+        broker.broker.publish(
+          { cmd: 'publish', topic: SET, payload: Buffer.from(payload), qos: 0, retain, dup: false },
+          () => undefined
+        )
+      }
+      const waitForResult = async (): Promise<Message> => {
+        const result = await waitFor(({ topic }) => topic === 'modbus/meter1/adapter/result')
+        messages = messages.filter((message) => message !== result)
+        return result
+      }
+      const add = async (): Promise<void> => {
+        await start()
+        // The last subscription of the device
+        const subscribed = waitForSubscribe(broker, SET)
+        await bridge.addDevice(meter1)
+        await subscribed
+      }
+
+      test.each([
+        { command: { location: RIGHT }, path: '/dev/ttyUSB1' },
+        { command: { path: '/dev/ttyUSB0' }, path: '/dev/ttyUSB0' },
+      ])('selects $command, and goes back with a reset', async ({ command, path }) => {
+        await add()
+        await waitForAdapter('meter1', 'ambiguous')
+
+        send(JSON.stringify(command))
+
+        expect(await waitForResult()).toEqual({
+          topic: 'modbus/meter1/adapter/result',
+          retain: false,
+          payload: { deviceId: 'meter1', timestamp: expect.any(Number), ok: true, command },
+        })
+        await waitForData()
+        expect(opened).toEqual([path])
+        expect(storedAdapters()).toHaveLength(1)
+
+        messages = []
+        send('{"reset":true}')
+        expect((await waitForResult()).payload).toMatchObject({
+          ok: true,
+          command: { reset: true },
+        })
+        await waitForAdapter('meter1', 'ambiguous')
+        expect(storedAdapters()).toEqual([])
+      })
+
+      const oneOf = 'The message must be a JSON object with one of'
+      test.each([
+        ['', 'The message is not valid JSON'],
+        ['{"location"', 'The message is not valid JSON'],
+        ['null', oneOf],
+        ['{}', oneOf],
+        ['"/dev/ttyUSB0"', oneOf],
+        [`[{"location":"${RIGHT}"}]`, oneOf],
+        ['{"location":""}', oneOf],
+        ['{"path":5}', oneOf],
+        ['{"reset":false}', oneOf],
+        [`{"location":"${RIGHT}","path":"/dev/ttyUSB1"}`, oneOf],
+        [`{"location":"${RIGHT}","force":true}`, oneOf],
+        ['{"path":"x\\nforged log line"}', oneOf],
+        [`{"path":"${'x'.repeat(256)}"}`, oneOf],
+      ])('refuses the message %s', async (payload, error) => {
+        await add()
+
+        send(payload)
+
+        const result = await waitForResult()
+        expect(result.payload).toMatchObject({ ok: false, error: expect.stringContaining(error) })
+        expect(result.payload).not.toHaveProperty('command')
+        expect(console.warn).toHaveBeenCalledWith(
+          expect.stringContaining(`Adapter command for device meter1 failed: ${error}`)
+        )
+        expect(opened).toEqual([])
+      })
+
+      test('refuses an adapter that does not fit the config', async () => {
+        plugged(left, right, { path: '/dev/ttyS0', locations: [] })
+        await add()
+
+        send('{"path":"/dev/ttyS0"}')
+
+        expect((await waitForResult()).payload).toMatchObject({
+          ok: false,
+          error: expect.stringContaining('No adapter that fits the config has the path /dev/ttyS0'),
+          command: { path: '/dev/ttyS0' },
+        })
+        expect(opened).toEqual([])
+      })
+
+      test('takes the answer to the first candidates', async () => {
+        await start()
+        changed.on('message', () => {
+          const { topic } = messages.at(-1)!
+          if (topic === 'modbus/meter1/adapter') send(JSON.stringify({ location: RIGHT }))
+        })
+
+        await bridge.addDevice(meter1)
+
+        expect((await waitForResult()).payload).toMatchObject({ ok: true })
+        changed.removeAllListeners()
+      })
+
+      test('refuses a write while the adapter changes', async () => {
+        await add()
+        const publish = (topic: string, payload: string): void =>
+          broker.broker.publish(
+            {
+              cmd: 'publish',
+              topic,
+              payload: Buffer.from(payload),
+              qos: 0,
+              retain: false,
+              dup: false,
+            },
+            () => undefined
+          )
+
+        publish(SET, JSON.stringify({ location: RIGHT }))
+        publish('modbus/meter1/set', '{"power":1}')
+
+        const write = await waitFor(({ topic }) => topic === 'modbus/meter1/set/result')
+        expect(write.payload).toMatchObject({
+          ok: false,
+          error: 'The adapter of device meter1 is changing',
+          written: [],
+        })
+        expect((await waitForResult()).payload).toMatchObject({ ok: true })
+        messages = []
+        publish('modbus/meter1/set', '{"power":1}')
+        const later = await waitFor(({ topic }) => topic === 'modbus/meter1/set/result')
+        expect(later.payload).toMatchObject({
+          error: expect.stringContaining('does not allow writes'),
+        })
+      })
+
+      test('ignores a retained command', async () => {
+        await start()
+        send(JSON.stringify({ location: RIGHT }), true)
+        const warned = new Promise<void>((resolve) => {
+          jest.mocked(console.warn).mockImplementation((message) => {
+            if (message === 'Ignored a retained adapter command for device meter1') resolve()
+          })
+        })
+
+        await bridge.addDevice(meter1)
+
+        await warned
+        expect(opened).toEqual([])
+        expect(messages.map(({ topic }) => topic)).not.toContain('modbus/meter1/adapter/result')
+      })
+
+      test('takes no commands for a device that was removed', async () => {
+        await add()
+        const topics: string[] = []
+        const unsubscribed = new Promise<void>((resolve) =>
+          broker.broker.on('unsubscribe', (names) => {
+            topics.push(...names)
+            if (topics.length === 2) resolve()
+          })
+        )
+
+        await bridge.removeDevice('meter1')
+        await unsubscribed
+        await waitFor(({ topic, payload }) => topic === 'modbus/meter1/adapter' && payload === '')
+
+        expect(topics.sort()).toEqual([SET, 'modbus/meter1/set'])
+      })
+
+      test('publishes no result of a command from before a restart', async () => {
+        await add()
+        let list: () => void = () => undefined
+        const listing = new Promise<void>((started) => {
+          jest.mocked(listSerialPorts).mockImplementationOnce(
+            () =>
+              new Promise((resolve) => {
+                list = () => resolve([left, right])
+                started()
+              })
+          )
+        })
+        send(JSON.stringify({ location: RIGHT }))
+        await listing
+        await bridge.stop()
+        await bridge.start()
+
+        list()
+
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        expect(messages.map(({ topic }) => topic)).not.toContain('modbus/meter1/adapter/result')
+        expect(opened).toEqual([])
+      })
     })
   })
 })

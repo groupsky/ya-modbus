@@ -2,6 +2,7 @@ import { inspect } from 'node:util'
 
 import mqtt from 'mqtt'
 
+import { handleAdapterCommand } from './adapter-commands.js'
 import { createAdapterSelection } from './adapter-selection.js'
 import { createAdapterSelections } from './bridge-state.js'
 import { createDeviceAdapters } from './device-adapters.js'
@@ -124,7 +125,7 @@ export function createBridge(
   // Publish function that will be called from polling
   const publishDeviceMessage = (
     deviceId: string,
-    topic: 'data' | 'status' | 'adapter' | 'set/result' | 'stats',
+    topic: 'data' | 'status' | 'adapter' | 'set/result' | 'adapter/result' | 'stats',
     fields: Record<string, unknown>
   ): void => {
     if (!bridgeRef) {
@@ -205,6 +206,7 @@ export function createBridge(
       if (deviceReconnect.getDevice(deviceId) === device) {
         publishFilter.forget(deviceId)
         reportConnection(deviceId)
+        deviceAdapters.update(deviceId)
         if (result && !driverLoader.getDriver(deviceId)) {
           updateDeviceStatus(deviceId, { state: 'error', errors: [result.message] })
         }
@@ -318,6 +320,17 @@ export function createBridge(
     publish: (deviceId, stats) => publishDeviceMessage(deviceId, 'stats', { ...stats }),
   })
 
+  // A command that ends after a stop and a new start belongs to a device of the first run
+  const createResultPublisher = (
+    deviceId: string,
+    topic: 'set/result' | 'adapter/result'
+  ): ((result: Record<string, unknown>) => void) => {
+    const session = client
+    return (result) => {
+      if (client === session) publishDeviceMessage(deviceId, topic, result)
+    }
+  }
+
   // Write the values of a message on {topicPrefix}/{deviceId}/set, and publish the result
   const handleWriteMessage = async (deviceId: string, message: MqttMessage): Promise<void> => {
     // The broker sends a retained message again at every subscribe, so it would be written again
@@ -327,15 +340,14 @@ export function createBridge(
       return
     }
 
-    // A write that ends after a stop and a new start belongs to a device of the first run
-    const session = client
-    const publishResult = (result: Record<string, unknown>): void => {
-      if (client === session) publishDeviceMessage(deviceId, 'set/result', result)
-    }
-
+    const publishResult = createResultPublisher(deviceId, 'set/result')
     let values: Record<string, unknown> | undefined
     try {
       values = parseWriteValues(message.payload)
+      // The caller can mean the device on the new adapter, and the write would go to the old one
+      if (adapterSelection.isChanging(deviceId)) {
+        throw new Error(`The adapter of device ${deviceId} is changing`)
+      }
       await pollingScheduler.writeDevice(deviceId, values)
       publishResult({ ok: true, values })
     } catch (error) {
@@ -356,6 +368,18 @@ export function createBridge(
       })
     })
 
+  const subscribeToCommands = (
+    deviceId: string,
+    command: string,
+    handle: (deviceId: string, message: MqttMessage) => Promise<void>
+  ): Promise<unknown> => {
+    const topic = `${topicPrefix}/${deviceId}/${command}`
+    subscriptions.set(topic, (message) => {
+      void handle(deviceId, message)
+    })
+    return subscribeOnClient(topic)
+  }
+
   const deviceReconnect = createDeviceReconnect({
     driverLoader,
     pollingScheduler,
@@ -375,7 +399,6 @@ export function createBridge(
       )
       updateDeviceStatus(deviceId, { state: 'error', errors: [connectionError.message] })
     }
-    deviceAdapters.update(deviceId)
     return connectionError !== undefined
   }
 
@@ -483,7 +506,7 @@ export function createBridge(
         // The client can still connect or fail while the bridge stops, and after that
         const isActive = (): boolean => client === mqttClient && !stopping
 
-        // Write topics of the devices that were added before the start
+        // Command topics of the devices that were added before the start
         for (const topic of subscriptions.keys()) void subscribeOnClient(topic)
 
         let isInitialConnection = true
@@ -768,11 +791,21 @@ export function createBridge(
         // The first state; later only changes are published
         if (!reportConnection(deviceConfig.deviceId)) publishDeviceStatus(deviceConfig.deviceId)
 
-        const writeTopic = `${topicPrefix}/${deviceConfig.deviceId}/set`
-        subscriptions.set(writeTopic, (message) => {
-          void handleWriteMessage(deviceConfig.deviceId, message)
-        })
-        void subscribeOnClient(writeTopic)
+        const subscribed = [subscribeToCommands(deviceConfig.deviceId, 'set', handleWriteMessage)]
+        if (hasUsbPort(deviceConfig.deviceId)) {
+          subscribed.push(
+            subscribeToCommands(deviceConfig.deviceId, 'adapter/set', (deviceId, message) =>
+              handleAdapterCommand(deviceId, message, {
+                select: (id, adapter) => adapterSelection.select(id, adapter),
+                publishResult: createResultPublisher(deviceId, 'adapter/result'),
+                logger,
+              })
+            )
+          )
+        }
+        // An answer to the candidates can come at once. While the client is offline, the adapter
+        // is published at the connect.
+        void Promise.all(subscribed).then(() => deviceAdapters.update(deviceConfig.deviceId))
       } else {
         publishDeviceStatus(deviceConfig.deviceId)
       }
@@ -785,12 +818,16 @@ export function createBridge(
       pollingScheduler.unscheduleDevice(deviceId)
       deviceStats.remove(deviceId)
 
-      const writeTopic = `${topicPrefix}/${deviceId}/set`
-      // A failed unsubscribe is harmless: no handler takes the messages any more. The callback
-      // keeps mqtt.js from emitting it as an 'error' event.
-      if (subscriptions.delete(writeTopic)) client?.unsubscribe(writeTopic, () => undefined)
+      const hasAdapter = hasUsbPort(deviceId)
+      const takesAdapter = hasAdapter && deviceManager.getDeviceConfig(deviceId)?.enabled !== false
+      for (const command of takesAdapter ? ['set', 'adapter/set'] : ['set']) {
+        const topic = `${topicPrefix}/${deviceId}/${command}`
+        // A failed unsubscribe is harmless: no handler takes the messages any more. The callback
+        // keeps mqtt.js from emitting it as an 'error' event.
+        if (subscriptions.delete(topic)) client?.unsubscribe(topic, () => undefined)
+      }
 
-      const retainedTopics = hasUsbPort(deviceId) ? ['status', 'adapter'] : ['status']
+      const retainedTopics = hasAdapter ? ['status', 'adapter'] : ['status']
 
       // Remove device (unloads driver)
       await deviceManager.removeDevice(deviceId)
