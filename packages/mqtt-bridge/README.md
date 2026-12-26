@@ -885,7 +885,6 @@ const bridge = createBridge({ mqtt: { url: 'mqtt://localhost:1883' }, logger })
 
 - The bridge logs nothing with `debug` itself. The extra lines of `YA_MODBUS_DEBUG=1` go to `warn` and `error` (see [Polling Logs](#polling-logs)).
 - `logger` is only for `createBridge()`. A config file cannot have it, and the CLI logs to the console.
-- An error while a serial port or TCP connection is closed is still written to `console.error`, by the package `@ya-modbus/transport`.
 
 ## Architecture
 

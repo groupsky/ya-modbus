@@ -35,6 +35,14 @@ export interface TransportManagerOptions {
    * Default: false, getTransport() rejects when the port cannot be opened.
    */
   startLost?: boolean
+
+  /**
+   * Called with an error that is thrown while a connection is closed. closeAll() and
+   * releaseTransport() do not reject. An error that the callback itself throws is ignored.
+   *
+   * Default: writes the error to `console.error`.
+   */
+  onCloseError?: (error: unknown) => void
 }
 
 /**
@@ -220,7 +228,7 @@ export class TransportManager {
   /**
    * Close all managed connections and clear the pool.
    * Waits for connections that are opening or closing.
-   * Errors during close are logged but do not stop the process.
+   * Errors during close go to the `onCloseError` option but do not stop the process.
    */
   async closeAll(): Promise<void> {
     // A connection that is still opening is added to the pool when it opens. More opens can
@@ -237,8 +245,8 @@ export class TransportManager {
   }
 
   /**
-   * Close a connection that is no longer in the pool. Errors are logged, so that the other
-   * connections close too.
+   * Close a connection that is no longer in the pool. Errors go to the
+   * `onCloseError` option, so that the other connections close too.
    *
    * @param entry - Pool entry of the connection
    */
@@ -246,7 +254,16 @@ export class TransportManager {
     try {
       await entry.connection.close()
     } catch (error) {
-      console.error('Error closing connection:', error)
+      const { onCloseError } = this.options
+      if (!onCloseError) {
+        console.error('Error closing connection:', error)
+        return
+      }
+      try {
+        onCloseError(error)
+      } catch {
+        // The other connections must close too, and a later getTransport() waits for this close
+      }
     }
   }
 
