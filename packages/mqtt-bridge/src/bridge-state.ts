@@ -16,6 +16,7 @@ import type { Logger } from './types.js'
 const STATE_FILE = 'bridge-state.json'
 
 const selectionSchema = z.strictObject({
+  deviceId: z.string(),
   /** The USB identity in the config when the adapter was selected, see serialPortKey() */
   configured: z.string(),
   selected: z.union([
@@ -26,8 +27,7 @@ const selectionSchema = z.strictObject({
 
 const stateSchema = z.strictObject({
   version: z.literal(1),
-  /** Selected adapters by device ID */
-  adapters: z.record(z.string(), selectionSchema),
+  adapters: z.array(selectionSchema),
 })
 
 /** The adapter that was selected for a device */
@@ -41,6 +41,8 @@ export interface AdapterSelections {
    * nothing is changed.
    */
   set: (deviceId: string, selection: AdapterSelection | undefined) => void
+  /** Delete the selection of a device. When the file cannot be written, it is still not used. */
+  drop: (deviceId: string) => void
   /** False without a state directory: the selections are lost when the process ends */
   readonly persistent: boolean
 }
@@ -57,7 +59,8 @@ function readState(path: string, logger: Logger): Map<string, AdapterSelection> 
     return new Map()
   }
   try {
-    return new Map(Object.entries(stateSchema.parse(JSON.parse(content)).adapters))
+    const { adapters } = stateSchema.parse(JSON.parse(content))
+    return new Map(adapters.map((selection) => [selection.deviceId, selection]))
   } catch {
     logger.warn(`${path} is not a valid state file, the bridge ignores the selected adapters in it`)
     return new Map()
@@ -69,9 +72,9 @@ function writeState(dir: string, selections: ReadonlyMap<string, AdapterSelectio
   mkdirSync(dir, { recursive: true })
   const path = join(dir, STATE_FILE)
   const temporary = `${path}.tmp`
-  const file = openSync(temporary, 'w')
+  const file = openSync(temporary, 'w', 0o600)
   try {
-    const state = { version: 1, adapters: Object.fromEntries(selections) }
+    const state = { version: 1, adapters: [...selections.values()] }
     writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`)
     fsyncSync(file)
   } finally {
@@ -101,6 +104,15 @@ export function createAdapterSelections(
       else changed.delete(deviceId)
       if (stateDir !== undefined) writeState(stateDir, changed)
       loaded = changed
+    },
+    drop(deviceId) {
+      const current = load()
+      current.delete(deviceId)
+      try {
+        if (stateDir !== undefined) writeState(stateDir, current)
+      } catch (error) {
+        logger.warn(`Cannot delete a selected adapter: ${(error as Error).message}`)
+      }
     },
   }
 }

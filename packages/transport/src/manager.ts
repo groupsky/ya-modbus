@@ -244,14 +244,19 @@ export class TransportManager {
   }
 
   /**
-   * List the serial ports, to select one of them for a device
+   * List the serial ports, also to select one of them for a device
    *
-   * An identity in the list of setKnownPorts() that matches several of them is ambiguous from now
-   * on, as after a search that found several: when only one is left later, it is not opened.
+   * When an identity in the list of setKnownPorts(), or a serial number, matches several of them,
+   * it is ambiguous from now on: when only one is left later, it is not opened.
    */
   async listPorts(): Promise<SerialPortInfo[]> {
     const ports = await listSerialPorts()
-    for (const port of this.knownPorts) {
+    const serialNumbers = ports.flatMap(({ vendorId, productId, serialNumber }) =>
+      vendorId !== undefined && productId !== undefined && serialNumber !== undefined
+        ? [{ usb: { vendorId, productId, serialNumber } }]
+        : []
+    )
+    for (const port of [...this.knownPorts, ...serialNumbers]) {
       if (matchSerialPorts(ports, port.usb).length > 1) this.ambiguousPorts.add(serialPortKey(port))
     }
     return ports
@@ -375,6 +380,7 @@ export class TransportManager {
     const { port } = config
     return createPortOpener(port, (path) => this.createRTUClient(path, config), {
       ambiguous: this.ambiguousPorts,
+      listPorts: () => this.listPorts(),
       isTaken: (adapter) => isTakenByOther(adapter, port as UsbSerialPort, this.knownPorts),
       onResolution: (resolution) => {
         this.portResolutions.set(serialPortKey(port), resolution)

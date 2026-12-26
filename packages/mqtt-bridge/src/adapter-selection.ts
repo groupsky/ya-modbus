@@ -129,11 +129,10 @@ export function createAdapterSelection<Device extends { config: DeviceConfig }>(
     return selection?.configured === (port && serialPortKey(port)) ? selection : undefined
   }
 
-  const change = async (deviceId: string, value: AdapterSelector | null): Promise<void> => {
+  const change = async (device: Device, value: AdapterSelector | null): Promise<void> => {
     const selector = value === null ? null : parseSelector(value)
-    const device = getDevice(deviceId)
-    if (!device) throw new Error(`Device ${deviceId} not found`)
     const { config } = device
+    const { deviceId } = config
     if (config.enabled === false) throw new Error(`Device ${deviceId} is disabled`)
     const port = usbPortOf(config.connection)
     if (!port) throw new Error(`Device ${deviceId} has no USB identity in connection.port`)
@@ -142,7 +141,11 @@ export function createAdapterSelection<Device extends { config: DeviceConfig }>(
     if (selector) {
       const ports = await listPorts()
       const adapter = findAdapter(ports, port, selector)
-      selection = { configured: serialPortKey(port), selected: identify(adapter, ports, selector) }
+      selection = {
+        deviceId,
+        configured: serialPortKey(port),
+        selected: identify(adapter, ports, selector),
+      }
     }
 
     await connect(device, withSelection(config.connection, selection), () =>
@@ -168,14 +171,13 @@ export function createAdapterSelection<Device extends { config: DeviceConfig }>(
         `The port of device ${config.deviceId} changed in the config, so its selected adapter ` +
           'is not used any more'
       )
-      try {
-        selections.set(config.deviceId, undefined)
-      } catch (error) {
-        logger.warn(`Cannot delete the selected adapter: ${(error as Error).message}`)
-      }
+      selections.drop(config.deviceId)
     },
     select(deviceId, selector) {
-      const result = last.then(() => change(deviceId, selector))
+      // The device now: another one can have the same ID when it is the turn of this change
+      const device = getDevice(deviceId)
+      if (!device) return Promise.reject(new Error(`Device ${deviceId} not found`))
+      const result = last.then(() => change(device, selector))
       last = result.catch(() => undefined)
       return result
     },

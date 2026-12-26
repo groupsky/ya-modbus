@@ -272,6 +272,18 @@ describe('A serial port given by its USB identity', () => {
       expect(opened).toEqual(['/dev/ttyUSB1', '/dev/ttyUSB1'])
     })
 
+    test('remembers that several adapters had the same serial number', async () => {
+      const other = adapter('/dev/ttyUSB0', LEFT, '0001')
+      plugged(other, at(RIGHT), { path: '/dev/ttyS0', locations: [] })
+      await manager.listPorts()
+
+      plugged(other)
+      const config = rtu({ usb: { ...usb, serialNumber: '0001' } })
+      await manager.getTransport(config)
+
+      expect(manager.getPortResolution(config)?.state).toBe('ambiguous')
+    })
+
     test('remembers that a list had several adapters', async () => {
       manager.setKnownPorts([byIds, byLocation])
       plugged(at(LEFT), at(RIGHT))

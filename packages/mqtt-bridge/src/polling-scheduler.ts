@@ -21,6 +21,8 @@ interface ScheduledDevice {
   driver: DeviceDriver
   // Devices with the same key share a bus, and are polled and written one at a time
   connectionKey: string
+  // The line of the port in the config, which a selected adapter replaces
+  configuredKey: string
   // Pending timer of the poll chain, undefined while a read is in flight or polling is stopped
   timer?: NodeJS.Timeout | undefined
   // True from the start of a read until its poll chain continues or ends
@@ -59,6 +61,11 @@ const isValidTimerDelay = (ms: number): boolean => ms > 0 && ms <= MAX_TIMER_DEL
 // Whole milliseconds since a performance.now(), which goes on when the clock is set back
 const msSince = (start: number): number => Math.round(performance.now() - start)
 
+interface DeviceMove {
+  connection?: DeviceConnection
+  before?: readonly string[]
+}
+
 /**
  * Coordinates polling across multiple devices
  */
@@ -85,14 +92,21 @@ export class PollingScheduler {
 
   /**
    * Schedule a device for polling. On a line with `connection.pollOrder: 'fixed'` the device takes
-   * its turn after the devices that are already scheduled, but in front of those in `before`. A
-   * device that is scheduled again without `before` moves to the end of the order.
+   * its turn after the devices that are already scheduled; a device that is scheduled again moves
+   * to the end of the order.
+   *
+   * The devices with the same port in the config must have the same poll order. A selected adapter
+   * can bring devices with another order to the line: they take turns in between.
+   *
+   * @param move - For a device with a selected adapter: the connection it uses instead of the one
+   *   in the config. With `before`, the device was scheduled earlier and comes back: it takes its
+   *   turn in front of these devices.
    */
   scheduleDevice(
     deviceId: string,
     config: DeviceConfig,
     driver: DeviceDriver,
-    before?: readonly string[]
+    { connection = config.connection, before }: DeviceMove = {}
   ): void {
     const interval = config.polling?.interval ?? DEFAULT_POLLING_INTERVAL
 
@@ -121,12 +135,15 @@ export class PollingScheduler {
       )
     }
 
-    const key = connectionKey(config.connection)
-    const others = [...this.devices]
-      .filter(([id, device]) => id !== deviceId && device.connectionKey === key)
-      .map(([, device]) => device.config)
-    const conflict = pollOrderConflict(key, [...others, config])
-    if (conflict) throw new Error(conflict)
+    if (!before) {
+      const configuredKey = connectionKey(config.connection)
+      const others = [...this.devices]
+        .filter(([id, device]) => id !== deviceId && device.configuredKey === configuredKey)
+        .map(([, device]) => device.config)
+      const conflict = pollOrderConflict(configuredKey, [...others, config])
+      if (conflict) throw new Error(conflict)
+    }
+    const key = connectionKey(connection)
 
     // A device scheduled again must not keep the timer of its previous schedule
     this.unscheduleDevice(deviceId)
@@ -140,6 +157,7 @@ export class PollingScheduler {
       config,
       driver,
       connectionKey: key,
+      configuredKey: connectionKey(config.connection),
       dynamicIds: polled.filter((dp) => dp.pollType !== 'static').map((dp) => dp.id),
       staticIds: polled.filter((dp) => dp.pollType === 'static').map((dp) => dp.id),
       failedDynamicIds: [],
@@ -160,11 +178,9 @@ export class PollingScheduler {
     }
   }
 
-  /** The poll order of the devices on the line of a connection, undefined without a device */
-  pollOrderOn(connection: DeviceConnection): 'arrival' | 'fixed' | undefined {
-    const key = connectionKey(connection)
-    const device = [...this.devices.values()].find((other) => other.connectionKey === key)
-    return device && (device.config.connection.pollOrder ?? 'arrival')
+  /** Resolves when the polls and writes that run or wait now on a line have ended */
+  async whenIdle(connection: DeviceConnection): Promise<void> {
+    await this.lastPolls.get(connectionKey(connection))
   }
 
   /**

@@ -18,6 +18,7 @@ describe('createDeviceReconnect', () => {
   const loadDriver = jest.fn<DriverLoader['loadDriver']>()
   const scheduleDevice = jest.fn<PollingScheduler['scheduleDevice']>()
   const restorePorts = jest.fn()
+  const releaseOld = jest.fn()
   const logger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() }
   const driver = createMockDriver()
 
@@ -27,9 +28,14 @@ describe('createDeviceReconnect', () => {
       pollingScheduler: {
         unscheduleDevice: jest.fn(),
         scheduleDevice,
-        pollOrderOn: () => undefined,
+        whenIdle: () => Promise.resolve(),
       } as unknown as PollingScheduler,
-      knownPorts: { set: () => restorePorts, remove: jest.fn(), reset: jest.fn() },
+      knownPorts: {
+        set: () => restorePorts,
+        hold: () => releaseOld,
+        remove: jest.fn(),
+        reset: jest.fn(),
+      },
       logger,
     })
 
@@ -59,9 +65,10 @@ describe('createDeviceReconnect', () => {
         'Driver of device meter1 failed to unload: no answer'
       )
       expect(scheduleDevice.mock.calls).toEqual([
-        ['meter1', { ...config, connection: connection('new') }, driver, []],
+        ['meter1', config, driver, { connection: connection('new'), before: [] }],
       ])
       expect(restorePorts).not.toHaveBeenCalled()
+      expect(releaseOld).toHaveBeenCalledTimes(1)
     }
   )
 
@@ -74,12 +81,10 @@ describe('createDeviceReconnect', () => {
 
     await expect(devices.move(device, connection('third'), jest.fn())).rejects.toThrow('broken')
 
-    expect(scheduleDevice).toHaveBeenLastCalledWith(
-      'meter1',
-      { ...config, connection: connection('second') },
-      driver,
-      []
-    )
+    expect(scheduleDevice).toHaveBeenLastCalledWith('meter1', config, driver, {
+      connection: connection('second'),
+      before: [],
+    })
     expect(restorePorts).toHaveBeenCalledTimes(1)
   })
 })

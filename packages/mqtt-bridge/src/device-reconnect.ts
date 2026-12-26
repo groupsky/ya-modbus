@@ -1,8 +1,7 @@
 import type { DriverLoader } from './driver-loader.js'
-import { connectionKey } from './poll-lines.js'
 import type { PollingScheduler } from './polling-scheduler.js'
 import type { DeviceConfig, DeviceConnection, Logger } from './types.js'
-import type { createKnownPorts } from './usb-ports.js'
+import { usbPortOf, type createKnownPorts } from './usb-ports.js'
 
 interface DeviceReconnectOptions {
   driverLoader: DriverLoader
@@ -39,11 +38,6 @@ export function createDeviceReconnect({
   remove: (deviceId?: string) => void
   getDevice: (deviceId: string) => ReadyDevice | undefined
   /**
-   * The connection with a poll order that fits the other devices on its line. The config is
-   * checked for this, but a selected adapter can bring devices of two lines together.
-   */
-  fitPollOrder: (config: DeviceConfig, connection: DeviceConnection) => DeviceConnection
-  /**
    * Calls `finish` when the driver is loaded. On failure, also of `finish`, the device goes back
    * to its old connection, and the promise rejects.
    */
@@ -58,32 +52,19 @@ export function createDeviceReconnect({
     }
   }
 
-  const unload = async (deviceId: string): Promise<void> => {
+  const unload = async (device: ReadyDevice, connection: DeviceConnection): Promise<void> => {
+    const { deviceId } = device.config
     pollingScheduler.unscheduleDevice(deviceId)
+    // A write of several data points must not go on after the move
+    await pollingScheduler.whenIdle(connection)
+    // The ID can belong to another device now
+    checkCurrent(device)
     try {
       await driverLoader.unloadDriver(deviceId)
     } catch (error) {
       // The driver is not used any more, and its connection is released
       logger.warn(`Driver of device ${deviceId} failed to unload: ${reasonOf(error)}`)
     }
-  }
-
-  const fitPollOrder = (config: DeviceConfig, connection: DeviceConnection): DeviceConnection => {
-    const pollOrder = pollingScheduler.pollOrderOn(connection)
-    if (!pollOrder || pollOrder === (connection.pollOrder ?? 'arrival')) return connection
-    const line = connectionKey(connection)
-    const hasSelection =
-      connection !== config.connection ||
-      [...devices.values()].some(
-        (other) =>
-          other.connection !== other.config.connection && connectionKey(other.connection) === line
-      )
-    // Without a selection the config is wrong, and scheduleDevice() refuses it
-    if (!hasSelection) return connection
-    logger.warn(
-      `Device ${config.deviceId} uses pollOrder '${pollOrder}', as the other devices on ${line}`
-    )
-    return { ...connection, pollOrder }
   }
 
   const load = async (
@@ -99,12 +80,8 @@ export function createDeviceReconnect({
     finish?.()
     // With a fixed poll order the devices take turns in the order they were added
     const ids = [...devices.keys()]
-    pollingScheduler.scheduleDevice(
-      deviceId,
-      { ...config, connection: fitPollOrder(config, connection) },
-      driver,
-      ids.slice(ids.indexOf(deviceId) + 1)
-    )
+    const before = ids.slice(ids.indexOf(deviceId) + 1)
+    pollingScheduler.scheduleDevice(deviceId, config, driver, { connection, before })
   }
 
   return {
@@ -116,21 +93,23 @@ export function createDeviceReconnect({
       else devices.delete(deviceId)
     },
     getDevice: (deviceId) => devices.get(deviceId),
-    fitPollOrder,
     async move(device, connection, finish) {
       checkCurrent(device)
-      const { deviceId } = device.config
-
-      const restorePorts = knownPorts.set(deviceId, connection)
-      await unload(deviceId)
+      // Another device must not open the old adapter before the move worked. Without a location
+      // the new port can be the same adapter, and then this would block the device itself.
+      const oldPort = usbPortOf(device.connection)
+      const releaseOld =
+        oldPort && usbPortOf(connection)?.usb.location ? knownPorts.hold(oldPort) : undefined
+      const restorePorts = knownPorts.set(device.config.deviceId, connection)
       try {
+        await unload(device, device.connection)
         await load(device, connection, finish)
         device.connection = connection
       } catch (error) {
         checkCurrent(device)
         restorePorts()
-        await unload(deviceId)
         try {
+          await unload(device, connection)
           await load(device, device.connection)
         } catch (restoreError) {
           checkCurrent(device)
@@ -141,6 +120,8 @@ export function createDeviceReconnect({
           )
         }
         throw error
+      } finally {
+        releaseOld?.()
       }
     },
   }

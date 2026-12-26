@@ -194,7 +194,7 @@ export function createBridge(
       const result = await deviceReconnect
         .move(device, connection, () => {
           // An adapter that does not open now must not replace one that works. The connection of
-          // the config is what the caller wants back, also when its adapter is missing.
+          // the config is what the caller wants back, also when it does not open now.
           const connectionError = driverLoader.getConnectionError(deviceId)
           if (connectionError && connection !== device.config.connection) throw connectionError
           save()
@@ -392,11 +392,7 @@ export function createBridge(
     }
 
     try {
-      pollingScheduler.scheduleDevice(
-        deviceConfig.deviceId,
-        { ...deviceConfig, connection: deviceReconnect.fitPollOrder(deviceConfig, connection) },
-        driver
-      )
+      pollingScheduler.scheduleDevice(deviceConfig.deviceId, deviceConfig, driver, { connection })
     } catch (error) {
       // A device that is not polled is not added, so it can be added again with a fixed config
       await deviceManager.removeDevice(deviceConfig.deviceId)

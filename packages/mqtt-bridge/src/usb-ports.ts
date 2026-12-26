@@ -17,17 +17,21 @@ export function createKnownPorts(
 ): {
   /** Set the connection of a device. The function that it returns takes this back. */
   set: (deviceId: string, connection: DeviceConnection) => () => void
+  /** Also count this port until the function that it returns is called */
+  hold: (port: UsbSerialPort) => () => void
   remove: (deviceId: string) => void
   /** Go back to the devices of the config */
   reset: () => void
 } {
   const ports = new Map<string, UsbSerialPort>()
+  const held = new Set<UsbSerialPort>()
+  const report = (): void => onChange([...ports.values(), ...held])
   const store = (deviceId: string, port: UsbSerialPort | undefined): void => {
     // Nothing to tell for a device without a USB port, as before and after it is added
     if (ports.get(deviceId) === port) return
     if (port) ports.set(deviceId, port)
     else ports.delete(deviceId)
-    onChange([...ports.values()])
+    report()
   }
   const addConfigured = (): void => {
     for (const { deviceId, connection } of getDevices()) store(deviceId, usbPortOf(connection))
@@ -39,6 +43,13 @@ export function createKnownPorts(
       const previous = ports.get(deviceId)
       store(deviceId, usbPortOf(connection))
       return () => store(deviceId, previous)
+    },
+    hold(port) {
+      held.add(port)
+      return () => {
+        held.delete(port)
+        report()
+      }
     },
     remove: (deviceId) => store(deviceId, undefined),
     reset() {

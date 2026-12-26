@@ -126,7 +126,7 @@ describe('createBridge', () => {
       return {
         scheduleDevice: jest.fn(),
         unscheduleDevice: jest.fn(),
-        pollOrderOn: jest.fn(),
+        whenIdle: () => Promise.resolve(),
         start: jest.fn(),
         stop: jest.fn(),
         clear: jest.fn(),
@@ -1405,7 +1405,7 @@ describe('createBridge', () => {
         return {
           scheduleDevice: jest.fn(),
           unscheduleDevice: jest.fn(),
-          pollOrderOn: jest.fn(),
+          whenIdle: () => Promise.resolve(),
           start: jest.fn(),
           stop: jest.fn(),
           clear: jest.fn(),
@@ -1469,7 +1469,7 @@ describe('createBridge', () => {
         return {
           scheduleDevice: jest.fn(),
           unscheduleDevice: jest.fn(),
-          pollOrderOn: jest.fn(),
+          whenIdle: () => Promise.resolve(),
           start: jest.fn(),
           stop: jest.fn(),
           clear: jest.fn(),
@@ -1518,7 +1518,7 @@ describe('createBridge', () => {
           return {
             scheduleDevice: jest.fn(),
             unscheduleDevice: jest.fn(),
-            pollOrderOn: jest.fn(),
+            whenIdle: () => Promise.resolve(),
             start: jest.fn(),
             stop: jest.fn(),
             clear: jest.fn(),
@@ -1592,7 +1592,7 @@ describe('createBridge', () => {
         return {
           scheduleDevice: jest.fn(),
           unscheduleDevice: jest.fn(),
-          pollOrderOn: jest.fn(),
+          whenIdle: () => Promise.resolve(),
           start: jest.fn(),
           stop: jest.fn(),
           clear: jest.fn(),
@@ -1672,7 +1672,8 @@ describe('createBridge', () => {
       expect(mockPollingScheduler.scheduleDevice).toHaveBeenCalledWith(
         'device1',
         deviceConfig,
-        mockDriver
+        mockDriver,
+        { connection: deviceConfig.connection }
       )
     })
 
@@ -1789,7 +1790,7 @@ describe('createBridge', () => {
         return {
           scheduleDevice: jest.fn(),
           unscheduleDevice: jest.fn(),
-          pollOrderOn: jest.fn(),
+          whenIdle: () => Promise.resolve(),
           start: jest.fn(),
           stop: jest.fn(),
           clear: jest.fn(),

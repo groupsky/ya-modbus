@@ -121,6 +121,8 @@ export interface PortResolverOptions {
    * resolvers of one program, so that a new resolver does not forget it.
    */
   ambiguous?: Set<string>
+  /** Lists the serial ports (default: listSerialPorts) */
+  listPorts?: () => Promise<SerialPortInfo[]>
   /** True when an adapter that matches belongs to another device, so it is not opened */
   isTaken?: (adapter: SerialPortInfo) => boolean
   /** Called with the result of each search for a USB adapter */
@@ -140,7 +142,12 @@ export interface PortResolverOptions {
  */
 export function createPortResolver(
   port: UsbSerialPort,
-  { ambiguous = new Set<string>(), isTaken, onResolution }: PortResolverOptions = {}
+  {
+    ambiguous = new Set<string>(),
+    listPorts = listSerialPorts,
+    isTaken,
+    onResolution,
+  }: PortResolverOptions = {}
 ): () => Promise<string> {
   const match = normalizeSerialPortMatch(port.usb)
   const unset = match.serialNumber === undefined ? 'serialNumber or location' : 'location'
@@ -150,7 +157,7 @@ export function createPortResolver(
     candidates.map(describeCandidate).join(', ')
 
   return async () => {
-    const ports = await listSerialPorts()
+    const ports = await listPorts()
     const matches = matchSerialPorts(ports, match)
     const [adapter] = matches
 
