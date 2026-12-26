@@ -189,6 +189,34 @@ describe('Bridge availability', () => {
     }
   })
 
+  test('a subscription to the bridge status still works after a reconnect', async () => {
+    const bridge = createBridge(
+      createTestBridgeConfig(broker, { mqtt: { url: broker.url, reconnectPeriod: 30 } })
+    )
+    const ready = new Promise<Client>((resolve) => broker.broker.once('clientReady', resolve))
+    const subscribed = waitForSubscribe(broker, 'modbus/bridge/status')
+    await bridge.start()
+    try {
+      const client = await ready
+      await subscribed
+      const seen: string[] = []
+      await bridge.subscribe('bridge/status', ({ payload }) => seen.push(payload.toString()))
+
+      const subscribedAgain = waitForSubscribe(broker, 'modbus/bridge/status')
+      client.conn.destroy()
+      await subscribedAgain
+      seen.length = 0
+
+      const online = waitForPublish(broker, 'modbus/bridge/status')
+      await bridge.publish('bridge/status', 'online', { retain: true })
+      await online
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(seen).toContain('online')
+    } finally {
+      await bridge.stop()
+    }
+  })
+
   test('a user of the bridge cannot turn the correction off with unsubscribe', async () => {
     const bridge = createBridge(createTestBridgeConfig(broker))
     const subscribed = waitForSubscribe(broker, 'modbus/bridge/status')
