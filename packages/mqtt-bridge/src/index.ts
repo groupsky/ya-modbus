@@ -189,7 +189,7 @@ export function createBridge(
     getAdapter: (deviceId) =>
       hasUsbPort(deviceId) ? driverLoader.getAdapter(deviceId) : undefined,
     publish: (deviceId, fields) => publishDeviceMessage(deviceId, 'adapter', fields),
-    onUpdate: (deviceId, resolution) => autoProbe(deviceId, resolution),
+    onUpdate: (deviceId, resolution) => autoProbe.update(deviceId, resolution),
     logger,
   })
   const adapterSelection = createAdapterSelection({
@@ -854,7 +854,7 @@ export function createBridge(
             ),
             subscribeToCommands(deviceConfig.deviceId, 'adapter/probe', (deviceId, message) =>
               handleProbeCommand(deviceId, message, {
-                probe: probeAdapter,
+                probe: autoProbe.probe,
                 publishResult: createResultPublisher(deviceId, 'adapter/result'),
                 logger,
               })
@@ -921,7 +921,7 @@ export function createBridge(
       return adapterSelection.select(deviceId, adapter)
     },
 
-    probeDeviceAdapter: probeAdapter,
+    probeDeviceAdapter: autoProbe.probe,
   }
 
   // Set bridge reference now that bridge is defined

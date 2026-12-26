@@ -830,14 +830,20 @@ describe('probeDeviceAdapter', () => {
 
     test('is not there for a device with a path', async () => {
       const topics: string[] = []
-      broker.broker.on('subscribe', (subscriptions) =>
-        topics.push(...subscriptions.map(({ topic }) => topic))
-      )
+      const allSubscribed = new Promise<void>((resolve) => {
+        broker.broker.on('subscribe', (subscriptions) => {
+          topics.push(...subscriptions.map(({ topic }) => topic))
+          if (topics.includes('modbus/last')) resolve()
+        })
+      })
       answers = { '/dev/ttyUSB9': register() }
       await start([meter('meter1', '/dev/ttyUSB9')])
       await waitForMessage('modbus/meter1/data')
+      // The broker tells about a subscription later than it sends the data
+      await bridge.subscribe('last', () => undefined)
+      await allSubscribed
 
-      expect(topics.sort()).toEqual(['modbus/bridge/status', 'modbus/meter1/set'])
+      expect(topics).toEqual(['modbus/bridge/status', 'modbus/meter1/set', 'modbus/last'])
     })
   })
 })
