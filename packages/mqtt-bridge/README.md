@@ -602,7 +602,7 @@ All topics start with `topicPrefix` (default: `modbus`).
 | `{topicPrefix}/{deviceId}/adapter/set`    | bridge subscribes               | 0 (subscription) | only once, see the section | JSON, only with a USB identity in `port`, see [Selecting an Adapter at Run Time](#selecting-an-adapter-at-run-time) |
 | `{topicPrefix}/{deviceId}/adapter/result` | bridge publishes                | 0                | no                         | JSON, only with a USB identity in `port`, see [Selecting an Adapter at Run Time](#selecting-an-adapter-at-run-time) |
 | `{topicPrefix}/{deviceId}/stats`          | bridge publishes                | 0                | no                         | JSON, only with `statsInterval`, see [Device Stats](#device-stats)                                                  |
-| `{topicPrefix}/{deviceId}/set`            | bridge subscribes               | 0 (subscription) | ignored                    | JSON, see [Writing Data Points](#writing-data-points)                                                               |
+| `{topicPrefix}/{deviceId}/set`            | bridge subscribes               | 0 (subscription) | only once, see the section | JSON, see [Writing Data Points](#writing-data-points)                                                               |
 | `{topicPrefix}/{deviceId}/set/result`     | bridge publishes                | 0                | no                         | JSON, see [Writing Data Points](#writing-data-points)                                                               |
 
 The bridge uses no other topics.
@@ -915,7 +915,9 @@ The bridge publishes the result on `{topicPrefix}/{deviceId}/adapter/result` (Qo
 
 Publish commands without retain, as [write messages](#writing-data-points). A command published with retain works once. The bridge ignores the copy that the broker keeps and sends again at every start of the bridge, and logs a warning. A failed command is also logged.
 
-Wait for the result before you write to the device. The bridge refuses a write while the adapter of the device changes, and also one that still waited for its turn when the change began. When no result comes, send the command again: the bridge does not get a command that is sent while it is not connected to the broker.
+Wait for the result before you write to the device. The bridge refuses a write that comes while the adapter of the device changes. A write that came before the command goes to the old adapter, or is refused when it still waits for its turn.
+
+When no result comes, the bridge may not have got the command: it gets no messages while it is not connected to the broker, and for a moment after each connect, until the broker has accepted its subscriptions. Look at the retained message on `{topicPrefix}/{deviceId}/adapter`, and send the command again if needed. Use `location` for this: a `path` can belong to another adapter by then.
 
 A program that uses the bridge as a library can call `setDeviceAdapter()`. It rejects where a command gives `"ok": false`:
 
