@@ -33,6 +33,7 @@ describe('createDeviceReconnect', () => {
       knownPorts: {
         set: () => restorePorts,
         hold: () => releaseOld,
+        others: () => [],
         remove: jest.fn(),
         reset: jest.fn(),
       },

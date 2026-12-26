@@ -11,16 +11,16 @@ import type { AdapterSelector, DeviceConfig, DeviceConnection, Logger } from './
 import { usbPortOf } from './usb-ports.js'
 
 /** The connection of a device with its selected adapter instead of the one in the config */
-export function withSelection(
+export function withSelected(
   connection: DeviceConnection,
-  selection: AdapterSelection | undefined
+  selected: AdapterSelection['selected'] | undefined
 ): DeviceConnection {
   const port = usbPortOf(connection)
-  if (!port || !selection || connection.type !== 'rtu') return connection
+  if (!port || !selected || connection.type !== 'rtu') return connection
   // The selected adapter can be in another USB port than the one in the config
   const { location: _, ...identity } = port.usb
   // The serial number of the config wins, also over a state file that somebody edited
-  return { ...connection, port: { usb: { ...selection.selected, ...identity } } }
+  return { ...connection, port: { usb: { ...selected, ...identity } } }
 }
 
 const text = z.string().min(1)
@@ -44,11 +44,10 @@ function findAdapter(
   { usb }: UsbSerialPort,
   selector: AdapterSelector
 ): SerialPortInfo {
-  const { location: _, ...identity } = usb
-  const fitting = matchSerialPorts(ports, identity)
+  const fitting = matchSerialPorts(ports, usb)
   const found =
     'location' in selector
-      ? matchSerialPorts(fitting, { ...identity, location: selector.location })
+      ? matchSerialPorts(fitting, { ...usb, location: selector.location })
       : fitting.filter(({ path }) => path === selector.path)
   const [adapter] = found
   if (!adapter) {
@@ -63,18 +62,17 @@ function findAdapter(
   return adapter
 }
 
-/** What to store, so that the same adapter is found again under another path */
-function identify(
+/**
+ * What to store, so that the same adapter is found again under another path
+ *
+ * @throws Error when it could not be found again
+ */
+export function identifyAdapter(
   adapter: SerialPortInfo,
   ports: readonly SerialPortInfo[],
-  selector: AdapterSelector
+  location = adapter.locations[0]
 ): AdapterSelection['selected'] {
-  const { path, vendorId, productId, serialNumber, locations } = adapter
-  // An adapter can have two locations. Keep the name that the caller knows.
-  const location =
-    'location' in selector
-      ? locations.find((name) => selector.location.endsWith(name))
-      : locations[0]
+  const { path, vendorId, productId, serialNumber } = adapter
   if (location !== undefined) return { location }
 
   const sameSerial = ports.filter(
@@ -88,6 +86,14 @@ function identify(
     `The adapter ${path} has no location and no serial number of its own, so the bridge could not ` +
       'find it again. In a container, mount /dev/serial/by-path'
   )
+}
+
+/** What a task can use while it changes the adapter of a device, see `run` */
+export interface AdapterChange {
+  /** The USB identity of the config without the location: every adapter that can be selected */
+  port: UsbSerialPort
+  /** Use the adapter for the device and keep it, or go back to the config with `undefined` */
+  select: (selected: AdapterSelection['selected'] | undefined) => Promise<void>
 }
 
 interface AdapterSelectionOptions<Device extends { config: DeviceConfig }> {
@@ -117,7 +123,12 @@ export function createAdapterSelection<Device extends { config: DeviceConfig }>(
   dropOutdated: (config: DeviceConfig) => void
   /** Select an adapter, or go back to the config with `null` */
   select: (deviceId: string, selector: AdapterSelector | null) => Promise<void>
-  /** True while a change of the device waits or runs */
+  /** Run a task that can change the adapter of a device, one task at a time */
+  run: <T>(
+    deviceId: string,
+    task: (device: Device, change: AdapterChange) => Promise<T>
+  ) => Promise<T>
+  /** True while a task of the device waits or runs */
   isChanging: (deviceId: string) => boolean
 } {
   /** The stored selection, unless the port in the config changed after it was made */
@@ -132,43 +143,72 @@ export function createAdapterSelection<Device extends { config: DeviceConfig }>(
     return selection.configured === serialPortKey(port) ? selection : undefined
   }
 
-  const change = async (device: Device, value: AdapterSelector | null): Promise<void> => {
-    const selector = value === null ? null : parseSelector(value)
+  const startChange = (device: Device): AdapterChange => {
     const { config } = device
-    const { deviceId } = config
+    const { deviceId, connection } = config
     if (config.enabled === false) throw new Error(`Device ${deviceId} is disabled`)
-    const port = usbPortOf(config.connection)
+    const port = usbPortOf(connection)
     if (!port) throw new Error(`Device ${deviceId} has no USB identity in connection.port`)
+    const { location: _, ...usb } = port.usb
+    return { port: { usb }, select: (selected) => use(device, selected) }
+  }
 
-    let selection: AdapterSelection | undefined
-    if (selector) {
-      const ports = await listPorts()
-      const adapter = findAdapter(ports, port, selector)
-      selection = {
-        deviceId,
-        configured: serialPortKey(port),
-        selected: identify(adapter, ports, selector),
-      }
-    }
-
-    await connect(device, withSelection(config.connection, selection), () =>
+  const use = async (
+    device: Device,
+    selected: AdapterSelection['selected'] | undefined
+  ): Promise<void> => {
+    const { deviceId, connection } = device.config
+    const configured = serialPortKey((connection as { port: UsbSerialPort }).port)
+    const selection = selected && { deviceId, configured, selected }
+    await connect(device, withSelected(connection, selected), () =>
       selections.set(deviceId, selection)
     )
 
     logger.info(
       `Device ${deviceId} uses ` +
-        (selection
-          ? `the selected adapter: ${JSON.stringify(selection.selected)}`
+        (selected
+          ? `the selected adapter: ${JSON.stringify(selected)}`
           : 'the adapter of the config') +
         (selections.persistent ? '' : '. It is not kept after a restart: stateDir is not set')
     )
   }
 
+  const selectAdapter = async (
+    { port, select }: AdapterChange,
+    value: AdapterSelector | null
+  ): Promise<void> => {
+    if (value === null) return select(undefined)
+    const selector = parseSelector(value)
+    const ports = await listPorts()
+    const adapter = findAdapter(ports, port, selector)
+    // An adapter can have two locations. Keep the name that the caller knows.
+    const location =
+      'location' in selector
+        ? adapter.locations.find((name) => selector.location.endsWith(name))
+        : undefined
+    return select(identifyAdapter(adapter, ports, location))
+  }
+
   let last: Promise<unknown> = Promise.resolve()
-  // The device of each change that waits or runs
+  // The device of each task that waits or runs
   const changing: Device[] = []
+  const run = <T>(
+    deviceId: string,
+    task: (device: Device, change: AdapterChange) => Promise<T>
+  ): Promise<T> => {
+    // The device now: another one can have the same ID when it is the turn of this task
+    const device = getDevice(deviceId)
+    if (!device) return Promise.reject(new Error(`Device ${deviceId} not found`))
+    changing.push(device)
+    const result = last
+      .then(() => task(device, startChange(device)))
+      .finally(() => changing.splice(changing.indexOf(device), 1))
+    last = result.catch(() => undefined)
+    return result
+  }
+
   return {
-    connectionOf: (config) => withSelection(config.connection, currentSelection(config)),
+    connectionOf: (config) => withSelected(config.connection, currentSelection(config)?.selected),
     dropOutdated(config) {
       if (!usbPortOf(config.connection) || currentSelection(config)) return
       if (!selections.get(config.deviceId)) return
@@ -178,17 +218,9 @@ export function createAdapterSelection<Device extends { config: DeviceConfig }>(
       )
       selections.drop(config.deviceId)
     },
-    select(deviceId, selector) {
-      // The device now: another one can have the same ID when it is the turn of this change
-      const device = getDevice(deviceId)
-      if (!device) return Promise.reject(new Error(`Device ${deviceId} not found`))
-      changing.push(device)
-      const result = last
-        .then(() => change(device, selector))
-        .finally(() => changing.splice(changing.indexOf(device), 1))
-      last = result.catch(() => undefined)
-      return result
-    },
+    run,
+    select: (deviceId, selector) =>
+      run(deviceId, (_device, change) => selectAdapter(change, selector)),
     isChanging: (deviceId) => changing.some((device) => device === getDevice(deviceId)),
   }
 }

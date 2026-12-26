@@ -21,6 +21,7 @@ import {
 } from '@ya-modbus/transport'
 
 import { DRIVER_NAME_RULE, getDriverPackageCandidates } from './driver-name.js'
+import { readOnlyTransport } from './read-only-transport.js'
 import type { DeviceConfig, DeviceConnection, Logger, RTUConnection } from './types.js'
 
 /** Loads a driver package by name; the default is `loadDriver` from `@ya-modbus/driver-loader`. Tests pass a fake. */
@@ -188,8 +189,12 @@ export class DriverLoader {
     string,
     { state: { removed: boolean }; done: Promise<unknown> }
   >()
+  // Reads of readOnce() that are not finished, by device ID
+  private readonly singleReads = new Map<string, { cancel: () => Promise<void> }>()
   private readonly loadDriverFn: LoadDriverFunction
   private readonly transportManager: TransportManager
+  private readonly onCloseError = (error: unknown): void =>
+    this.logger.error('Error closing connection:', error)
 
   constructor(
     loadDriverFn?: LoadDriverFunction,
@@ -198,11 +203,7 @@ export class DriverLoader {
   ) {
     this.loadDriverFn = loadDriverFn ?? loadDriverPackage
     this.transportManager =
-      transportManager ??
-      new TransportManager({
-        startLost: true,
-        onCloseError: (error) => logger.error('Error closing connection:', error),
-      })
+      transportManager ?? new TransportManager({ startLost: true, onCloseError: this.onCloseError })
   }
 
   /**
@@ -324,6 +325,70 @@ export class DriverLoader {
   }
 
   /**
+   * Read a device with a new instance of its driver, on a connection that only this read uses. The
+   * driver cannot write. The connection is closed at the end, also when the device is unloaded.
+   *
+   * @param device - Driver and model, as in loadDriver()
+   * @param connection - Serial connection to use instead of the one of the device
+   * @param read - Reads with the driver
+   * @throws Error of the read, or when the port does not open or the device is unloaded meanwhile
+   */
+  async readOnce(
+    { deviceId, driver: driverName, device: model }: DeviceConfig,
+    connection: RTUConnection,
+    read: (driver: DeviceDriver) => Promise<void>
+  ): Promise<void> {
+    const manager = new TransportManager({ onCloseError: this.onCloseError })
+    let cancelled = false
+    const checkCancelled = (): void => {
+      if (cancelled) throw new Error(`Device ${deviceId} was removed while it was read`)
+    }
+
+    const run = async (): Promise<void> => {
+      const loaded = await loadDriverByName(driverName, this.loadDriverFn)
+      const loadedDriver = selectModel(loaded.loadedDriver, loaded.packageName, model)
+      checkCancelled()
+      const transport = await manager.getTransport({
+        ...toRTUConfig(connection, loadedDriver, loaded.packageName),
+        logger: retryLogger(this.logger, deviceId, connection.slaveId),
+      })
+      checkCancelled()
+      const driver = await loadedDriver.createDriver({
+        transport: readOnlyTransport(transport),
+        slaveId: connection.slaveId,
+        ...(model !== undefined ? { device: model } : {}),
+      })
+      try {
+        await driver.initialize?.()
+        await read(driver)
+      } finally {
+        try {
+          await driver.destroy?.()
+        } catch {
+          // What the read found is still true
+        }
+      }
+      checkCancelled()
+    }
+
+    const done = run().finally(() => manager.closeAll())
+    const singleRead = {
+      cancel: async () => {
+        cancelled = true
+        // Requests that run now reject
+        await manager.closeAll()
+        await done.catch(() => undefined)
+      },
+    }
+    this.singleReads.set(deviceId, singleRead)
+    try {
+      await done
+    } finally {
+      this.singleReads.delete(deviceId)
+    }
+  }
+
+  /**
    * Unload a driver instance and release its transport. The port closes when no other device
    * uses it. A driver that is still loading is stopped: this waits until its load ends and
    * releases its transport, and the load fails.
@@ -340,6 +405,8 @@ export class DriverLoader {
   }
 
   private async unloadOnce(deviceId: string): Promise<void> {
+    await this.singleReads.get(deviceId)?.cancel()
+
     const load = this.loads.get(deviceId)
     if (load) {
       load.state.removed = true

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import type { AdapterSelector, Logger, MqttMessage } from './types.js'
+import type { AdapterProbeResult, AdapterSelector, Logger, MqttMessage } from './types.js'
 
 // No control characters: the name is written to the log
 const name = z
@@ -15,15 +15,17 @@ const commandSchema = z.union([
 
 type AdapterCommand = z.infer<typeof commandSchema>
 
-/** Command to select the adapter of a device: a JSON object with exactly one known key */
-function parseAdapterCommand(payload: Buffer): AdapterCommand {
-  let value: unknown
+function parseJson(payload: Buffer): unknown {
   try {
-    value = JSON.parse(payload.toString())
+    return JSON.parse(payload.toString())
   } catch {
     throw new Error('The message is not valid JSON')
   }
-  const result = commandSchema.safeParse(value)
+}
+
+/** Command to select the adapter of a device: a JSON object with exactly one known key */
+function parseAdapterCommand(payload: Buffer): AdapterCommand {
+  const result = commandSchema.safeParse(parseJson(payload))
   if (!result.success) {
     throw new Error(
       'The message must be a JSON object with one of "location": "<name>", "path": "<path>" ' +
@@ -33,17 +35,29 @@ function parseAdapterCommand(payload: Buffer): AdapterCommand {
   return result.data
 }
 
-interface AdapterCommandOptions {
-  select: (deviceId: string, adapter: AdapterSelector | null) => Promise<void>
+const probeSchema = z.strictObject({ probe: z.literal(true) })
+
+function parseProbeCommand(payload: Buffer): z.infer<typeof probeSchema> {
+  const result = probeSchema.safeParse(parseJson(payload))
+  if (!result.success) throw new Error('The message must be the JSON object {"probe": true}')
+  return result.data
+}
+
+interface CommandOptions {
   publishResult: (result: Record<string, unknown>) => void
   logger: Logger
 }
 
-/** Handle a message on the topic `{deviceId}/adapter/set`. Never rejects. */
-export async function handleAdapterCommand(
+/**
+ * Parse and run a command. `run` returns more fields for the result: with an `error`, the command
+ * failed.
+ */
+async function handleCommand<Command>(
   deviceId: string,
   message: MqttMessage,
-  { select, publishResult, logger }: AdapterCommandOptions
+  { publishResult, logger }: CommandOptions,
+  parse: (payload: Buffer) => Command,
+  run: (command: Command) => Promise<{ error?: string }>
 ): Promise<void> {
   // The broker sends a retained message again at every start of the bridge and after every
   // reconnect. It would undo a later selection.
@@ -52,14 +66,46 @@ export async function handleAdapterCommand(
     return
   }
 
-  let command: AdapterCommand | undefined
+  let command: Command | undefined
+  let result: { error?: string }
   try {
-    command = parseAdapterCommand(message.payload)
-    await select(deviceId, 'reset' in command ? null : command)
-    publishResult({ ok: true, command })
+    command = parse(message.payload)
+    result = await run(command)
   } catch (error) {
-    const reason = (error as Error).message
-    logger.warn(`Adapter command for device ${deviceId} failed: ${reason}`)
-    publishResult({ ok: false, error: reason, command })
+    result = { error: (error as Error).message }
   }
+  const { error } = result
+  if (error !== undefined) logger.warn(`Adapter command for device ${deviceId} failed: ${error}`)
+  publishResult({ ok: error === undefined, ...result, command })
+}
+
+/** Handle a message on the topic `{deviceId}/adapter/set`. Never rejects. */
+export function handleAdapterCommand(
+  deviceId: string,
+  message: MqttMessage,
+  options: CommandOptions & {
+    select: (deviceId: string, adapter: AdapterSelector | null) => Promise<void>
+  }
+): Promise<void> {
+  return handleCommand(deviceId, message, options, parseAdapterCommand, async (command) => {
+    await options.select(deviceId, 'reset' in command ? null : command)
+    return {}
+  })
+}
+
+/** Handle a message on the topic `{deviceId}/adapter/probe`. Never rejects. */
+export function handleProbeCommand(
+  deviceId: string,
+  message: MqttMessage,
+  options: CommandOptions & { probe: (deviceId: string) => Promise<AdapterProbeResult> }
+): Promise<void> {
+  return handleCommand(deviceId, message, options, parseProbeCommand, async () => {
+    const { selected, probed } = await options.probe(deviceId)
+    if (selected) return { selected, probed }
+    const good = probed.filter(({ ok }) => ok).map(({ adapter }) => adapter.path)
+    const error = good.length
+      ? `${good.length} adapters gave a good answer: ${good.join(', ')}. Select one of them`
+      : 'No adapter gave a good answer'
+    return { error, probed }
+  })
 }

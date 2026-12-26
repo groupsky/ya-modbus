@@ -1090,7 +1090,7 @@ describe('Bridge with the USB identity of an adapter', () => {
         const unsubscribed = new Promise<void>((resolve) =>
           broker.broker.on('unsubscribe', (names) => {
             topics.push(...names)
-            if (topics.length === 2) resolve()
+            if (topics.length === 3) resolve()
           })
         )
 
@@ -1098,7 +1098,7 @@ describe('Bridge with the USB identity of an adapter', () => {
         await unsubscribed
         await waitFor(({ topic, payload }) => topic === 'modbus/meter1/adapter' && payload === '')
 
-        expect(topics.sort()).toEqual([SET, 'modbus/meter1/set'])
+        expect(topics.sort()).toEqual(['modbus/meter1/adapter/probe', SET, 'modbus/meter1/set'])
       })
 
       test('publishes no result of a command from before a restart', async () => {
