@@ -1,6 +1,7 @@
 /**
  * The driver against an emulated MBSL32DI over a real TCP connection: every data point is
- * read, and no write reaches the module.
+ * read, and no write reaches the module. The emulated module refuses every address that is not in
+ * its list.
  */
 
 import { createServer, type AddressInfo } from 'node:net'
@@ -42,7 +43,7 @@ describe('driver with an emulated MBSL32DI', () => {
   beforeEach(async () => {
     const port = await getFreePort()
     emulator = new ModbusEmulator({ transport: 'tcp', host: HOST, port })
-    emulator.addDevice({ slaveId: 2, registers: REGISTERS })
+    emulator.addDevice({ slaveId: 2, refuseUnknownAddresses: true, registers: REGISTERS })
     await emulator.start()
 
     const transport = await createTCPTransport({ host: HOST, port, slaveId: 2, timeout: 2000 })
