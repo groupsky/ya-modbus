@@ -65,7 +65,7 @@
     "@ya-modbus/emulator": "*",
     "jest": "^30.2.0",
     "ts-jest": "^29.1.1",
-    "typescript": "^5.7.2"
+    "typescript": "^6.0.3"
   },
   "module": "./dist/esm/src/index.js",
   "exports": {
