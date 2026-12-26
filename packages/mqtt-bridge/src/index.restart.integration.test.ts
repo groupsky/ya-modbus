@@ -3,6 +3,8 @@ import {
   createTestBridgeWithMockDriver,
   startTestBroker,
   waitForPublish,
+  waitForSubscribe,
+  withTimeout,
   type TestBroker,
 } from './utils/test-utils.js'
 
@@ -56,7 +58,9 @@ describe('Bridge that is started again after a stop', () => {
         await bridge.start()
         const stats = waitForPublish(broker, 'modbus/new/stats', 3000)
         await bridge.addDevice(device('new'))
-        await stats
+        const { payload } = await stats
+        expect(JSON.parse(payload.toString())).toMatchObject({ deviceId: 'new', errors: 0 })
+        expect(topics).toContain('modbus/new/data')
 
         expect(topics.filter((topic) => topic.startsWith('modbus/old/'))).toEqual([])
         expect(mockDriver.readDataPoints).toHaveBeenCalledTimes(readsOfFirstRun)
@@ -66,6 +70,45 @@ describe('Bridge that is started again after a stop', () => {
       }
     }
   )
+
+  test('does not mix an operation of the first run that is still in flight into the second run', async () => {
+    const { config, driverLoader, mockDriver } = createTestBridgeWithMockDriver(broker)
+    Object.assign(mockDriver.dataPoints, [{ id: 'power', type: 'number', access: 'rw' }])
+    let endWrite: () => void = () => undefined
+    const writeStarted = new Promise<void>((resolve) => {
+      mockDriver.writeDataPoint.mockImplementation(() => {
+        resolve()
+        return new Promise<void>((end) => (endWrite = end))
+      })
+    })
+    const bridge = createBridge(config, { driverLoader })
+
+    await bridge.start()
+    try {
+      const subscribed = waitForSubscribe(broker, 'modbus/old/set')
+      await bridge.addDevice({ ...device('old'), polling: { interval: 60000 }, allowWrites: true })
+      await subscribed
+      await bridge.publish('old/set', '{"power":1}')
+      await withTimeout(writeStarted, 2000, 'Timeout waiting for the write')
+      await bridge.stop()
+
+      const topics: string[] = []
+      broker.broker.on('publish', ({ topic }) => topics.push(topic))
+      await bridge.start()
+      // On the same connection. Its polls do not wait for the old write.
+      const data = waitForPublish(broker, 'modbus/new/data', 2000)
+      await bridge.addDevice(device('new'))
+      await data
+
+      endWrite()
+      await waitForPublish(broker, 'modbus/new/data', 2000)
+      expect(topics.filter((topic) => topic.startsWith('modbus/old/'))).toEqual([])
+      // The driver is destroyed, so it is not read after the write
+      expect(mockDriver.readDataPoints).not.toHaveBeenCalled()
+    } finally {
+      await bridge.stop()
+    }
+  })
 
   test('forgets the devices of the first run also when a driver fails to unload', async () => {
     const { config, driverLoader, mockDriver } = createTestBridgeWithMockDriver(broker)

@@ -243,16 +243,22 @@ export function createBridge(
       return
     }
 
+    // A write that ends after a stop and a new start belongs to a device of the first run
+    const session = client
+    const publishResult = (result: Record<string, unknown>): void => {
+      if (client === session) publishDeviceMessage(deviceId, 'set/result', result)
+    }
+
     let values: Record<string, unknown> | undefined
     try {
       values = parseWriteValues(message.payload)
       await pollingScheduler.writeDevice(deviceId, values)
-      publishDeviceMessage(deviceId, 'set/result', { ok: true, values })
+      publishResult({ ok: true, values })
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
       logger.warn(`Write to device ${deviceId} failed: ${reason}`)
       const written = error instanceof WriteError ? error.written : []
-      publishDeviceMessage(deviceId, 'set/result', { ok: false, error: reason, written, values })
+      publishResult({ ok: false, error: reason, written, values })
     }
   }
 

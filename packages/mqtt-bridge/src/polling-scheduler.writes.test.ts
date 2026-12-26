@@ -110,7 +110,8 @@ describe('PollingScheduler writeDevice', () => {
     },
   ])('drops the data of $name when the devices are cleared meanwhile', async ({ read }) => {
     const onData = jest.fn()
-    scheduler = new PollingScheduler(onData, onError)
+    const onRead = jest.fn()
+    scheduler = new PollingScheduler(onData, onError, onRead)
     let endRead: (data: Record<string, unknown>) => void = () => undefined
     readDataPoints.mockReturnValueOnce(new Promise((resolve) => (endRead = resolve)))
     scheduler.scheduleDevice('thermostat', config, driver)
@@ -125,6 +126,8 @@ describe('PollingScheduler writeDevice', () => {
     await jest.advanceTimersByTimeAsync(INTERVAL * 2)
 
     expect(onData).not.toHaveBeenCalled()
+    // It would count in the stats of a new device with the same ID
+    expect(onRead).not.toHaveBeenCalled()
     expect(readDataPoints).toHaveBeenCalledTimes(1)
   })
 

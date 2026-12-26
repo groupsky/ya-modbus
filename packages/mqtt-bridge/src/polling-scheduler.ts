@@ -165,10 +165,12 @@ export class PollingScheduler {
   }
 
   /**
-   * Stop polling all devices and remove them from the schedule
+   * Remove all devices from the schedule. Only after their connections are closed: a device that is
+   * scheduled later does not wait for a poll or write that still runs.
    */
   clear(): void {
     for (const deviceId of [...this.devices.keys()]) this.unscheduleDevice(deviceId)
+    this.lastPolls.clear()
   }
 
   /**
@@ -192,7 +194,7 @@ export class PollingScheduler {
 
     await this.inTurn(device.connectionKey, async () => {
       // The device can be unscheduled, or polling stopped, while the write waits for its turn
-      if (!this.running || this.devices.get(deviceId) !== device) {
+      if (!this.running || !this.isCurrent(deviceId, device)) {
         throw new Error(`Device ${deviceId} is not polled`)
       }
 
@@ -210,22 +212,32 @@ export class PollingScheduler {
           written.push(id)
         }
       } finally {
-        try {
-          const start = performance.now()
-          const data = await this.readDevice(deviceId, device)
-          const readMs = msSince(start)
-          device.lastFailureCount = 0
-          // Not for a device that is unscheduled during the write or the read
-          if (this.devices.get(deviceId) === device) {
-            this.onData(deviceId, data, { readMs, afterWrite: true, ...this.failedInfo(device) })
-          }
-        } catch (error) {
-          this.logger.warn(
-            `Failed to read device ${deviceId} after a write, the next poll reads it: ${error instanceof Error ? error.message : String(error)}`
-          )
-        }
+        // Not for a device that is unscheduled meanwhile: its driver may be destroyed
+        if (this.isCurrent(deviceId, device)) await this.readAfterWrite(deviceId, device)
       }
     })
+  }
+
+  // A failed read after a write is left to the next poll and is not a failed poll
+  private async readAfterWrite(deviceId: string, device: ScheduledDevice): Promise<void> {
+    try {
+      const start = performance.now()
+      const data = await this.readDevice(deviceId, device)
+      const readMs = msSince(start)
+      device.lastFailureCount = 0
+      if (this.isCurrent(deviceId, device)) {
+        this.onData(deviceId, data, { readMs, afterWrite: true, ...this.failedInfo(device) })
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Failed to read device ${deviceId} after a write, the next poll reads it: ${error instanceof Error ? error.message : String(error)}`
+      )
+    }
+  }
+
+  // False when the device was unscheduled, also when its ID is scheduled again
+  private isCurrent(deviceId: string, device: ScheduledDevice): boolean {
+    return this.devices.get(deviceId) === device
   }
 
   /**
@@ -395,7 +407,8 @@ export class PollingScheduler {
     return { ...device.staticValues, ...data }
   }
 
-  // Read the device and report how long it took, also when the read fails
+  // Read the device and report how long it took, also when the read fails. Not for a device that
+  // is unscheduled during the read: its ID may belong to another device now.
   private async timedRead(
     deviceId: string,
     device: ScheduledDevice
@@ -404,10 +417,10 @@ export class PollingScheduler {
     try {
       const data = await this.readDevice(deviceId, device)
       const readMs = msSince(start)
-      this.onRead?.(deviceId, readMs, true)
+      if (this.isCurrent(deviceId, device)) this.onRead?.(deviceId, readMs, true)
       return { data, readMs }
     } catch (error) {
-      this.onRead?.(deviceId, msSince(start), false)
+      if (this.isCurrent(deviceId, device)) this.onRead?.(deviceId, msSince(start), false)
       throw error
     }
   }
@@ -418,7 +431,7 @@ export class PollingScheduler {
   private reportFailure(deviceId: string, device: ScheduledDevice, error: unknown): void {
     // A stop of the bridge or the removal of the device closes the connection during the read.
     // That says nothing about the device.
-    if (!this.running || this.devices.get(deviceId) !== device) return
+    if (!this.running || !this.isCurrent(deviceId, device)) return
 
     // Increment failure count - scheduler owns this state
     device.lastFailureCount++
@@ -449,12 +462,12 @@ export class PollingScheduler {
       // When the device is unscheduled or polling stops while the poll waits for its turn, the
       // device is not read.
       const read = await this.inTurn(device.connectionKey, async () =>
-        this.running && this.devices.get(deviceId) === device
+        this.running && this.isCurrent(deviceId, device)
           ? this.timedRead(deviceId, device)
           : undefined
       )
       // Also when it is unscheduled during the read: nobody waits for its data any more
-      if (read === undefined || this.devices.get(deviceId) !== device) {
+      if (read === undefined || !this.isCurrent(deviceId, device)) {
         device.readInFlight = false
         return
       }
@@ -479,7 +492,7 @@ export class PollingScheduler {
 
     // The device can be unscheduled during the read, and scheduled again under the same id.
     // Only the device that was polled continues its own chain.
-    if (this.devices.get(deviceId) === device) {
+    if (this.isCurrent(deviceId, device)) {
       this.scheduleNextPoll(deviceId, device)
     }
   }
