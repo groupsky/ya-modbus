@@ -75,8 +75,8 @@ export class PollingScheduler {
   private running = false
   // Per connection: settles when the last poll or write that waits for its turn has ended
   private lastPolls = new Map<string, Promise<unknown>>()
-  // Writes that run now, with the read after them
-  private runningWrites = new Set<Promise<unknown>>()
+  // Writes that run or wait for their turn, with the read after them
+  private writes = new Set<Promise<unknown>>()
   // Set while a task of withoutWrites() runs, and settles with it
   private writePause: Promise<unknown> | undefined
   private fixedLines = new FixedOrderLines({
@@ -225,30 +225,30 @@ export class PollingScheduler {
     }
     checkWrites(device.config, device.driver.dataPoints, values)
 
-    await this.inTurn(device.connectionKey, async () => {
-      while (this.writePause) await this.writePause
+    // Before it takes its turn, so that the polls on this connection go on
+    while (this.writePause) await this.writePause
+    const write = this.inTurn(device.connectionKey, async () => {
       // The device can be unscheduled, or polling stopped, while the write waits for its turn
       if (!this.running || !this.isCurrent(deviceId, device)) {
         throw new Error(`Device ${deviceId} is not polled`)
       }
-
-      const write = this.writeValues(deviceId, device, values)
-      const ended = write.catch(() => undefined)
-      this.runningWrites.add(ended)
-      try {
-        await write
-      } finally {
-        this.runningWrites.delete(ended)
-      }
+      await this.writeValues(deviceId, device, values)
     })
+    const ended = write.catch(() => undefined)
+    this.writes.add(ended)
+    try {
+      await write
+    } finally {
+      this.writes.delete(ended)
+    }
   }
 
   /**
-   * Run a task while no write runs, on any connection. Waits for the writes that run now. A write
+   * Run a task while no write runs, on any connection. Waits for the writes that came before. A write
    * that comes during the task waits for the end of the task. One task at a time.
    */
   async withoutWrites<T>(task: () => Promise<T>): Promise<T> {
-    while (this.runningWrites.size > 0) await Promise.all(this.runningWrites)
+    while (this.writes.size > 0) await Promise.all(this.writes)
     const result = task()
     this.writePause = result.catch(() => undefined)
     try {

@@ -1018,14 +1018,14 @@ So the bridge cannot find a device that refuses a data point also at normal poll
 
 A good answer does not prove that it is the right device: another device of the same model with the same slave ID gives one too. When the right one does not answer at that moment, the bridge selects the wrong one. Do not use the probe when such a device is on another bus.
 
-**A free adapter** is one that no other device uses or has in its config: not with its path or a link to it, not with its `location` or `serialNumber`, and not as the only adapter with its IDs. Devices with `enabled: false` count too. The bridge does not open the other ones, and names their device in `error`. So for several devices on one bus, let the bridge find the adapter of the first device, and then select this adapter for the others.
+**A free adapter** is one that no other device uses or has in its config: not with its path or a link to it, not with its `location` or `serialNumber`, and not with only its IDs when no other adapter with these IDs is plugged in. Devices with `enabled: false` count too. The bridge does not open the other ones, and names their device in `error`. So for several devices on one bus, let the bridge find the adapter of the first device, and then select this adapter for the others.
 
 - The command fails when the port of the device is open. When the device uses a wrong adapter, go back to the config with `{ "reset": true }` first, or select another one.
 - An adapter is tried only when the bridge could find it again: see the rule about `location` and serial number above.
 - Only one probe runs at a time, for all devices. A second command for the same device fails until the first one ends. Commands on `adapter/set` wait.
 - An adapter without the device takes as long as a failed read: `connection.timeout` for each of the `connection.attempts`.
 - The bridge starts to read on an adapter only when no write runs on any connection. A write to another device that comes meanwhile waits until this read ends. A write to the device itself is refused.
-- Other devices are polled as before.
+- The polls of other devices go on.
 
 A program can call `probeDeviceAdapter()`. It rejects when the bridge cannot look for the adapter, or cannot select the one that it found:
 

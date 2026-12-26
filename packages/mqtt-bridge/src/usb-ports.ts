@@ -54,6 +54,7 @@ export function createKnownPorts(
     },
     hold(port) {
       held.add(port)
+      report()
       return () => {
         held.delete(port)
         report()

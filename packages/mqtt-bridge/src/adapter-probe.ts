@@ -52,12 +52,21 @@ async function readAllPoints(driver: DeviceDriver): Promise<void> {
 /** The device path that a path in a config leads to now, for example of a link in by-path */
 const resolvePath = (path: string): Promise<string> => realpath(path).catch(() => path)
 
-/** True when the USB identity names this adapter, and not only its kind */
-function isPinned(adapter: SerialPortInfo, { usb }: UsbSerialPort): boolean {
-  if (usb.location === undefined && usb.serialNumber === undefined) return false
+/**
+ * True when the USB identity names this adapter, or when it is the only listed adapter that a device
+ * with only the IDs can mean
+ */
+function isMeant(
+  adapter: SerialPortInfo,
+  { usb }: UsbSerialPort,
+  ports: readonly SerialPortInfo[]
+): boolean {
   const { location: _, ...identity } = usb
   // An adapter without a known location can be at any location
-  return matchSerialPorts([adapter], adapter.locations.length === 0 ? identity : usb).length > 0
+  const match = adapter.locations.length === 0 ? identity : usb
+  if (matchSerialPorts([adapter], match).length === 0) return false
+  if (usb.location !== undefined || usb.serialNumber !== undefined) return true
+  return matchSerialPorts(ports, usb).length === 1
 }
 
 const isSameAdapter = (a: SerialPortInfo, b: SerialPortInfo): boolean =>
@@ -126,10 +135,11 @@ export function createAdapterProbe<Device extends { config: DeviceConfig }>({
     }
   }
 
-  /** The ID of a device that uses the adapter or is pinned to it */
+  /** The ID of another device that uses the adapter or has it in its config */
   const findUser = async (
     deviceId: string,
-    adapter: SerialPortInfo
+    adapter: SerialPortInfo,
+    ports: readonly SerialPortInfo[]
   ): Promise<string | undefined> => {
     const paths = new Map<string, string>()
     for (const [, port] of getOtherPorts(deviceId)) {
@@ -140,45 +150,49 @@ export function createAdapterProbe<Device extends { config: DeviceConfig }>({
         // A link of an adapter that comes back can be missing for a moment
         return paths.get(port) === adapter.path || adapter.locations.includes(basename(port))
       }
-      if (isPinned(adapter, port)) return true
+      if (isMeant(adapter, port, ports)) return true
       const resolution = getAdapter(id)
       return resolution?.state === 'resolved' && isSameAdapter(resolution.adapter, adapter)
     })
     return user?.[0]
   }
 
-  /** Read the device on one adapter. Returns why it is not the adapter of the device, if so. */
-  const readOn = async (
+  /**
+   * Check an adapter again right before it is used: the list is old after the reads on the others
+   *
+   * @returns What to store for the adapter
+   * @throws Error when the adapter is not there, not free, or could not be found again
+   */
+  const checkAdapter = async (
     device: Device,
     port: UsbSerialPort,
     listed: SerialPortInfo
-  ): Promise<string | undefined> => {
-    const { config } = device
-    // The list is old after the reads on the other adapters
+  ): Promise<ReturnType<typeof identifyAdapter>> => {
     const ports = await listPorts()
     const adapter = matchSerialPorts(ports, port.usb).find(
       ({ path, locations }) =>
         path === listed.path && locations.join('/') === listed.locations.join('/')
     )
-    if (!adapter) return 'The adapter was unplugged or got another path'
+    if (!adapter) throw new Error('The adapter was unplugged or got another path')
+    const selected = identifyAdapter(adapter, ports)
+    const user = await findUser(device.config.deviceId, adapter, ports)
+    if (user !== undefined) throw new Error(`It belongs to device ${user}`)
+    return selected
+  }
 
-    let connection: UsbConnection
-    try {
-      const selected = identifyAdapter(adapter, ports)
-      connection = withSelected(config.connection, selected) as UsbConnection
-    } catch (error) {
-      return (error as Error).message
-    }
-    const user = await findUser(config.deviceId, adapter)
-    if (user !== undefined) return `It belongs to device ${user}`
-
+  /** Read the device on one adapter. Rejects with the reason when it gives no good answer. */
+  const readOn = async (
+    device: Device,
+    port: UsbSerialPort,
+    adapter: SerialPortInfo
+  ): Promise<void> => {
+    const { config } = device
+    const selected = await checkAdapter(device, port, adapter)
     checkDevice(device)
+    const connection = withSelected(config.connection, selected) as UsbConnection
     const release = hold(connection.port)
     try {
       await readOnce(config, connection, readAllPoints)
-      return undefined
-    } catch (error) {
-      return error instanceof Error ? error.message : String(error)
     } finally {
       release()
     }
@@ -195,7 +209,10 @@ export function createAdapterProbe<Device extends { config: DeviceConfig }>({
 
       const probed: ProbedAdapter[] = []
       for (const adapter of candidates) {
-        const error = await withoutWrites(() => readOn(device, port, adapter))
+        const error = await withoutWrites(() => readOn(device, port, adapter)).then(
+          () => undefined,
+          (reason: Error) => reason.message
+        )
         checkDevice(device)
         logger.info(`Looked for device ${deviceId} on ${adapter.path}: ${error ?? 'good answer'}`)
         probed.push({ adapter, ok: error === undefined, ...(error !== undefined && { error }) })
@@ -204,7 +221,11 @@ export function createAdapterProbe<Device extends { config: DeviceConfig }>({
       const good = probed.filter(({ ok }) => ok)
       const [found] = good
       if (!found || good.length > 1) return { selected: undefined, probed }
-      await select(identifyAdapter(found.adapter, candidates))
+      const selected = await checkAdapter(device, port, found.adapter).catch((error: Error) => {
+        throw new Error(`Cannot select ${found.adapter.path}: ${error.message}`)
+      })
+      checkDevice(device)
+      await select(selected)
       return { selected: found.adapter, probed }
     })
   }

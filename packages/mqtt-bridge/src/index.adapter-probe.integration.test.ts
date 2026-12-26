@@ -411,6 +411,57 @@ describe('probeDeviceAdapter', () => {
       expect(log).not.toContain(`open ${file}`)
     })
 
+    // The device with only the IDs can mean no other adapter
+    test.each([
+      { name: 'disabled', add: true, enabled: false },
+      { name: 'not added', add: false, enabled: true },
+      { name: 'waiting for its adapter', add: true, enabled: true },
+    ])('is not opened: the only one for another device, which is $name', async (row) => {
+      answers = { '/dev/ttyUSB1': register() }
+      const other = meter('other', usb, { enabled: row.enabled })
+      const meter1 = meter('meter1', { ...usb, location: LEFT })
+      plugged()
+      await start(row.add ? [other, meter1] : [meter1], { devices: [other, meter1] })
+      plugged(right)
+
+      const result = await bridge.probeDeviceAdapter('meter1')
+
+      expect(outcomes(result)).toEqual({ '/dev/ttyUSB1': 'It belongs to device other' })
+      expect(() => storedAdapters()).toThrow('ENOENT')
+    })
+
+    test('is not selected when it goes to another device during the probe', async () => {
+      answers = {
+        '/dev/ttyUSB0': register(),
+        '/dev/ttyUSB1': async () => {
+          await bridge.addDevice(meter('other', { ...usb, location: LEFT }, { enabled: false }))
+          return timedOut()
+        },
+      }
+      await start([meter('meter1')])
+
+      await expect(bridge.probeDeviceAdapter('meter1')).rejects.toThrow(
+        'Cannot select /dev/ttyUSB0: It belongs to device other'
+      )
+      expect(() => storedAdapters()).toThrow('ENOENT')
+    })
+
+    test('is kept from another device while it is read', async () => {
+      await start([meter('meter1')])
+      answers = {
+        '/dev/ttyUSB0': async () => {
+          plugged({ ...left, serialNumber: 'A1' })
+          await bridge.addDevice(meter('other', { ...usb, serialNumber: 'A1' }))
+          return 42
+        },
+      }
+
+      await bridge.probeDeviceAdapter('meter1').catch(() => undefined)
+
+      const { payload } = await waitForMessage('modbus/other/status')
+      expect(JSON.stringify(payload)).toContain('it belongs to another device')
+    })
+
     test('is not opened: another device found it as the only one', async () => {
       answers = { '/dev/ttyUSB1': register() }
       plugged(right)
@@ -630,7 +681,7 @@ describe('probeDeviceAdapter', () => {
       let finishRead: () => void = () => undefined
       answers['/dev/ttyUSB0'] = () => new Promise((resolve) => (finishRead = () => resolve(1)))
       const subscribed = waitForSubscribe(broker, 'modbus/other/set')
-      await start([other, meter('meter1')])
+      await start([{ ...other, polling: { interval: 100 } }, meter('meter1')])
       await subscribed
       const probe = bridge.probeDeviceAdapter('meter1')
       await waitFor(() => log.includes('read /dev/ttyUSB0'))
@@ -638,6 +689,9 @@ describe('probeDeviceAdapter', () => {
       publish('modbus/other/set', '{"power":1}')
       await new Promise((resolve) => setTimeout(resolve, 50))
       expect(log).not.toContain('write /dev/ttyUSB9')
+      // The device is still polled while its write waits
+      log = log.filter((entry) => entry !== 'read /dev/ttyUSB9')
+      await waitFor(() => log.includes('read /dev/ttyUSB9'))
       finishRead()
 
       expect((await waitForMessage('modbus/other/set/result')).payload).toMatchObject({ ok: true })
