@@ -334,6 +334,21 @@ describe('Bridge with the USB identity of an adapter', () => {
     expect(console.info).toHaveBeenCalledWith('Device meter1 found its adapter: COM3')
   })
 
+  test('a disabled device leaves the subscription of the caller alone', async () => {
+    await bridge.start()
+    await bridge.addDevice({ ...meter('meter1', usb), enabled: false })
+    let received: (payload: string) => void = () => undefined
+    const own = new Promise<string>((resolve) => {
+      received = resolve
+    })
+    await bridge.subscribe('meter1/adapter/set', ({ payload }) => received(payload.toString()))
+
+    await bridge.removeDevice('meter1')
+    await bridge.publish('meter1/adapter/set', 'x')
+
+    await expect(own).resolves.toBe('x')
+  })
+
   test('a device with a path uses the same topics as before', async () => {
     const subscribed: string[] = []
     broker.broker.on('subscribe', (topics) => subscribed.push(...topics.map(({ topic }) => topic)))
@@ -931,7 +946,7 @@ describe('Bridge with the USB identity of an adapter', () => {
       const add = async (): Promise<void> => {
         await start()
         // The last subscription of the device
-        const subscribed = waitForSubscribe(broker, 'modbus/meter1/set')
+        const subscribed = waitForSubscribe(broker, SET)
         await bridge.addDevice(meter1)
         await subscribed
       }

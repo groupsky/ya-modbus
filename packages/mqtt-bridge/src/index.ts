@@ -206,6 +206,7 @@ export function createBridge(
       if (deviceReconnect.getDevice(deviceId) === device) {
         publishFilter.forget(deviceId)
         reportConnection(deviceId)
+        deviceAdapters.update(deviceId)
         if (result && !driverLoader.getDriver(deviceId)) {
           updateDeviceStatus(deviceId, { state: 'error', errors: [result.message] })
         }
@@ -371,12 +372,12 @@ export function createBridge(
     deviceId: string,
     command: string,
     handle: (deviceId: string, message: MqttMessage) => Promise<void>
-  ): void => {
+  ): Promise<unknown> => {
     const topic = `${topicPrefix}/${deviceId}/${command}`
     subscriptions.set(topic, (message) => {
       void handle(deviceId, message)
     })
-    void subscribeOnClient(topic)
+    return subscribeOnClient(topic)
   }
 
   const deviceReconnect = createDeviceReconnect({
@@ -398,7 +399,6 @@ export function createBridge(
       )
       updateDeviceStatus(deviceId, { state: 'error', errors: [connectionError.message] })
     }
-    deviceAdapters.update(deviceId)
     return connectionError !== undefined
   }
 
@@ -788,21 +788,24 @@ export function createBridge(
       if (deviceConfig.enabled !== false) {
         deviceStats.add(deviceConfig.deviceId)
 
-        // Before the candidates are published: an answer to them can come at once
-        if (hasUsbPort(deviceConfig.deviceId)) {
-          subscribeToCommands(deviceConfig.deviceId, 'adapter/set', (deviceId, message) =>
-            handleAdapterCommand(deviceId, message, {
-              select: (id, adapter) => adapterSelection.select(id, adapter),
-              publishResult: createResultPublisher(deviceId, 'adapter/result'),
-              logger,
-            })
-          )
-        }
-
         // The first state; later only changes are published
         if (!reportConnection(deviceConfig.deviceId)) publishDeviceStatus(deviceConfig.deviceId)
 
-        subscribeToCommands(deviceConfig.deviceId, 'set', handleWriteMessage)
+        const subscribed = [subscribeToCommands(deviceConfig.deviceId, 'set', handleWriteMessage)]
+        if (hasUsbPort(deviceConfig.deviceId)) {
+          subscribed.push(
+            subscribeToCommands(deviceConfig.deviceId, 'adapter/set', (deviceId, message) =>
+              handleAdapterCommand(deviceId, message, {
+                select: (id, adapter) => adapterSelection.select(id, adapter),
+                publishResult: createResultPublisher(deviceId, 'adapter/result'),
+                logger,
+              })
+            )
+          )
+        }
+        // An answer to the candidates can come at once. While the client is offline, the adapter
+        // is published at the connect.
+        void Promise.all(subscribed).then(() => deviceAdapters.update(deviceConfig.deviceId))
       } else {
         publishDeviceStatus(deviceConfig.deviceId)
       }
@@ -816,7 +819,8 @@ export function createBridge(
       deviceStats.remove(deviceId)
 
       const hasAdapter = hasUsbPort(deviceId)
-      for (const command of hasAdapter ? ['set', 'adapter/set'] : ['set']) {
+      const takesAdapter = hasAdapter && deviceManager.getDeviceConfig(deviceId)?.enabled !== false
+      for (const command of takesAdapter ? ['set', 'adapter/set'] : ['set']) {
         const topic = `${topicPrefix}/${deviceId}/${command}`
         // A failed unsubscribe is harmless: no handler takes the messages any more. The callback
         // keeps mqtt.js from emitting it as an 'error' event.

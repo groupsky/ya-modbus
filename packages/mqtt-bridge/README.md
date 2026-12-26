@@ -593,17 +593,17 @@ Error: Invalid configuration: mqtt.url: URL must start with mqtt://, mqtts://, w
 
 All topics start with `topicPrefix` (default: `modbus`).
 
-| Topic                                     | Direction                       | QoS              | Retained | Payload                                                                                                             |
-| ----------------------------------------- | ------------------------------- | ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------- |
-| `{topicPrefix}/bridge/status`             | bridge publishes and subscribes | 0 (last-will: 1) | yes      | `online` or `offline`, see [Bridge Status](#bridge-status)                                                          |
-| `{topicPrefix}/{deviceId}/data`           | bridge publishes                | 0                | no       | JSON, see [Data Messages](#data-messages)                                                                           |
-| `{topicPrefix}/{deviceId}/status`         | bridge publishes                | 0                | yes      | JSON, see [Device States](#device-states)                                                                           |
-| `{topicPrefix}/{deviceId}/adapter`        | bridge publishes                | 0                | yes      | JSON, only with a USB identity in `port`, see [USB Identity of an Adapter](#usb-identity-of-an-adapter)             |
-| `{topicPrefix}/{deviceId}/adapter/set`    | bridge subscribes               | 0 (subscription) | ignored  | JSON, only with a USB identity in `port`, see [Selecting an Adapter at Run Time](#selecting-an-adapter-at-run-time) |
-| `{topicPrefix}/{deviceId}/adapter/result` | bridge publishes                | 0                | no       | JSON, only with a USB identity in `port`, see [Selecting an Adapter at Run Time](#selecting-an-adapter-at-run-time) |
-| `{topicPrefix}/{deviceId}/stats`          | bridge publishes                | 0                | no       | JSON, only with `statsInterval`, see [Device Stats](#device-stats)                                                  |
-| `{topicPrefix}/{deviceId}/set`            | bridge subscribes               | 0 (subscription) | ignored  | JSON, see [Writing Data Points](#writing-data-points)                                                               |
-| `{topicPrefix}/{deviceId}/set/result`     | bridge publishes                | 0                | no       | JSON, see [Writing Data Points](#writing-data-points)                                                               |
+| Topic                                     | Direction                       | QoS              | Retained                   | Payload                                                                                                             |
+| ----------------------------------------- | ------------------------------- | ---------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `{topicPrefix}/bridge/status`             | bridge publishes and subscribes | 0 (last-will: 1) | yes                        | `online` or `offline`, see [Bridge Status](#bridge-status)                                                          |
+| `{topicPrefix}/{deviceId}/data`           | bridge publishes                | 0                | no                         | JSON, see [Data Messages](#data-messages)                                                                           |
+| `{topicPrefix}/{deviceId}/status`         | bridge publishes                | 0                | yes                        | JSON, see [Device States](#device-states)                                                                           |
+| `{topicPrefix}/{deviceId}/adapter`        | bridge publishes                | 0                | yes                        | JSON, only with a USB identity in `port`, see [USB Identity of an Adapter](#usb-identity-of-an-adapter)             |
+| `{topicPrefix}/{deviceId}/adapter/set`    | bridge subscribes               | 0 (subscription) | only once, see the section | JSON, only with a USB identity in `port`, see [Selecting an Adapter at Run Time](#selecting-an-adapter-at-run-time) |
+| `{topicPrefix}/{deviceId}/adapter/result` | bridge publishes                | 0                | no                         | JSON, only with a USB identity in `port`, see [Selecting an Adapter at Run Time](#selecting-an-adapter-at-run-time) |
+| `{topicPrefix}/{deviceId}/stats`          | bridge publishes                | 0                | no                         | JSON, only with `statsInterval`, see [Device Stats](#device-stats)                                                  |
+| `{topicPrefix}/{deviceId}/set`            | bridge subscribes               | 0 (subscription) | ignored                    | JSON, see [Writing Data Points](#writing-data-points)                                                               |
+| `{topicPrefix}/{deviceId}/set/result`     | bridge publishes                | 0                | no                         | JSON, see [Writing Data Points](#writing-data-points)                                                               |
 
 The bridge uses no other topics.
 
@@ -768,16 +768,16 @@ When the write failed:
 
 `written` lists the IDs of the points that the driver wrote before the error, in the order of the message. It is `[]` when nothing was written. `values` is the message that was received. It is missing when the message is not a JSON object with at least one point. `error` says what is wrong, and names the point when the problem is a point:
 
-| `error`                                                             | Cause                                                                                                       |
-| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `Device <deviceId> does not allow writes (allowWrites is not true)` | The device config does not have `allowWrites: true`. Nothing is written.                                    |
-| `Data point <id> does not exist`                                    | The driver has no data point with this ID. Nothing is written.                                              |
-| `Data point <id> is read-only`                                      | The data point cannot be written. Nothing is written.                                                       |
-| `The adapter of device <deviceId> is changing`                      | An [adapter command](#selecting-an-adapter-at-run-time) for the device is not done yet. Nothing is written. |
-| `Failed to write data point <id>: <message>`                        | The driver failed to write this point. The points before it are written and listed in `written`.            |
-| `The message is not valid JSON`                                     | Nothing is written.                                                                                         |
-| `The message must be a JSON object of data point IDs and values`    | The message is an array, a number, a string, `null` or an empty object. Nothing is written.                 |
-| `Device <deviceId> is not polled`                                   | The device was removed, or the bridge stopped, while the write waited for its turn. Nothing is written.     |
+| `error`                                                             | Cause                                                                                                                        |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `Device <deviceId> does not allow writes (allowWrites is not true)` | The device config does not have `allowWrites: true`. Nothing is written.                                                     |
+| `Data point <id> does not exist`                                    | The driver has no data point with this ID. Nothing is written.                                                               |
+| `Data point <id> is read-only`                                      | The data point cannot be written. Nothing is written.                                                                        |
+| `The adapter of device <deviceId> is changing`                      | An [adapter command](#selecting-an-adapter-at-run-time) for the device is not done yet. Nothing is written.                  |
+| `Failed to write data point <id>: <message>`                        | The driver failed to write this point. The points before it are written and listed in `written`.                             |
+| `The message is not valid JSON`                                     | Nothing is written.                                                                                                          |
+| `The message must be a JSON object of data point IDs and values`    | The message is an array, a number, a string, `null` or an empty object. Nothing is written.                                  |
+| `Device <deviceId> is not polled`                                   | The device was removed, its adapter changed, or the bridge stopped, while the write waited for its turn. Nothing is written. |
 
 The bridge also logs every failed write to stderr, as `Write to device <deviceId> failed: <error>`.
 
@@ -915,7 +915,7 @@ The bridge publishes the result on `{topicPrefix}/{deviceId}/adapter/result` (Qo
 
 Publish commands without retain, as [write messages](#writing-data-points). A command published with retain works once. The bridge ignores the copy that the broker keeps and sends again at every start of the bridge, and logs a warning. A failed command is also logged.
 
-Wait for the result before you write to the device. The bridge refuses a write while the adapter of the device changes.
+Wait for the result before you write to the device. The bridge refuses a write while the adapter of the device changes, and also one that still waited for its turn when the change began. When no result comes, send the command again: the bridge does not get a command that is sent while it is not connected to the broker.
 
 A program that uses the bridge as a library can call `setDeviceAdapter()`. It rejects where a command gives `"ok": false`:
 
