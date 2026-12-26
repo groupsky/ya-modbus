@@ -169,19 +169,28 @@ export async function runProfileScan(options: ProfileScanOptions): Promise<void>
       }
     }
 
+    let configSummary: string | undefined
     const recordValues = async (): Promise<void> => {
       if (emulatorConfig === undefined) return
-      // The caller exits right after an error. Wait until the printed result reached a slow pipe.
-      await new Promise<void>((resolve) => process.stdout.write('', () => resolve()))
-      const { file, slaveId } = emulatorConfig
-      console.error(await writeEmulatorConfig(file, results, slaveId))
+      configSummary = await writeEmulatorConfig(
+        emulatorConfig.file,
+        results,
+        emulatorConfig.slaveId
+      )
     }
 
-    // An error in one of the two outputs must not cost the other one
+    // An error in one of the two outputs must not cost the other one. The config file does not wait
+    // for the table, which can be large.
     const errors: Error[] = []
-    for (const write of [writeResult, recordValues]) {
+    for (const write of isTable ? [recordValues, writeResult] : [writeResult, recordValues]) {
       await write().catch((error: Error) => errors.push(error))
     }
+    if (emulatorConfig !== undefined) {
+      // The caller exits right after an error. Wait until the printed result reached a slow pipe.
+      await new Promise<void>((resolve) => process.stdout.write('', () => resolve()))
+    }
+    if (configSummary !== undefined) console.error(configSummary)
+
     if (errors.length > 1) {
       throw new AggregateError(errors, errors.map(({ message }) => message).join('\n'))
     }
