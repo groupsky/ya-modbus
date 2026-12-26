@@ -41,9 +41,10 @@ export function createPortOpener(
         throw new Error(`The adapter moved from ${path} to ${pathNow} while its port was opened`)
       }
     } catch (error) {
-      await closeClient(client, onCloseError).catch((closeError: unknown) =>
-        onCloseError?.(closeError)
-      )
+      await closeClient(client, onCloseError).catch((closeError: unknown) => {
+        if (!onCloseError) throw closeError
+        onCloseError(closeError)
+      })
       throw error
     }
     return client

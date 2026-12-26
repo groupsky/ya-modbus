@@ -278,8 +278,9 @@ export class ModbusConnection {
 
   /**
    * Close the client and stop reopening it. Requests in flight reject at once. Resolves when
-   * the port is closed, also when a request was opening it again, and when the close failed
-   * (see `onCloseError`).
+   * the port is closed, also when a request was opening it again, and when the port did not
+   * close: `onCloseError` gets the error. Rejects only when the call to close throws and there is
+   * no `onCloseError`.
    */
   close(): Promise<void> {
     // The TCP port stores only one close callback. Share it across callers while it runs. The
