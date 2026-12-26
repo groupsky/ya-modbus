@@ -277,8 +277,13 @@ export function createBridge(
     statsTimer.stop()
 
     try {
-      // Cleanup device manager (unloads drivers)
-      await deviceManager.clear()
+      // Cleanup device manager (unloads drivers). The next start() must not poll these devices.
+      try {
+        await deviceManager.clear()
+      } finally {
+        pollingScheduler.clear()
+        deviceStats.clear()
+      }
 
       // Close all transports managed by the transport manager
       await driverLoader.closeAllTransports()

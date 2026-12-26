@@ -56,7 +56,7 @@ describe('createBridge slow mode log', () => {
     MockedDriverLoader.mockReturnValue({ closeAllTransports: jest.fn() } as any)
     MockedPollingScheduler.mockImplementation((_onData, onError) => {
       errorCallback = onError
-      return { start: jest.fn(), stop: jest.fn() } as any
+      return { start: jest.fn(), stop: jest.fn(), clear: jest.fn() } as any
     })
 
     const startPromise = createBridge({ mqtt: { url: 'mqtt://localhost:1883' } }).start()

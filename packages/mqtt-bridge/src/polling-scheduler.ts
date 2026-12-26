@@ -165,6 +165,13 @@ export class PollingScheduler {
   }
 
   /**
+   * Stop polling all devices and remove them from the schedule
+   */
+  clear(): void {
+    for (const deviceId of [...this.devices.keys()]) this.unscheduleDevice(deviceId)
+  }
+
+  /**
    * Write data points of a device in the order of `values`, then read the device at once and
    * pass the data to onData. The write takes its turn on the connection like a poll, so it never
    * runs in the middle of another poll or write.
@@ -208,7 +215,10 @@ export class PollingScheduler {
           const data = await this.readDevice(deviceId, device)
           const readMs = msSince(start)
           device.lastFailureCount = 0
-          this.onData(deviceId, data, { readMs, afterWrite: true, ...this.failedInfo(device) })
+          // Not for a device that is unscheduled during the write or the read
+          if (this.devices.get(deviceId) === device) {
+            this.onData(deviceId, data, { readMs, afterWrite: true, ...this.failedInfo(device) })
+          }
         } catch (error) {
           this.logger.warn(
             `Failed to read device ${deviceId} after a write, the next poll reads it: ${error instanceof Error ? error.message : String(error)}`
@@ -443,7 +453,8 @@ export class PollingScheduler {
           ? this.timedRead(deviceId, device)
           : undefined
       )
-      if (read === undefined) {
+      // Also when it is unscheduled during the read: nobody waits for its data any more
+      if (read === undefined || this.devices.get(deviceId) !== device) {
         device.readInFlight = false
         return
       }

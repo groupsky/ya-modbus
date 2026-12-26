@@ -98,6 +98,36 @@ describe('PollingScheduler writeDevice', () => {
     expect(driver.writeDataPoint).not.toHaveBeenCalled()
   })
 
+  // A bridge that is stopped and started again would publish data of a device of the first run
+  it.each([
+    { name: 'a poll', read: () => jest.advanceTimersByTimeAsync(INTERVAL) },
+    {
+      name: 'the read after a write',
+      read: async () => {
+        void scheduler.writeDevice('thermostat', { setpoint: 23 })
+        await jest.advanceTimersByTimeAsync(0)
+      },
+    },
+  ])('drops the data of $name when the devices are cleared meanwhile', async ({ read }) => {
+    const onData = jest.fn()
+    scheduler = new PollingScheduler(onData, onError)
+    let endRead: (data: Record<string, unknown>) => void = () => undefined
+    readDataPoints.mockReturnValueOnce(new Promise((resolve) => (endRead = resolve)))
+    scheduler.scheduleDevice('thermostat', config, driver)
+    scheduler.start()
+    await read()
+    expect(readDataPoints).toHaveBeenCalledTimes(1)
+
+    scheduler.stop()
+    scheduler.clear()
+    scheduler.start()
+    endRead({ setpoint: 1 })
+    await jest.advanceTimersByTimeAsync(INTERVAL * 2)
+
+    expect(onData).not.toHaveBeenCalled()
+    expect(readDataPoints).toHaveBeenCalledTimes(1)
+  })
+
   it('counts the failed polls from 0 again after a good read after a write', async () => {
     await failPolls(3)
 
