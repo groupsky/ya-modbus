@@ -98,7 +98,6 @@ export function createBridge(
         ...status,
         errors: [
           ...(status.errors ?? []),
-          /* istanbul ignore next - defensive: handlers always throw Error */
           `Handler error for ${message.topic}: ${error instanceof Error ? error.message : String(error)}`,
         ],
       }
