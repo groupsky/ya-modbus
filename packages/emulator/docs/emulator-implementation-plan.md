@@ -992,7 +992,7 @@ Options:
   --no-lock               Disable serial port locking (enabled by default)
   -s, --slave-id <id>     Slave ID (required if no config file)
   -v, --verbose           Enable verbose logging
-  -q, --quiet             Suppress all output except errors
+  -q, --quiet             Hide info messages. Errors and the request log of --verbose still print
   -h, --help              display help for command
 ```
 
