@@ -289,15 +289,34 @@ devices:
   expect(emulator.getDevice(9)).toBeDefined()
 })
 
-test.each([false, true])('logs requests and shuts down with config file = %s', async (fromFile) => {
+test('passes the TCP host from a config file to the transport', async () => {
+  const path = join(dir, 'tcp.json')
+  const transport = { type: 'tcp', host: 'localhost', port: 0 }
+  writeFileSync(path, JSON.stringify({ transport, devices: [{ slaveId: 1 }] }))
+  await run('--config', path)
+  expect(logSpy).toHaveBeenCalledWith(expect.stringMatching(/^\[INFO\] Transport: TCP on \d+$/))
+})
+
+function memoryArgs(fromFile: boolean): string[] {
+  if (!fromFile) return ['--transport', 'memory', '--slave-id', '1']
   const path = join(dir, 'memory.json')
   writeFileSync(path, JSON.stringify({ transport: { type: 'memory' }, devices: [{ slaveId: 1 }] }))
-  const args = fromFile ? ['--config', path] : ['--transport', 'memory', '--slave-id', '1']
+  return ['--config', path]
+}
+
+const fileAndQuiet = [
+  { fromFile: false, quiet: false },
+  { fromFile: false, quiet: true },
+  { fromFile: true, quiet: false },
+  { fromFile: true, quiet: true },
+]
+
+test.each(fileAndQuiet)('logs requests and shuts down with %j', async ({ fromFile, quiet }) => {
   const { MemoryTransport } = await import('./transports/memory.js')
   const start = jest.spyOn(MemoryTransport.prototype, 'start')
   const stop = jest.spyOn(MemoryTransport.prototype, 'stop')
-  await run(...args, '--verbose', ...(fromFile ? ['--quiet'] : []))
-  expect(countBanners()).toBe(fromFile ? 0 : 1)
+  await run(...memoryArgs(fromFile), '--verbose', ...(quiet ? ['--quiet'] : []))
+  expect(countBanners()).toBe(quiet ? 0 : 1)
   const transport = start.mock.contexts[0] as MemoryTransport
   const beforeRequest = logSpy.mock.calls.length
   await transport.sendRequest(1, Buffer.from([1, 3, 0, 0, 0, 1]))
@@ -313,15 +332,15 @@ test.each([false, true])('logs requests and shuts down with config file = %s', a
   await flushPendingWork()
   expect(stop).toHaveBeenCalledTimes(1)
   expect(process.exit).toHaveBeenCalledWith(0)
-  expect(logSpy.mock.calls.every(([line]) => String(line).startsWith('[VERBOSE]'))).toBe(fromFile)
+  expect(logSpy.mock.calls.every(([line]) => String(line).startsWith('[VERBOSE]'))).toBe(quiet)
 })
 
-test.each(['', '--quiet'])('omits verbose output without --verbose (%j)', async (flag) => {
+test.each(fileAndQuiet)('omits verbose output with %j', async ({ fromFile, quiet }) => {
   const { MemoryTransport } = await import('./transports/memory.js')
   const start = jest.spyOn(MemoryTransport.prototype, 'start')
-  await run('--transport', 'memory', '--slave-id', '1', ...(flag ? [flag] : []))
+  await run(...memoryArgs(fromFile), ...(quiet ? ['--quiet'] : []))
   const transport = start.mock.contexts[0] as MemoryTransport
   await transport.sendRequest(1, Buffer.from([1, 3, 0, 0, 0, 1]))
   expect(logSpy).not.toHaveBeenCalledWith(expect.stringContaining('[VERBOSE]'))
-  expect(countBanners()).toBe(flag ? 0 : 1)
+  expect(countBanners()).toBe(quiet ? 0 : 1)
 })
