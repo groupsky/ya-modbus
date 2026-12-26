@@ -85,6 +85,8 @@ export function createBridge(
   const subscriptions = new Map<string, MessageHandler>()
   // The last message on the bridge status topic, for a handler that subscribes after it came
   let lastBridgeStatus: MqttMessage | undefined
+  // Set until the broker answers the subscribe of the bridge on its status topic. Gives the error.
+  let pendingBridgeStatus: Promise<Error | undefined> | undefined
 
   const handleMessage = (handler: MessageHandler, message: MqttMessage): void => {
     try {
@@ -277,11 +279,13 @@ export function createBridge(
 
   // Not with bridge.subscribe(), which fails while the client is offline. mqtt.js sends a
   // subscription made offline when it connects, and subscribes again after every reconnect.
-  const subscribeOnClient = (topic: string): void => {
-    client?.subscribe(topic, { qos: 0 }, (error) => {
-      if (error) logger.error(`Failed to subscribe to ${topic}:`, error)
+  const subscribeOnClient = (topic: string): Promise<Error | undefined> =>
+    new Promise((resolve) => {
+      client?.subscribe(topic, { qos: 0 }, (error) => {
+        if (error) logger.error(`Failed to subscribe to ${topic}:`, error)
+        resolve(error ?? undefined)
+      })
     })
-  }
 
   const stopBridge = async (): Promise<void> => {
     stopping = true
@@ -359,7 +363,7 @@ export function createBridge(
         const isActive = (): boolean => client === mqttClient && !stopping
 
         // Write topics of the devices that were added before the start
-        for (const topic of subscriptions.keys()) subscribeOnClient(topic)
+        for (const topic of subscriptions.keys()) void subscribeOnClient(topic)
 
         let isInitialConnection = true
         cancelStart = () => {
@@ -380,7 +384,11 @@ export function createBridge(
           publishBridgeStatus('online')
           // To see an 'offline' that is not true (see the message listener). mqtt.js subscribes
           // again after a reconnect.
-          if (isInitialConnection) subscribeOnClient(bridgeStatusTopic)
+          if (isInitialConnection) {
+            pendingBridgeStatus = subscribeOnClient(bridgeStatusTopic).finally(() => {
+              pendingBridgeStatus = undefined
+            })
+          }
 
           // Data may be lost while the broker was away: the next read of every device is published
           publishFilter.forget()
@@ -442,7 +450,9 @@ export function createBridge(
             qos: packet.qos,
             retain: packet.retain,
           }
-          if (topic === bridgeStatusTopic) lastBridgeStatus = message
+          if (topic === bridgeStatusTopic) {
+            lastBridgeStatus = { ...message, payload: Buffer.from(payload) }
+          }
 
           const handler = subscriptions.get(topic)
           if (handler) handleMessage(handler, message)
@@ -520,25 +530,41 @@ export function createBridge(
         const previous = subscriptions.get(fullTopic)
         subscriptions.set(fullTopic, handler)
 
-        client.subscribe(fullTopic, subscribeOptions, (error, granted) => {
-          if (error) {
-            // Not after a stop, which forgot the subscriptions
-            if (subscriptions.get(fullTopic) === handler) {
-              if (previous) subscriptions.set(fullTopic, previous)
-              else subscriptions.delete(fullTopic)
-            }
-            reject(error)
-          } else {
-            // The bridge has a subscription of its own on its status topic. mqtt.js then sends no
-            // second one (nothing granted), and the broker does not send the retained status.
-            if (
-              fullTopic === bridgeStatusTopic &&
-              granted?.length === 0 &&
-              lastBridgeStatus?.payload.length
-            ) {
-              handleMessage(handler, { ...lastBridgeStatus, retain: true })
-            }
+        const finish = (error?: Error | null): void => {
+          if (!error) {
             resolve()
+            return
+          }
+          // Not after a stop, which forgot the subscriptions
+          if (subscriptions.get(fullTopic) === handler) {
+            if (previous) subscriptions.set(fullTopic, previous)
+            else subscriptions.delete(fullTopic)
+          }
+          reject(error)
+        }
+
+        // The bridge has a subscription of its own on its status topic. mqtt.js then sends no
+        // second one (nothing granted), and the broker does not send the retained status.
+        const useBridgeSubscription = async (): Promise<void> => {
+          const known = lastBridgeStatus
+          const error = await pendingBridgeStatus
+          // Not when a newer message came while it waited: the handler has that one
+          if (
+            !error &&
+            known?.payload.length &&
+            known === lastBridgeStatus &&
+            subscriptions.get(fullTopic) === handler
+          ) {
+            handleMessage(handler, { ...known, payload: Buffer.from(known.payload), retain: true })
+          }
+          finish(error)
+        }
+
+        client.subscribe(fullTopic, subscribeOptions, (error, granted) => {
+          if (!error && fullTopic === bridgeStatusTopic && granted?.length === 0) {
+            void useBridgeSubscription()
+          } else {
+            finish(error)
           }
         })
       })
@@ -634,7 +660,7 @@ export function createBridge(
         subscriptions.set(writeTopic, (message) => {
           void handleWriteMessage(deviceConfig.deviceId, message)
         })
-        subscribeOnClient(writeTopic)
+        void subscribeOnClient(writeTopic)
       } else {
         publishDeviceStatus(deviceConfig.deviceId)
       }
