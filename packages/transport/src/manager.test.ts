@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events'
 
+import type { Transport } from '@ya-modbus/driver-types'
 import type ModbusRTU from 'modbus-serial'
 
 import type { RTUConfig, TCPConfig } from './factory.js'
@@ -642,15 +643,49 @@ describe('TransportManager', () => {
       }
 
       // Mock client.close to throw an error
+      const error = new Error('Close failed')
       mockClient1.close.mockImplementation(() => {
-        throw new Error('Close failed')
+        throw error
       })
+      const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
 
       await manager.getTransport(config)
 
       // Should not throw even if close fails
       await expect(manager.closeAll()).resolves.toBeUndefined()
+      expect(consoleError.mock.calls).toEqual([['Error closing connection:', error]])
+      consoleError.mockRestore()
     })
+
+    test.each([
+      ['closeAll', () => manager.closeAll()],
+      ['releaseTransport', (transport: Transport) => manager.releaseTransport(transport)],
+    ])(
+      'should give an error during %s to onCloseError and not to the console',
+      async (_, close) => {
+        const error = new Error('Close failed')
+        mockClient1.close.mockImplementation(() => {
+          throw error
+        })
+        const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+        const onCloseError = jest.fn()
+        manager = new TransportManager({ onCloseError })
+
+        const transport = await manager.getTransport({
+          port: '/dev/ttyUSB0',
+          baudRate: 9600,
+          dataBits: 8,
+          parity: 'even',
+          stopBits: 1,
+          slaveId: 1,
+        })
+        await close(transport)
+
+        expect(onCloseError.mock.calls).toEqual([[error]])
+        expect(consoleError).not.toHaveBeenCalled()
+        consoleError.mockRestore()
+      }
+    )
 
     // For example when the bridge stops while it loads its devices
     test('should close a client that is still opening when closeAll is called', async () => {
