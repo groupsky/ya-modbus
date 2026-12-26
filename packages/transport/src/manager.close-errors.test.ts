@@ -5,14 +5,23 @@
 
 import { MockBinding, MockPortBinding } from '@serialport/binding-mock'
 import type { Transport } from '@ya-modbus/driver-types'
+import ModbusRTU from 'modbus-serial'
 import type * as SerialPortModule from 'serialport'
 
-import { TransportManager, type RTUConfig } from './index.js'
+import type * as SerialPorts from './serial-ports.js'
+import { listSerialPorts } from './serial-ports.js'
+
+import { createTransport, TransportManager, type RTUConfig } from './index.js'
 
 jest.mock('serialport', () => {
   const actual = jest.requireActual<typeof SerialPortModule>('serialport')
   return { ...actual, SerialPort: actual.SerialPortMock }
 })
+
+jest.mock('./serial-ports.js', () => ({
+  ...jest.requireActual<typeof SerialPorts>('./serial-ports.js'),
+  listSerialPorts: jest.fn(),
+}))
 
 const config: RTUConfig = {
   port: '/dev/ttyTEST0',
@@ -148,4 +157,29 @@ test('gives the error of a port whose adapter moved while it opened to onCloseEr
   )
 
   expect(onCloseError.mock.calls).toEqual([[closeError]])
+})
+
+describe('when the call to close throws while the adapter moved', () => {
+  const usb = { vendorId: '1a86', productId: '7523' }
+
+  beforeEach(() => {
+    jest
+      .mocked(listSerialPorts)
+      .mockResolvedValueOnce([{ path: '/dev/ttyTEST0', ...usb, locations: [] }])
+      .mockResolvedValue([{ path: '/dev/ttyTEST1', ...usb, locations: [] }])
+    jest.spyOn(ModbusRTU.prototype, 'close').mockImplementation(() => {
+      throw closeError
+    })
+  })
+
+  test('gives the error to onCloseError', async () => {
+    await expect(manager.getTransport({ ...config, port: { usb } })).rejects.toThrow(
+      'The adapter moved from /dev/ttyTEST0 to /dev/ttyTEST1'
+    )
+    expect(onCloseError.mock.calls).toEqual([[closeError]])
+  })
+
+  test('createTransport, which has no onCloseError, rejects with it', async () => {
+    await expect(createTransport({ ...config, port: { usb } })).rejects.toBe(closeError)
+  })
 })
