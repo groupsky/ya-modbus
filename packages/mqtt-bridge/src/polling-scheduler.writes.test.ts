@@ -98,6 +98,46 @@ describe('PollingScheduler writeDevice', () => {
     expect(driver.writeDataPoint).not.toHaveBeenCalled()
   })
 
+  // A bridge that is stopped and started again would publish data of a device of the first run
+  it.each([
+    { name: 'a poll', read: () => jest.advanceTimersByTimeAsync(INTERVAL) },
+    {
+      name: 'the read after a write',
+      read: async () => {
+        void scheduler.writeDevice('thermostat', { setpoint: 23 })
+        await jest.advanceTimersByTimeAsync(0)
+      },
+    },
+  ])('drops the data of $name when the devices are cleared meanwhile', async ({ read }) => {
+    const onData = jest.fn()
+    const onRead = jest.fn()
+    scheduler = new PollingScheduler(onData, onError, onRead)
+    let endRead: (data: Record<string, unknown>) => void = () => undefined
+    readDataPoints.mockReturnValueOnce(new Promise((resolve) => (endRead = resolve)))
+    scheduler.scheduleDevice('thermostat', config, driver)
+    scheduler.start()
+    await read()
+    expect(readDataPoints).toHaveBeenCalledTimes(1)
+
+    scheduler.stop()
+    scheduler.clear()
+    scheduler.start()
+    const newRead = jest.fn<DeviceDriver['readDataPoints']>().mockResolvedValue({ setpoint: 2 })
+    scheduler.scheduleDevice('new', config, { ...driver, readDataPoints: newRead })
+    await jest.advanceTimersByTimeAsync(INTERVAL * 2)
+    // On the same connection, where a late reply to the old read could still come
+    expect(newRead).not.toHaveBeenCalled()
+
+    endRead({ setpoint: 1 })
+    await jest.advanceTimersByTimeAsync(0)
+
+    expect(newRead).toHaveBeenCalledTimes(1)
+    expect(onData.mock.calls).toEqual([['new', { setpoint: 2 }, { readMs: 0 }]])
+    // The old read would count in the stats of a new device with the same ID
+    expect(onRead.mock.calls).toEqual([['new', 0, true]])
+    expect(readDataPoints).toHaveBeenCalledTimes(1)
+  })
+
   it('counts the failed polls from 0 again after a good read after a write', async () => {
     await failPolls(3)
 
@@ -108,11 +148,18 @@ describe('PollingScheduler writeDevice', () => {
     expect(onError).toHaveBeenLastCalledWith('thermostat', new Error('Timed out'), 1)
   })
 
-  it('does not count a failed read after a write as a failed poll', async () => {
+  // A driver may reject with something that is not an Error
+  it.each([
+    { name: 'an Error', error: new Error('Timed out') },
+    { name: 'a string', error: 'Timed out' },
+  ])('does not count a read after a write that fails with $name as a failed poll', async (read) => {
     await failPolls(1)
 
-    readDataPoints.mockRejectedValueOnce(new Error('Timed out'))
+    readDataPoints.mockRejectedValueOnce(read.error)
     await scheduler.writeDevice('thermostat', { setpoint: 23 })
+    expect(console.warn).toHaveBeenCalledWith(
+      'Failed to read device thermostat after a write, the next poll reads it: Timed out'
+    )
     readDataPoints.mockRejectedValueOnce(new Error('Timed out'))
     await jest.advanceTimersByTimeAsync(INTERVAL)
 
