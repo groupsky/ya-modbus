@@ -165,12 +165,12 @@ export class PollingScheduler {
   }
 
   /**
-   * Remove all devices from the schedule. Only after their connections are closed: a device that is
-   * scheduled later does not wait for a poll or write that still runs.
+   * Remove all devices from the schedule. A device that is scheduled later on the same connection
+   * still waits for a poll or write that runs now: it can wait for a late reply on the bus, which
+   * must not become the answer to the first request of the new device.
    */
   clear(): void {
     for (const deviceId of [...this.devices.keys()]) this.unscheduleDevice(deviceId)
-    this.lastPolls.clear()
   }
 
   /**

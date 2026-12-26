@@ -141,11 +141,18 @@ describe('PollingScheduler writeDevice', () => {
     expect(onError).toHaveBeenLastCalledWith('thermostat', new Error('Timed out'), 1)
   })
 
-  it('does not count a failed read after a write as a failed poll', async () => {
+  // A driver may reject with something that is not an Error
+  it.each([
+    { name: 'an Error', error: new Error('Timed out') },
+    { name: 'a string', error: 'Timed out' },
+  ])('does not count a read after a write that fails with $name as a failed poll', async (read) => {
     await failPolls(1)
 
-    readDataPoints.mockRejectedValueOnce(new Error('Timed out'))
+    readDataPoints.mockRejectedValueOnce(read.error)
     await scheduler.writeDevice('thermostat', { setpoint: 23 })
+    expect(console.warn).toHaveBeenCalledWith(
+      'Failed to read device thermostat after a write, the next poll reads it: Timed out'
+    )
     readDataPoints.mockRejectedValueOnce(new Error('Timed out'))
     await jest.advanceTimersByTimeAsync(INTERVAL)
 

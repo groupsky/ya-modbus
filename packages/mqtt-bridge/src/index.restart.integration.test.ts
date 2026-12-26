@@ -95,13 +95,11 @@ describe('Bridge that is started again after a stop', () => {
       const topics: string[] = []
       broker.broker.on('publish', ({ topic }) => topics.push(topic))
       await bridge.start()
-      // On the same connection. Its polls do not wait for the old write.
+      // On the same connection, so its first poll waits for the old write
       const data = waitForPublish(broker, 'modbus/new/data', 2000)
       await bridge.addDevice(device('new'))
-      await data
-
       endWrite()
-      await waitForPublish(broker, 'modbus/new/data', 2000)
+      await data
       expect(topics.filter((topic) => topic.startsWith('modbus/old/'))).toEqual([])
       // The driver is destroyed, so it is not read after the write
       expect(mockDriver.readDataPoints).not.toHaveBeenCalled()
