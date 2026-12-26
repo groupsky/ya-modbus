@@ -5,7 +5,7 @@ import { usbPortOf } from './usb-ports.js'
 
 /** Name of an adapter that stays the same when it is plugged in again */
 const nameOf = ({ path, serialNumber, locations }: SerialPortInfo): string =>
-  JSON.stringify(locations.length > 0 ? [...locations].sort() : [path, serialNumber])
+  locations.length > 0 ? JSON.stringify([...locations].sort()) : (serialNumber ?? path)
 
 const wantsProbe = ({ connection }: DeviceConfig): boolean => {
   const port = usbPortOf(connection)

@@ -186,6 +186,39 @@ describe('port.probe', () => {
     expect(results()).toHaveLength(1)
   })
 
+  // Without /dev/serial/by-path, for example in a container, the adapters have no location
+  test('tries adapters with a serial number only once, also under other paths', async () => {
+    const serial = (path: string, serialNumber: string): SerialPortInfo => ({
+      path,
+      ...usb,
+      serialNumber,
+      locations: [],
+    })
+    plugged(serial('/dev/ttyUSB0', 'A1'), serial('/dev/ttyUSB1', 'A2'))
+    await bridge.addDevice(meter(true))
+    await jest.advanceTimersByTimeAsync(HOUR)
+    expect(opened).toEqual(['/dev/ttyUSB0', '/dev/ttyUSB1'])
+
+    plugged(serial('/dev/ttyUSB2', 'A1'), serial('/dev/ttyUSB3', 'A2'))
+    await jest.advanceTimersByTimeAsync(HOUR)
+
+    expect(opened).toHaveLength(2)
+    expect(results()).toHaveLength(1)
+  })
+
+  test('tells adapters without a location and serial number apart by their path', async () => {
+    const { path, ...ids } = { path: '/dev/ttyUSB', ...usb, locations: [] }
+    plugged({ path: `${path}0`, ...ids }, { path: `${path}1`, ...ids })
+    await bridge.addDevice(meter(true))
+    await jest.advanceTimersByTimeAsync(HOUR)
+
+    // The bridge could not find them again, so it opens none of them
+    expect(opened).toEqual([])
+    expect(results()).toMatchObject([
+      { ok: false, probed: [{ error: expect.any(String) }, { error: expect.any(String) }] },
+    ])
+  })
+
   test('tries again when a new adapter is plugged in', async () => {
     await bridge.addDevice(meter(true))
     await jest.advanceTimersByTimeAsync(HOUR)
