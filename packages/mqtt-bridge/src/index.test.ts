@@ -723,6 +723,25 @@ describe('createBridge', () => {
       expect(handler2).not.toHaveBeenCalled()
     })
 
+    it('should report a value that is not an Error when a message handler throws it', async () => {
+      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+      const bridge = createBridge({ mqtt: { url: 'mqtt://localhost:1883' } })
+      const startPromise = bridge.start()
+      emitEvent('connect')
+      await startPromise
+      await bridge.subscribe('device1/data', () => {
+        // eslint-disable-next-line @typescript-eslint/only-throw-error
+        throw 'plain text'
+      })
+
+      emitEvent('message', 'modbus/device1/data', Buffer.from('x'), { qos: 0, retain: false })
+
+      expect(bridge.getStatus().errors).toEqual([
+        'Handler error for modbus/device1/data: plain text',
+      ])
+      consoleErrorSpy.mockRestore()
+    })
+
     it('should handle errors in message handlers without crashing bridge', async () => {
       const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
 
