@@ -112,7 +112,7 @@ export class TransportManager {
   private readonly ambiguousPorts = new Set<string>()
   // USB identities of all devices, see setKnownPorts()
   private knownPorts: readonly UsbSerialPort[] = []
-  // Result of the last search for each USB identity
+  // Result of the last search for the adapter of each connection, by physical connection key
   private readonly portResolutions = new Map<string, PortResolution>()
 
   constructor(private readonly options: TransportManagerOptions = {}) {}
@@ -237,8 +237,9 @@ export class TransportManager {
   }
 
   /**
-   * Get the result of the last search for a USB adapter. The adapter is searched at each open, so
-   * the result can be old while the connection works, or while a lost port is not opened yet.
+   * Get the result of the last search for the USB adapter of a connection. The adapter is
+   * searched at each open, so the result can be old while the connection works, or while a lost
+   * port is not opened yet. Another connection with the same USB identity has a result of its own.
    *
    * @param config - Configuration of a transport
    * @returns The adapter or the candidates. Undefined for a device path or a TCP connection, and
@@ -246,7 +247,7 @@ export class TransportManager {
    */
   getPortResolution(config: TransportConfig): PortResolution | undefined {
     return this.isRTUConfig(config) && typeof config.port === 'object'
-      ? this.portResolutions.get(serialPortKey(config.port))
+      ? this.portResolutions.get(this.getPhysicalConnectionKey(config))
       : undefined
   }
 
@@ -381,7 +382,7 @@ export class TransportManager {
       listPorts: () => this.listPorts(),
       isTaken: (adapter) => isTakenByOther(adapter, port as UsbSerialPort, this.knownPorts),
       onResolution: (resolution) => {
-        this.portResolutions.set(serialPortKey(port), resolution)
+        this.portResolutions.set(this.getPhysicalConnectionKey(config), resolution)
       },
       onCloseError: this.onCloseError,
     })
