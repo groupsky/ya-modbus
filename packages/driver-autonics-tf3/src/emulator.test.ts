@@ -83,8 +83,9 @@ function controllerRegisters(): {
   ])
   // Defrost setup
   place(holding, 0x00c8, [2, 6])
-  // Response delay
+  // Response delay, and writes over Modbus are enabled (COW)
   holding[0x0134] = 0
+  holding[0x0135] = 0
   return { holding, input, coils: { 0: true, 1: false } }
 }
 
