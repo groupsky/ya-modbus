@@ -370,6 +370,27 @@ describe('validateConfig', () => {
     )
   })
 
+  it('should report an empty port together with a poll order conflict', () => {
+    const device = (deviceId: string, port: string, pollOrder?: string): object => ({
+      deviceId,
+      driver: 'test',
+      connection: { type: 'rtu', port, slaveId: 1, pollOrder },
+    })
+
+    expect(() =>
+      validateConfig({
+        mqtt: { url: 'mqtt://localhost:1883' },
+        devices: [
+          device('meter1', ''),
+          device('meter2', '/dev/ttyUSB0', 'fixed'),
+          device('meter3', '/dev/ttyUSB0'),
+        ],
+      })
+    ).toThrow(
+      /^Invalid configuration: devices\.0\.connection\.port: Serial port must be .*, devices: The devices on rtu:\/dev\/ttyUSB0 must/
+    )
+  })
+
   it('should compare the poll order of devices with the same USB identity', () => {
     const device = (deviceId: string, vendorId: string, pollOrder?: string): object => ({
       deviceId,

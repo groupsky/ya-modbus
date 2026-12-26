@@ -18,7 +18,10 @@ export interface UsbSerialPort {
 /** A device path (for example `/dev/ttyUSB0` or `COM1`), or a USB serial adapter */
 export type SerialPort = string | UsbSerialPort
 
-/** Several serial ports match. The caller must not guess: the wrong one is another bus. */
+/**
+ * Several serial ports match, or matched before, or the only one belongs to another device. The
+ * caller must not guess: the wrong one is another bus.
+ */
 export class AmbiguousPortError extends Error {
   override readonly name = 'AmbiguousPortError'
 
@@ -79,21 +82,42 @@ const describeCandidate = ({ path, serialNumber, locations }: SerialPortInfo): s
   return details.length ? `${path} (${details.join(', ')})` : path
 }
 
+/** How well an identity names one adapter: by its USB port, by its serial number, or not at all */
+const precision = ({ serialNumber, location }: SerialPortMatch): number =>
+  location !== undefined ? 2 : serialNumber !== undefined ? 1 : 0
+
+/**
+ * True when an adapter that matches `port` also matches a more precise identity of another device
+ *
+ * For example a device with only the vendor and product ID, next to a device with a location. When
+ * the adapter of the first device is missing, only the adapter of the second one matches.
+ */
+export function isTakenByOther(
+  adapter: SerialPortInfo,
+  port: UsbSerialPort,
+  others: readonly UsbSerialPort[]
+): boolean {
+  return others.some(
+    ({ usb }) => precision(usb) > precision(port.usb) && matchSerialPorts([adapter], usb).length > 0
+  )
+}
+
 /** Result of the last search for a USB adapter */
 export type PortResolution =
   | { state: 'resolved'; adapter: SerialPortInfo }
-  /** Several adapters match, or the one that matches can be the wrong one */
+  /** Several adapters match, or the one that matches is not safe to open (see AmbiguousPortError) */
   | { state: 'ambiguous'; candidates: readonly SerialPortInfo[] }
   /** No adapter matches. The candidates have the same vendor and product ID. */
   | { state: 'not-found'; candidates: readonly SerialPortInfo[] }
 
 interface PortResolverOptions {
   /**
-   * Keys (see serialPortKey) of the ports that are never opened because one adapter matches. The
-   * resolver adds its port when several adapters match. Give the same set to all resolvers of one
-   * program, so that a new resolver does not forget it.
+   * Keys (see serialPortKey) of the ports that matched several adapters. Give the same set to all
+   * resolvers of one program, so that a new resolver does not forget it.
    */
   ambiguous?: Set<string>
+  /** True when an adapter that matches belongs to another device, so it is not opened */
+  isTaken?: (adapter: SerialPortInfo) => boolean
   /** Called with the result of each search for a USB adapter */
   onResolution?: (resolution: PortResolution) => void
 }
@@ -112,7 +136,7 @@ interface PortResolverOptions {
  */
 export function createPortResolver(
   port: SerialPort,
-  { ambiguous = new Set<string>(), onResolution }: PortResolverOptions = {}
+  { ambiguous = new Set<string>(), isTaken, onResolution }: PortResolverOptions = {}
 ): () => Promise<string> {
   if (typeof port === 'string') return () => Promise.resolve(port)
 
@@ -139,17 +163,18 @@ export function createPortResolver(
       )
     }
 
-    const several = matches.length > 1
-    if (several) ambiguous.add(key)
-    if (ambiguous.has(key)) {
+    let problem: string | undefined
+    if (matches.length > 1) {
+      ambiguous.add(key)
+      problem = `${matches.length} serial ports match: ${names(matches)}`
+    } else if (ambiguous.has(key)) {
+      problem = `Only ${names(matches)} matches now, but several serial ports matched before`
+    } else if (isTaken?.(adapter)) {
+      problem = `Only ${names(matches)} matches, and it belongs to another device`
+    }
+    if (problem !== undefined) {
       onResolution?.({ state: 'ambiguous', candidates: matches })
-      throw new AmbiguousPortError(
-        (several
-          ? `${matches.length} serial ports match: ${names(matches)}`
-          : `Only ${names(matches)} matches now, but it can be the wrong one: other adapters match too`) +
-          hint,
-        matches
-      )
+      throw new AmbiguousPortError(problem + hint, matches)
     }
 
     onResolution?.({ state: 'resolved', adapter })

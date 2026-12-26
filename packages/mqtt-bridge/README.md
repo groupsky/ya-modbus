@@ -834,8 +834,8 @@ the adapter each time it opens the port, and publishes what it found:
 
 Without `serialNumber` and `location`, the bridge uses the only adapter with these IDs. The bridge never guesses between adapters:
 
-- When several adapters match, it opens none of them, publishes them as candidates, and waits. It also does not take the one that is left when the others are unplugged, until the bridge is restarted: after a USB problem the wrong adapter can come back first.
-- When another device in the config has the same IDs and also a `serialNumber` or `location` that this device leaves out, this device is ambiguous too, also when only one adapter is plugged in. Else it could open the adapter of the other device.
+- When several adapters match, it opens none of them, publishes them as candidates, and waits. It also does not take the one that is left when the others are unplugged, until the bridge process starts again: after a USB problem the wrong adapter can come back first.
+- When only one adapter matches, but it is also the adapter of another device with a more precise identity, this device does not open it and is ambiguous too. `location` is more precise than `serialNumber`, and both are more precise than the IDs only. Disabled devices count too.
 - To solve it, add the `location` or the `serialNumber` of one of the candidates to the config and restart the bridge.
 
 A second identical adapter that you plug in later is not seen while the first one works. When the first one is then missing, the bridge finds the second one. So set `location` or `serialNumber` when you add an identical adapter.
@@ -866,11 +866,11 @@ The bridge publishes the adapter of each such device on `{topicPrefix}/{deviceId
 }
 ```
 
-| `state`     | Meaning                                                              | Other fields                                                    |
-| ----------- | -------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `resolved`  | One adapter matches                                                  | `adapter`: the adapter                                          |
-| `ambiguous` | Several adapters match, or the one that matches can be the wrong one | `candidates`: the adapters that match                           |
-| `not-found` | No adapter matches                                                   | `candidates`: adapters with the same `vendorId` and `productId` |
+| `state`     | Meaning                                                                 | Other fields                                                    |
+| ----------- | ----------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `resolved`  | One adapter matches                                                     | `adapter`: the adapter                                          |
+| `ambiguous` | Several adapters match, or the only one is not safe to open (see above) | `candidates`: the adapters that match                           |
+| `not-found` | No adapter matches                                                      | `candidates`: adapters with the same `vendorId` and `productId` |
 
 An adapter also has `serialNumber` and `manufacturer` when it reports them. The state is from the last time the bridge looked for the adapter. The bridge looks again only when it opens the port, so right after an unplug the state is still `resolved`. The device status (see [Device States](#device-states)) says if the device answers.
 

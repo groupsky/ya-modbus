@@ -11,6 +11,7 @@ import { formatSerialSettings, withRequestContext } from './request-context.js'
 import {
   createPortResolver,
   describeSerialPort,
+  isTakenByOther,
   serialPortKey,
   type PortResolution,
   type UsbSerialPort,
@@ -105,6 +106,8 @@ export class TransportManager {
   private readonly closing = new Set<Promise<void>>()
   // USB identities that matched several adapters. They stay ambiguous for the life of the manager.
   private readonly ambiguousPorts = new Set<string>()
+  // USB identities of all devices, see setKnownPorts()
+  private knownPorts: readonly UsbSerialPort[] = []
   // Result of the last search for each USB identity
   private readonly portResolutions = new Map<string, PortResolution>()
 
@@ -239,11 +242,23 @@ export class TransportManager {
   }
 
   /**
-   * Treat a USB identity as ambiguous from now on, also when one adapter matches. For a program
-   * that knows of another adapter with the same values, for example of another device.
+   * Tell the manager the USB identities of all devices of the program. A connection is not opened
+   * on an adapter that matches a more precise identity in this list (`location` before
+   * `serialNumber` before none). A connection that is open on such an adapter is lost at once.
+   *
+   * @param ports - The complete list. It replaces the list of the call before.
    */
-  markAmbiguous(port: UsbSerialPort): void {
-    this.ambiguousPorts.add(serialPortKey(port))
+  setKnownPorts(ports: readonly UsbSerialPort[]): void {
+    this.knownPorts = ports
+    for (const { config, connection } of this.connections.values()) {
+      const resolution = this.getPortResolution(config)
+      if (
+        resolution?.state === 'resolved' &&
+        isTakenByOther(resolution.adapter, config.port as UsbSerialPort, ports)
+      ) {
+        connection.drop(new Error(`${resolution.adapter.path} belongs to another device`))
+      }
+    }
   }
 
   /**
@@ -337,10 +352,13 @@ export class TransportManager {
    * It finds a USB adapter again each time.
    */
   private rtuOpener(config: RTUConfig): OpenClient {
-    const findPort = createPortResolver(config.port, {
+    const { port } = config
+    const findPort = createPortResolver(port, {
       ambiguous: this.ambiguousPorts,
+      isTaken: (adapter) =>
+        typeof port === 'object' && isTakenByOther(adapter, port, this.knownPorts),
       onResolution: (resolution) => {
-        this.portResolutions.set(serialPortKey(config.port), resolution)
+        this.portResolutions.set(serialPortKey(port), resolution)
       },
     })
     return async () => this.createRTUClient(await findPort(), config)

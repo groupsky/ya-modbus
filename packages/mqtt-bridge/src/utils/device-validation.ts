@@ -113,16 +113,20 @@ const usbPortSchema = z.strictObject({
     })),
 })
 
-// Not z.union(), which gives one general message instead of the messages of the fields
-const serialPortSchema = z.unknown().transform((port, ctx): SerialPort => {
-  const isObject = typeof port === 'object' && port !== null
-  const result = (isObject ? usbPortSchema : serialPathSchema).safeParse(port)
-  if (result.success) return result.data
-  for (const { message, path } of result.error.issues) {
-    ctx.addIssue({ code: 'custom', message, path })
-  }
-  return z.NEVER
-})
+// Gives the messages of the fields, which z.union() would replace with one general message
+const usbObjectSchema = z
+  .custom<object>((port) => typeof port === 'object' && port !== null && !Array.isArray(port))
+  .transform((port, ctx): SerialPort => {
+    const result = usbPortSchema.safeParse(port)
+    if (result.success) return result.data
+    for (const { message, path } of result.error.issues) {
+      // `continue` tells z.union() that this is the option that was meant
+      ctx.issues.push({ code: 'custom', message, path, input: port, continue: true })
+    }
+    return ''
+  })
+
+const serialPortSchema = z.union([serialPathSchema, usbObjectSchema], serialPortError)
 
 // Serial settings that are not set come from the driver when the device is added
 const rtuConnectionSchema = z

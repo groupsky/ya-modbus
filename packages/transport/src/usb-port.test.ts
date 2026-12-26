@@ -9,6 +9,7 @@ import {
   type ModbusError,
   type RTUConfig,
   type SerialPortInfo,
+  type UsbSerialPort,
 } from './index.js'
 
 jest.mock('modbus-serial')
@@ -40,8 +41,9 @@ const rtu = (port: RTUConfig['port'], slaveId = 1): RTUConfig => ({
 })
 
 describe('A serial port given by its USB identity', () => {
-  let clients: (EventEmitter & { isOpen: boolean })[]
+  let clients: (EventEmitter & { isOpen: boolean; close: (callback: () => void) => void })[]
   let opened: string[]
+  let connectError: Error | undefined
   let manager: TransportManager
 
   const plugged = (...ports: SerialPortInfo[]): void => {
@@ -59,12 +61,13 @@ describe('A serial port given by its USB identity', () => {
     jest.mocked(listSerialPorts).mockReset()
     clients = []
     opened = []
+    connectError = undefined
     jest.requireMock<jest.Mock>('modbus-serial').mockImplementation(() => {
       const client = Object.assign(new EventEmitter(), {
         isOpen: true,
         connectRTUBuffered: (path: string) => {
           opened.push(path)
-          return Promise.resolve()
+          return connectError ? Promise.reject(connectError) : Promise.resolve()
         },
         setID: jest.fn(),
         setTimeout: jest.fn(),
@@ -117,7 +120,7 @@ describe('A serial port given by its USB identity', () => {
     plugged(adapter('/dev/ttyUSB1', RIGHT))
     jest.advanceTimersByTime(1000)
     await expect(transport.readHoldingRegisters(0, 1)).rejects.toThrow(
-      `Only /dev/ttyUSB1 (location ${RIGHT}) matches now, but it can be the wrong one: other adapters match too`
+      `Only /dev/ttyUSB1 (location ${RIGHT}) matches now, but several serial ports matched before`
     )
     expect(opened).toEqual([])
   })
@@ -137,18 +140,73 @@ describe('A serial port given by its USB identity', () => {
     expect(opened).toEqual(['/dev/ttyUSB1'])
   })
 
-  test('is not opened after markAmbiguous, also when one adapter matches', async () => {
-    const config = rtu({ usb })
-    expect(manager.getPortResolution(config)).toBeUndefined()
-    manager.markAmbiguous({ usb: { ...usb, vendorId: '0x1A86' } })
-    plugged(adapter('/dev/ttyUSB0', LEFT))
+  describe('next to other devices', () => {
+    const at = (location: string): SerialPortInfo => adapter('/dev/ttyUSB1', location, '0001')
+    const byIds: UsbSerialPort = { usb }
+    const bySerial: UsbSerialPort = { usb: { ...usb, serialNumber: '0001' } }
+    const byLocation: UsbSerialPort = { usb: { ...usb, location: RIGHT } }
 
-    await manager.getTransport(config)
+    test.each<{ name: string; port: UsbSerialPort; other: UsbSerialPort; taken: boolean }>([
+      { name: 'IDs only, other has a serial number', port: byIds, other: bySerial, taken: true },
+      { name: 'IDs only, other has a location', port: byIds, other: byLocation, taken: true },
+      { name: 'serial number, other a location', port: bySerial, other: byLocation, taken: true },
+      { name: 'location, other a serial number', port: byLocation, other: bySerial, taken: false },
+      { name: 'the same identity', port: byIds, other: byIds, taken: false },
+      {
+        name: 'other has another location',
+        port: byIds,
+        other: { usb: { ...usb, location: LEFT } },
+        taken: false,
+      },
+    ])('opens the only adapter unless it belongs to another one: $name', async (row) => {
+      plugged(at(RIGHT))
+      manager.setKnownPorts([row.port, row.other])
+      const config = rtu(row.port)
 
-    expect(opened).toEqual([])
-    expect(manager.getPortResolution(config)).toEqual({
-      state: 'ambiguous',
-      candidates: [adapter('/dev/ttyUSB0', LEFT)],
+      await manager.getTransport(config)
+
+      expect(opened).toEqual(row.taken ? [] : ['/dev/ttyUSB1'])
+      expect(manager.getPortResolution(config)?.state).toBe(row.taken ? 'ambiguous' : 'resolved')
+    })
+
+    test('accepts another device while the port of the first one never opened', async () => {
+      plugged(at(RIGHT))
+      connectError = new Error('Permission denied, cannot open /dev/ttyUSB1')
+      const config = rtu(byIds)
+      await manager.getTransport(config)
+
+      manager.setKnownPorts([byIds, byLocation])
+
+      expect(manager.getConnectionError(config)?.message).toContain('Permission denied')
+    })
+
+    test('closes the port when its adapter turns out to belong to another device', async () => {
+      plugged(at(RIGHT))
+      const wide = await manager.getTransport(rtu(byIds))
+      const path = await manager.getTransport(rtu('/dev/ttyUSB7'))
+      const close = jest.spyOn(clients[0]!, 'close')
+
+      manager.setKnownPorts([byIds, byLocation])
+
+      expect(close).toHaveBeenCalledTimes(1)
+      await expect(wide.readHoldingRegisters(0, 1)).rejects.toThrow(
+        'Connection to USB adapter 1a86:7523 lost: /dev/ttyUSB1 belongs to another device'
+      )
+      await expect(path.readHoldingRegisters(0, 1)).resolves.toBeDefined()
+      jest.advanceTimersByTime(1000)
+      await expect(wide.readHoldingRegisters(0, 1)).rejects.toThrow(
+        `Only /dev/ttyUSB1 (serial number 0001, location ${RIGHT}) matches, and it belongs to another device. Set serialNumber or location to select one`
+      )
+
+      // Free again when the other device is removed
+      manager.setKnownPorts([byIds])
+      jest.advanceTimersByTime(2000)
+      await expect(wide.readHoldingRegisters(0, 1)).resolves.toBeDefined()
+      expect(opened).toEqual(['/dev/ttyUSB1', '/dev/ttyUSB7', '/dev/ttyUSB1'])
+
+      // Nothing to close for a connection that is lost
+      lose()
+      expect(() => manager.setKnownPorts([byIds, byLocation])).not.toThrow()
     })
   })
 

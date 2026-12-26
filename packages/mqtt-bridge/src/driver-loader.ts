@@ -387,9 +387,9 @@ export class DriverLoader {
     return config && this.transportManager.getPortResolution(config)
   }
 
-  /** Never open this USB identity because only one adapter matches (see findWideUsbPorts) */
-  markAmbiguous(port: UsbSerialPort): void {
-    this.transportManager.markAmbiguous(port)
+  /** Set the USB identities of all devices, so that no device opens the adapter of another one */
+  setKnownPorts(ports: readonly UsbSerialPort[]): void {
+    this.transportManager.setKnownPorts(ports)
   }
 
   /**

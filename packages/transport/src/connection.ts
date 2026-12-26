@@ -235,6 +235,16 @@ export class ModbusConnection {
   }
 
   /**
+   * Treat a connection that works as lost: its port is closed, requests in flight reject, and a
+   * later request opens it again.
+   *
+   * @param cause - Why the connection must not be used any more
+   */
+  drop(cause: Error): void {
+    if (this.state.client) this.lose(this.state.client, cause)
+  }
+
+  /**
    * Close the client and stop reopening it. Requests in flight reject at once. Resolves when
    * the port is closed, also when a request was opening it again.
    */

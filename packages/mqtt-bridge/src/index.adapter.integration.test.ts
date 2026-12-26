@@ -206,27 +206,75 @@ describe('Bridge with the USB identity of an adapter', () => {
   })
 
   // The adapter of meter1 is missing. The one that is left belongs to meter2.
-  test.each(['the config', 'addDevice'])(
-    'does not take the adapter of another device from %s',
-    async (source) => {
-      const wide = meter('meter1', usb)
-      const narrow = meter('meter2', { ...usb, location: RIGHT })
-      if (source === 'the config') {
-        bridge = createBridge(createTestBridgeConfig(broker, { devices: [wide, narrow] }))
-      }
-      plugged(adapter('/dev/ttyUSB1', RIGHT))
-      await bridge.start()
+  describe('next to the adapter of another device', () => {
+    const wide = meter('meter1', usb)
+    const narrow = meter('meter2', { ...usb, location: RIGHT })
 
-      for (const device of source === 'the config' ? [wide, narrow] : [narrow, wide]) {
-        await bridge.addDevice(device)
-      }
+    beforeEach(() => {
+      plugged(adapter('/dev/ttyUSB1', RIGHT))
+    })
+
+    test('does not open it when the other device is later in the config', async () => {
+      bridge = createBridge(createTestBridgeConfig(broker, { devices: [wide, narrow] }))
+      await bridge.start()
+      await bridge.addDevice(wide)
+      await bridge.addDevice(narrow)
 
       await waitForAdapter('meter1', 'ambiguous')
       await waitFor(({ topic }) => topic === 'modbus/meter2/data')
       expect(opened).toEqual(['/dev/ttyUSB1'])
       expect(messages.map(({ topic }) => topic)).not.toContain('modbus/meter1/data')
-    }
-  )
+    })
+
+    test('does not open it when the other device is disabled', async () => {
+      await bridge.start()
+      await bridge.addDevice({ ...narrow, enabled: false })
+      await bridge.addDevice(wide)
+
+      await waitForAdapter('meter1', 'ambiguous')
+      expect(opened).toEqual([])
+    })
+
+    test('gives it up when the other device is added, and gets it when that is removed', async () => {
+      await bridge.start()
+      await bridge.addDevice(wide)
+      await waitFor(({ topic }) => topic === 'modbus/meter1/data')
+
+      // Rejected: it must not change anything for meter1
+      await expect(bridge.addDevice({ ...narrow, deviceId: 'meter1' })).rejects.toThrow(
+        'already exists'
+      )
+      expect(bridge.getDevice('meter1')?.state).toBe('connected')
+
+      await bridge.addDevice({ ...narrow, enabled: false })
+      await waitForAdapter('meter1', 'ambiguous')
+      messages = []
+      await bridge.removeDevice('meter2')
+      await waitFor(({ topic }) => topic === 'modbus/meter1/data')
+      expect(opened).toEqual(['/dev/ttyUSB1', '/dev/ttyUSB1'])
+    })
+
+    test('does not remember a device that failed to load', async () => {
+      await bridge.start()
+      jest.mocked(loadDriver).mockRejectedValueOnce(new Error('broken driver'))
+      await expect(bridge.addDevice(narrow)).rejects.toThrow('broken driver')
+
+      await bridge.addDevice(wide)
+
+      expect((await waitForAdapter('meter1', 'resolved')).retain).toBe(true)
+    })
+
+    test('forgets the devices of the first run after a stop and a new start', async () => {
+      await bridge.start()
+      await bridge.addDevice(narrow)
+      await bridge.stop()
+      await bridge.start()
+
+      await bridge.addDevice(wide)
+
+      expect((await waitForAdapter('meter1', 'resolved')).retain).toBe(true)
+    })
+  })
 
   test('publishes the adapter only when it changes, and again after a reconnect', async () => {
     plugged({ path: 'COM3', ...usb, locations: [] })

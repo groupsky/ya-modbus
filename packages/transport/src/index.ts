@@ -30,7 +30,6 @@ export {
 export {
   listSerialPorts,
   matchSerialPorts,
-  normalizeSerialPortMatch,
   type SerialPortInfo,
   type SerialPortMatch,
 } from './serial-ports.js'

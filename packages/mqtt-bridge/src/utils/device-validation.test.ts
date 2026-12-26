@@ -1022,6 +1022,7 @@ describe('validateDeviceConfig', () => {
       [undefined, `${at}: Serial port is required`],
       ['', `${at}: Serial port must be a device path, for example /dev/ttyUSB0`],
       [3, `${at}: Serial port must be a device path, for example /dev/ttyUSB0`],
+      [[], `${at}: Serial port must be a device path, for example /dev/ttyUSB0`],
       [null, `${at}: Serial port must be a device path, for example /dev/ttyUSB0`],
       [{ usb: { productId: '7523' } }, `${at}.usb.vendorId: USB vendor ID is required`],
       [

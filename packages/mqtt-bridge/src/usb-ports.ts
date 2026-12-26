@@ -1,42 +1,44 @@
-import {
-  matchSerialPorts,
-  normalizeSerialPortMatch,
-  type SerialPortMatch,
-  type UsbSerialPort,
-} from '@ya-modbus/transport'
+import type { UsbSerialPort } from '@ya-modbus/transport'
 
-import type { DeviceConnection } from './types.js'
+import type { DeviceConfig, DeviceConnection } from './types.js'
 
 /** The USB identity in the `port` of a serial connection, or undefined for a path or TCP */
 export const usbPortOf = (connection: DeviceConnection): UsbSerialPort | undefined =>
   connection.type === 'rtu' && typeof connection.port === 'object' ? connection.port : undefined
 
-/** True when the first identity also selects every adapter of the second one, which is narrower */
-const includesMatch = (wide: SerialPortMatch, narrow: SerialPortMatch): boolean => {
-  const { vendorId, productId, serialNumber, location } = normalizeSerialPortMatch(narrow)
-  // The narrow identity as a port, to compare it with the rules that select real ports
-  const port = {
-    path: '',
-    vendorId,
-    productId,
-    ...(serialNumber === undefined ? {} : { serialNumber }),
-    locations: location === undefined ? [] : [location],
-  }
-  return (
-    matchSerialPorts([port], wide).length > 0 &&
-    ((wide.serialNumber === undefined && serialNumber !== undefined) ||
-      (wide.location === undefined && location !== undefined))
-  )
-}
-
 /**
- * USB identities that also select the adapter of another device with a narrower identity
- *
- * For example a device with only the vendor and product ID, next to a device with the same IDs and
- * a location. When one adapter is missing, the first device would find the adapter of the second
- * one and read the wrong bus. So these identities need a selection, also when one adapter matches.
+ * The USB identities of all devices, also of disabled ones and of those in the config that are not
+ * added yet. A device must not open the adapter that belongs to another device.
  */
-export const findWideUsbPorts = (connections: readonly DeviceConnection[]): UsbSerialPort[] => {
-  const ports = connections.map(usbPortOf).filter((port) => port !== undefined)
-  return ports.filter((port) => ports.some((other) => includesMatch(port.usb, other.usb)))
+export function createKnownPorts(
+  devices: readonly DeviceConfig[],
+  onChange: (ports: UsbSerialPort[]) => void
+): {
+  /** Set the connection of a device. Undefined forgets the device. */
+  set: (deviceId: string, connection: DeviceConnection | undefined) => void
+  /** Go back to the devices of the config */
+  reset: () => void
+} {
+  const ports = new Map<string, UsbSerialPort>()
+
+  const store = (deviceId: string, connection: DeviceConnection | undefined): boolean => {
+    const port = connection && usbPortOf(connection)
+    if (port) ports.set(deviceId, port)
+    else return ports.delete(deviceId)
+    return true
+  }
+  const reset = (): void => {
+    const changed = ports.size > 0
+    ports.clear()
+    for (const { deviceId, connection } of devices) store(deviceId, connection)
+    if (changed || ports.size > 0) onChange([...ports.values()])
+  }
+  reset()
+
+  return {
+    set(deviceId, connection) {
+      if (store(deviceId, connection)) onChange([...ports.values()])
+    },
+    reset,
+  }
 }

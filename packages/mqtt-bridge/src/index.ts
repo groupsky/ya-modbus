@@ -20,7 +20,7 @@ import type {
   DeviceConfig,
   DataInfo,
 } from './types.js'
-import { findWideUsbPorts, usbPortOf } from './usb-ports.js'
+import { createKnownPorts, usbPortOf } from './usb-ports.js'
 import { validateDeviceConfig } from './utils/device-validation.js'
 
 interface InternalStatus {
@@ -86,6 +86,26 @@ export function createBridge(
   }
   // Subscriptions map needed because mqtt client doesn't expose handler lookup
   const subscriptions = new Map<string, MessageHandler>()
+  // The last message on the bridge status topic, for a handler that subscribes after it came
+  let lastBridgeStatus: MqttMessage | undefined
+  // Set until the broker answers the subscribe of the bridge on its status topic. Gives the error.
+  let pendingBridgeStatus: Promise<Error | undefined> | undefined
+
+  const handleMessage = (handler: MessageHandler, message: MqttMessage): void => {
+    try {
+      handler(message)
+    } catch (error) {
+      // Prevent handler errors from crashing the bridge
+      logger.error(`Error in message handler for topic ${message.topic}:`, error)
+      status = {
+        ...status,
+        errors: [
+          ...(status.errors ?? []),
+          `Handler error for ${message.topic}: ${error instanceof Error ? error.message : String(error)}`,
+        ],
+      }
+    }
+  }
 
   // Use injected dependencies or create new instances
   const driverLoader = dependencies?.driverLoader ?? new DriverLoader(undefined, undefined, logger)
@@ -159,14 +179,10 @@ export function createBridge(
     publish: (deviceId, fields) => publishDeviceMessage(deviceId, 'adapter', fields),
     logger,
   })
-  const markWideUsbPorts = (devices: readonly DeviceConfig[]): void => {
-    const connections = devices
-      .filter(({ enabled }) => enabled !== false)
-      .map(({ connection }) => connection)
-    for (const port of findWideUsbPorts(connections)) driverLoader.markAmbiguous(port)
-  }
   // Before the first device opens its port
-  markWideUsbPorts(config.devices ?? [])
+  const knownPorts = createKnownPorts(config.devices ?? [], (ports) =>
+    driverLoader.setKnownPorts(ports)
+  )
 
   // Remembers the last published data of devices in publish mode on-change
   const publishFilter = new PublishFilter()
@@ -293,11 +309,13 @@ export function createBridge(
 
   // Not with bridge.subscribe(), which fails while the client is offline. mqtt.js sends a
   // subscription made offline when it connects, and subscribes again after every reconnect.
-  const subscribeOnClient = (topic: string): void => {
-    client?.subscribe(topic, { qos: 0 }, (error) => {
-      if (error) logger.error(`Failed to subscribe to ${topic}:`, error)
+  const subscribeOnClient = (topic: string): Promise<Error | undefined> =>
+    new Promise((resolve) => {
+      client?.subscribe(topic, { qos: 0 }, (error) => {
+        if (error) logger.error(`Failed to subscribe to ${topic}:`, error)
+        resolve(error ?? undefined)
+      })
     })
-  }
 
   const stopBridge = async (): Promise<void> => {
     stopping = true
@@ -319,6 +337,7 @@ export function createBridge(
         pollingScheduler.clear()
         deviceStats.clear()
         deviceAdapters.forget()
+        knownPorts.reset()
       }
 
       // Close all transports managed by the transport manager
@@ -350,6 +369,7 @@ export function createBridge(
 
       return new Promise<void>((resolve, reject) => {
         stopping = false
+        lastBridgeStatus = undefined
         status = {
           state: 'starting',
           timestamp: Date.now(),
@@ -380,7 +400,7 @@ export function createBridge(
         const isActive = (): boolean => client === mqttClient && !stopping
 
         // Write topics of the devices that were added before the start
-        for (const topic of subscriptions.keys()) subscribeOnClient(topic)
+        for (const topic of subscriptions.keys()) void subscribeOnClient(topic)
 
         let isInitialConnection = true
         cancelStart = () => {
@@ -401,7 +421,11 @@ export function createBridge(
           publishBridgeStatus('online')
           // To see an 'offline' that is not true (see the message listener). mqtt.js subscribes
           // again after a reconnect.
-          if (isInitialConnection) subscribeOnClient(bridgeStatusTopic)
+          if (isInitialConnection) {
+            pendingBridgeStatus = subscribeOnClient(bridgeStatusTopic).finally(() => {
+              pendingBridgeStatus = undefined
+            })
+          }
 
           // Data may be lost while the broker was away: the next read of every device is published
           publishFilter.forget()
@@ -459,29 +483,18 @@ export function createBridge(
             publishBridgeStatus('online')
           }
 
-          const handler = subscriptions.get(topic)
-          if (handler) {
-            const message: MqttMessage = {
-              topic,
-              payload,
-              qos: packet.qos,
-              retain: packet.retain,
-            }
-            try {
-              handler(message)
-            } catch (error) {
-              // Prevent handler errors from crashing the bridge
-              logger.error(`Error in message handler for topic ${topic}:`, error)
-              status = {
-                ...status,
-                errors: [
-                  ...(status.errors ?? []),
-                  /* istanbul ignore next - defensive: handlers always throw Error */
-                  `Handler error for ${topic}: ${error instanceof Error ? error.message : String(error)}`,
-                ],
-              }
-            }
+          const message: MqttMessage = {
+            topic,
+            payload,
+            qos: packet.qos,
+            retain: packet.retain,
           }
+          if (topic === bridgeStatusTopic) {
+            lastBridgeStatus = { ...message, payload: Buffer.from(payload) }
+          }
+
+          const handler = subscriptions.get(topic)
+          if (handler) handleMessage(handler, message)
         })
       })
     },
@@ -556,23 +569,41 @@ export function createBridge(
         const previous = subscriptions.get(fullTopic)
         subscriptions.set(fullTopic, handler)
 
-        // The bridge has a subscription of its own on its status topic. Without `resubscribe`
-        // mqtt.js sends no second one, and the broker does not send the retained status.
-        const topics =
-          fullTopic === bridgeStatusTopic
-            ? ({ [fullTopic]: subscribeOptions, resubscribe: true } as mqtt.ISubscriptionMap)
-            : fullTopic
-
-        client.subscribe(topics, subscribeOptions, (error) => {
-          if (error) {
-            // Not after a stop, which forgot the subscriptions
-            if (subscriptions.get(fullTopic) === handler) {
-              if (previous) subscriptions.set(fullTopic, previous)
-              else subscriptions.delete(fullTopic)
-            }
-            reject(error)
-          } else {
+        const finish = (error?: Error | null): void => {
+          if (!error) {
             resolve()
+            return
+          }
+          // Not after a stop, which forgot the subscriptions
+          if (subscriptions.get(fullTopic) === handler) {
+            if (previous) subscriptions.set(fullTopic, previous)
+            else subscriptions.delete(fullTopic)
+          }
+          reject(error)
+        }
+
+        // The bridge has a subscription of its own on its status topic. mqtt.js then sends no
+        // second one (nothing granted), and the broker does not send the retained status.
+        const useBridgeSubscription = async (): Promise<void> => {
+          const known = lastBridgeStatus
+          const error = await pendingBridgeStatus
+          // Not when a newer message came while it waited: the handler has that one
+          if (
+            !error &&
+            known?.payload.length &&
+            known === lastBridgeStatus &&
+            subscriptions.get(fullTopic) === handler
+          ) {
+            handleMessage(handler, { ...known, payload: Buffer.from(known.payload), retain: true })
+          }
+          finish(error)
+        }
+
+        client.subscribe(fullTopic, subscribeOptions, (error, granted) => {
+          if (!error && fullTopic === bridgeStatusTopic && granted?.length === 0) {
+            void useBridgeSubscription()
+          } else {
+            finish(error)
           }
         })
       })
@@ -626,13 +657,18 @@ export function createBridge(
         )
       }
 
-      const others = deviceManager
-        .listDevices()
-        .map(({ deviceId }) => deviceManager.getDeviceConfig(deviceId))
-        .filter((other) => other !== undefined)
-      validateDeviceConfig(deviceConfig)
-      markWideUsbPorts([...others, deviceConfig])
-      await deviceManager.addDevice(deviceConfig)
+      // The adapter of this device must not be open for another one
+      const isNew = deviceManager.getDevice(deviceConfig.deviceId) === undefined
+      if (isNew) {
+        validateDeviceConfig(deviceConfig)
+        knownPorts.set(deviceConfig.deviceId, deviceConfig.connection)
+      }
+      try {
+        await deviceManager.addDevice(deviceConfig)
+      } catch (error) {
+        if (isNew) knownPorts.set(deviceConfig.deviceId, undefined)
+        throw error
+      }
 
       // Schedule device for polling if enabled
       if (deviceConfig.enabled !== false) {
@@ -676,7 +712,7 @@ export function createBridge(
         subscriptions.set(writeTopic, (message) => {
           void handleWriteMessage(deviceConfig.deviceId, message)
         })
-        subscribeOnClient(writeTopic)
+        void subscribeOnClient(writeTopic)
       } else {
         publishDeviceStatus(deviceConfig.deviceId)
       }
@@ -698,6 +734,7 @@ export function createBridge(
       await deviceManager.removeDevice(deviceId)
       publishFilter.forget(deviceId)
       deviceAdapters.forget(deviceId)
+      knownPorts.set(deviceId, undefined)
       // An empty retained message deletes the retained message of the device on the broker. Not
       // with bridge.publish(), which fails while the client is offline: mqtt.js keeps this
       // message and sends it at the connect.
