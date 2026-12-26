@@ -43,16 +43,20 @@ export function isConnectionLostError(error: unknown): error is ModbusError {
  * closes. An error that the port emits after that (for example from an unplugged
  * adapter) would have no listener, so the port keeps one that ignores it.
  *
+ * @param onCloseError - Called with the error of a port that did not close. It must not throw.
  * @returns Resolves when the port is closed, also when it was closed already (for example because
- *   its adapter was unplugged). Rejects with the error of a close that failed.
+ *   its adapter was unplugged), and when it did not close. Rejects only when the call throws.
  */
-export async function closeClient(client: ModbusRTU): Promise<void> {
+export async function closeClient(
+  client: ModbusRTU,
+  onCloseError?: (error: unknown) => void
+): Promise<void> {
   const port: unknown = Reflect.get(client, '_port')
   if (port instanceof EventEmitter) port.on('error', () => undefined)
-  await new Promise<void>((resolve, reject) => {
+  await new Promise<void>((resolve) => {
     client.close((error?: Error | null) => {
-      if (error && error.message !== PORT_CLOSED_MESSAGE) reject(error)
-      else resolve()
+      if (error && error.message !== PORT_CLOSED_MESSAGE) onCloseError?.(error)
+      resolve()
     })
     // TCP close only sends FIN. A silent peer can keep the socket open indefinitely.
     tcpSocket(port)?.destroy()
@@ -301,12 +305,13 @@ export class ModbusConnection {
     await this.closePort(state.client)
   }
 
-  /** Close a client. A close that fails goes to onCloseError: nobody can close the port again. */
+  /** Close a client. An error goes to onCloseError. Rejects only when that is not set. */
   private async closePort(client: ModbusRTU): Promise<void> {
     try {
-      await closeClient(client)
+      await closeClient(client, this.onCloseError)
     } catch (error) {
-      this.onCloseError?.(error)
+      if (!this.onCloseError) throw error
+      this.onCloseError(error)
     }
   }
 
