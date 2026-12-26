@@ -104,9 +104,7 @@ export function matchSerialPorts(
 ): SerialPortInfo[] {
   const vendorId = normalizeUsbId(match.vendorId)
   const productId = normalizeUsbId(match.productId)
-  const location = match.location?.startsWith(`${BY_PATH_DIR}/`)
-    ? match.location.slice(BY_PATH_DIR.length + 1)
-    : match.location
+  const location = normalizeLocation(match.location)
   return ports.filter(
     (port) =>
       vendorId !== undefined &&
@@ -116,6 +114,35 @@ export function matchSerialPorts(
       (match.serialNumber === undefined || port.serialNumber === match.serialNumber) &&
       (location === undefined || port.locations.includes(location))
   )
+}
+
+/**
+ * The same match with 4 lowercase hex digits in the USB IDs and only the link name in `location`
+ *
+ * @throws Error if the vendor or product ID is not a USB ID
+ */
+export function normalizeSerialPortMatch(match: SerialPortMatch): SerialPortMatch {
+  const { serialNumber } = match
+  const location = normalizeLocation(match.location)
+  return {
+    vendorId: requireUsbId(match.vendorId, 'vendor'),
+    productId: requireUsbId(match.productId, 'product'),
+    ...(serialNumber === undefined ? {} : { serialNumber }),
+    ...(location === undefined ? {} : { location }),
+  }
+}
+
+function requireUsbId(id: string, name: string): string {
+  const normalized = normalizeUsbId(id)
+  if (normalized === undefined) {
+    throw new Error(`Invalid USB ${name} ID ${JSON.stringify(id)}: must be 1 to 4 hex digits`)
+  }
+  return normalized
+}
+
+/** The name of a link in /dev/serial/by-path, from the name or the full path */
+function normalizeLocation(location: string | undefined): string | undefined {
+  return location?.startsWith(`${BY_PATH_DIR}/`) ? location.slice(BY_PATH_DIR.length + 1) : location
 }
 
 /** `1A86`, `0x1a86` and `1a86` become `1a86`; `403` becomes `0403` */

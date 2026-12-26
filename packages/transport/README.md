@@ -339,6 +339,45 @@ if (matches.length === 1) {
 }
 ```
 
+### Open a port by its USB identity
+
+The `port` of an RTU config can be the USB identity of an adapter, with the same fields as `match`
+above. This works with `createTransport()`, `createRTUTransport()` and `TransportManager`:
+
+```typescript
+const transport = await createTransport({
+  port: {
+    usb: {
+      vendorId: '1a86',
+      productId: '7523',
+      location: 'pci-0000:00:1a.0-usb-0:1.3:1.0-port0',
+    },
+  },
+  baudRate: 9600,
+  dataBits: 8,
+  parity: 'none',
+  stopBits: 1,
+  slaveId: 1,
+})
+```
+
+- The adapter is looked up each time the port is opened, also after a loss. So it is found again
+  when it gets a new path.
+- When several adapters match, none is opened and the error is an `AmbiguousPortError`. Its
+  `candidates` are the ports that match. Set `serialNumber` or `location` to select one.
+- After an ambiguous match, the transport also does not open the one adapter that is left when the
+  others are unplugged. It can be the wrong one: after a USB problem the adapters do not come back
+  at the same time.
+- When no adapter matches, the error is a `PortNotFoundError`. Its `candidates` are the ports with
+  the same vendor and product ID.
+- When the connection is lost, or starts lost with `startLost`, these errors are the `cause` of
+  the `ConnectionLostError`.
+- Without `serialNumber` and `location`, any adapter with these IDs is used. Do this only when
+  there is one such adapter. A second one that is plugged in later is found instead when the
+  first one is missing.
+- In a `TransportManager`, devices on one bus must have the same `port`. A USB identity and a
+  device path of the same adapter are two connections, and the second one cannot open the port.
+
 ## License
 
 GPL-3.0-or-later
