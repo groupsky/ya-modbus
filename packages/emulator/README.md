@@ -184,7 +184,7 @@ Options:
   --no-lock                Disable serial port locking (enabled by default)
   -s, --slave-id <id>      Slave ID, 1-247 (required if no config file)
   -v, --verbose            Enable verbose logging
-  -q, --quiet              Suppress all output except errors
+  -q, --quiet              Hide info messages. Errors and the request log of --verbose still print
   -V, --version            output the version number
   -h, --help               display help for command
 ```
