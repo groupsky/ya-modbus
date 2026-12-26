@@ -52,13 +52,7 @@ export function createDeviceReconnect({
     }
   }
 
-  const unload = async (device: ReadyDevice, connection: DeviceConnection): Promise<void> => {
-    const { deviceId } = device.config
-    pollingScheduler.unscheduleDevice(deviceId)
-    // A write of several data points must not go on after the move
-    await pollingScheduler.whenIdle(connection)
-    // The ID can belong to another device now
-    checkCurrent(device)
+  const unload = async (deviceId: string): Promise<void> => {
     try {
       await driverLoader.unloadDriver(deviceId)
     } catch (error) {
@@ -95,21 +89,29 @@ export function createDeviceReconnect({
     getDevice: (deviceId) => devices.get(deviceId),
     async move(device, connection, finish) {
       checkCurrent(device)
+      const { deviceId } = device.config
+      pollingScheduler.unscheduleDevice(deviceId)
+      // A write of several data points must end before the port closes, also when the new adapter
+      // is the one in use
+      await pollingScheduler.whenIdle(device.connection)
+      // The ID can belong to another device now
+      checkCurrent(device)
+
       // Another device must not open the old adapter before the move worked. Without a location
       // the new port can be the same adapter, and then this would block the device itself.
       const oldPort = usbPortOf(device.connection)
       const releaseOld =
         oldPort && usbPortOf(connection)?.usb.location ? knownPorts.hold(oldPort) : undefined
-      const restorePorts = knownPorts.set(device.config.deviceId, connection)
+      const restorePorts = knownPorts.set(deviceId, connection)
       try {
-        await unload(device, device.connection)
+        await unload(deviceId)
         await load(device, connection, finish)
         device.connection = connection
       } catch (error) {
         checkCurrent(device)
         restorePorts()
         try {
-          await unload(device, connection)
+          await unload(deviceId)
           await load(device, device.connection)
         } catch (restoreError) {
           checkCurrent(device)

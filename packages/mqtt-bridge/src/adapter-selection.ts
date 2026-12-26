@@ -126,7 +126,8 @@ export function createAdapterSelection<Device extends { config: DeviceConfig }>(
     const port = usbPortOf(connection)
     // The state file is not read for a device without a USB port
     const selection = port && selections.get(deviceId)
-    return selection?.configured === (port && serialPortKey(port)) ? selection : undefined
+    if (!port || !selection) return undefined
+    return selection.configured === serialPortKey(port) ? selection : undefined
   }
 
   const change = async (device: Device, value: AdapterSelector | null): Promise<void> => {

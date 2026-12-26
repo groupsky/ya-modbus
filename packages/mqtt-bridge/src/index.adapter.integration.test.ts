@@ -815,7 +815,11 @@ describe('Bridge with the USB identity of an adapter', () => {
       expect(reads.map(({ path }) => path)).toContain('/dev/ttyUSB0')
     })
 
-    test('finishes a write before the device moves', async () => {
+    test.each([
+      { name: 'another adapter', device: meter('meter1', { ...usb, location: LEFT }), to: RIGHT },
+      { name: 'the location of its adapter', device: meter1, to: LEFT },
+    ])('finishes a write before the device moves to $name', async ({ device, to }) => {
+      if (to === LEFT) plugged(left)
       let finishWrite: () => void = () => undefined
       const written: string[] = []
       const loaded = await loadDriver({ driverPackage: 'test' })
@@ -843,18 +847,20 @@ describe('Bridge with the USB identity of an adapter', () => {
       })
       await start()
       const subscribed = waitForSubscribe(broker, 'modbus/meter1/set')
-      await bridge.addDevice({ ...meter('meter1', { ...usb, location: LEFT }), allowWrites: true })
+      await bridge.addDevice({ ...device, allowWrites: true })
       await subscribed
       await bridge.publish('meter1/set', JSON.stringify({ a: 1, b: 2 }))
       await writing
 
-      const moved = bridge.setDeviceAdapter('meter1', { location: RIGHT })
+      const moved = bridge.setDeviceAdapter('meter1', { location: to })
       await new Promise((resolve) => setTimeout(resolve, 50))
       finishWrite()
       await moved
+      const result = await waitFor(({ topic }) => topic === 'modbus/meter1/set/result')
+      expect(result.payload).toMatchObject({ ok: true })
 
       expect(written).toEqual(['a after opening /dev/ttyUSB0', 'b after opening /dev/ttyUSB0'])
-      expect(opened).toEqual(['/dev/ttyUSB0', '/dev/ttyUSB1'])
+      expect(opened).toEqual(['/dev/ttyUSB0', to === LEFT ? '/dev/ttyUSB0' : '/dev/ttyUSB1'])
     })
 
     test('does not give the old adapter to another device before the move worked', async () => {
