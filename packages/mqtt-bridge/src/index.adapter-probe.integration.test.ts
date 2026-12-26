@@ -447,19 +447,24 @@ describe('probeDeviceAdapter', () => {
     })
 
     test('is kept from another device while it is read', async () => {
-      await start([meter('meter1')])
+      plugged()
+      await start([meter('other'), meter('meter1', { ...usb, location: RIGHT })])
+      await waitForMessage('modbus/other/adapter')
+      messages = []
+      plugged(left, third)
       answers = {
         '/dev/ttyUSB0': async () => {
-          plugged({ ...left, serialNumber: 'A1' })
-          await bridge.addDevice(meter('other', { ...usb, serialNumber: 'A1' }))
+          plugged(left)
+          // The other device looks for its adapter again, and finds only this one
+          await waitForMessage('modbus/other/adapter')
           return 42
         },
       }
 
       await bridge.probeDeviceAdapter('meter1').catch(() => undefined)
 
-      const { payload } = await waitForMessage('modbus/other/status')
-      expect(JSON.stringify(payload)).toContain('it belongs to another device')
+      const { payload } = await waitForMessage('modbus/other/adapter')
+      expect(payload).toMatchObject({ state: 'ambiguous', candidates: [left] })
     })
 
     test('is not opened: another device found it as the only one', async () => {
