@@ -64,6 +64,8 @@ export function formatProgress(current: number, total: number, elapsedMs?: numbe
  */
 const ROWS_PER_PART = 100
 
+const HEAD = ['Address', 'Type', 'Status', 'Value', 'Timing (ms)', 'Error']
+
 type Row = string[]
 
 /**
@@ -74,7 +76,7 @@ type Row = string[]
  */
 function makeTable(rows: Row[], colWidths: number[] = []): Table.Table {
   const table = new Table({
-    head: ['Address', 'Type', 'Status', 'Value', 'Timing (ms)', 'Error'],
+    head: HEAD,
     style: { head: [] },
     colWidths: [...colWidths],
   })
@@ -99,13 +101,13 @@ const PRINTABLE_ASCII = /^[\x20-\x7e]*$/
  * is longer than all texts above it. It measures every other text.
  */
 function measureColumns(rows: Row[]): number[] {
-  const longest: number[] = []
+  const longest = HEAD.map(() => 0)
   const toMeasure = rows.filter((row) => {
     let isNeeded = false
     row.forEach((text, column) => {
       if (!PRINTABLE_ASCII.test(text)) {
         isNeeded = true
-      } else if (text.length > (longest[column] ?? 0)) {
+      } else if (text.length > Number(longest[column])) {
         longest[column] = text.length
         isNeeded = true
       }
@@ -113,14 +115,13 @@ function measureColumns(rows: Row[]): number[] {
     return isNeeded
   })
 
-  return splitRows(toMeasure)
-    .map((part) => {
-      const table = makeTable(part)
-      table.toString()
-      // cli-table3 stores the widths that it computed in the options
-      return table.options.colWidths.map(Number)
-    })
-    .reduce((widest, part) => widest.map((width, column) => Math.max(width, part[column] ?? 0)))
+  const measured = splitRows(toMeasure).map((part) => {
+    const table = makeTable(part)
+    table.toString()
+    // cli-table3 stores the widths that it computed in the options
+    return table.options.colWidths.map(Number)
+  })
+  return HEAD.map((_, column) => Math.max(...measured.map((widths) => Number(widths[column]))))
 }
 
 /** Lines of the head: the border above it and its text */
