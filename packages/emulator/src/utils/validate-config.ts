@@ -54,6 +54,12 @@ export function validateIdentification(identification: unknown): void {
   }
 }
 
+export function validateRefuseUnknownAddresses(refuse: unknown): void {
+  if (typeof refuse !== 'boolean') {
+    throw new Error(`refuseUnknownAddresses must be true or false, got ${show(refuse)}`)
+  }
+}
+
 export function validateTcpPort(port: unknown): asserts port is number {
   if (!Number.isInteger(port) || (port as number) < 0 || (port as number) > 65535) {
     throw new Error(
