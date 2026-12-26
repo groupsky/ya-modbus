@@ -6,7 +6,7 @@
  */
 
 import { existsSync, rmSync } from 'node:fs'
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { connect, createServer, type AddressInfo, type Server, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -383,33 +383,22 @@ describe('scan of an emulated device', () => {
       )
     })
 
-    it('writes the file before it prints the table', async () => {
+    // The table can take long. A program that reads the result and the config from two pipes gets
+    // the result first.
+    it.each([
+      { format: 'table', order: 'before', existed: true },
+      { format: 'json', order: 'after', existed: false },
+    ])('writes the file $order the $format result', async ({ format, existed }) => {
       const file = join(directory, 'device.yaml')
-      let existedBefore: boolean | undefined
+      let existedAtResult: boolean | undefined
       log.mockImplementation((text?: string) => {
-        if (text?.includes('Address')) existedBefore = existsSync(file)
+        if (text?.match(/address/i)) existedAtResult = existsSync(file)
       })
 
-      await profile(`--type coil --end 1 --emulator-config ${file}`)
+      await profile(`--type coil --end 1 --format ${format} --emulator-config ${file}`)
 
-      expect(existedBefore).toBe(true)
-    })
-
-    // A program that reads both files from named pipes opens the one with the result first
-    it('writes the --output file before the config file', async () => {
-      const [output, file] = ['scan.json', 'device.json'].map((name) => join(directory, name)) as [
-        string,
-        string,
-      ]
-
-      await profile(`--type coil --end 1 --output ${output} --emulator-config ${file}`)
-
-      const [first, second] = [await stat(output), await stat(file)]
-      expect(first.mtimeMs).toBeLessThanOrEqual(second.mtimeMs)
-      expect(consoleError.mock.calls.map(([text]) => String(text).split(' to ')[1])).toEqual([
-        output,
-        file,
-      ])
+      expect(existedAtResult).toBe(existed)
+      expect(existsSync(file)).toBe(true)
     })
 
     it('writes no connection details of the device, and warns about sharing', async () => {

@@ -115,6 +115,21 @@ describe('formatSummary', () => {
     }
   )
 
+  // More rows than cli-table3 lays out at once have a text that it must measure
+  it.each([0, 99, 100, 149])(
+    'keeps the columns aligned when every row has wide characters, row %d the most',
+    (wide) => {
+      const errors = addresses(150).map((address) => '応'.repeat(address === wide ? 9 : 4))
+      const results = errors.map((error, address) => ({ ...ok(address), success: false, error }))
+      const rows = errors.map((error, address) => [
+        ...[String(address), 'holding', 'FAIL', '-', '1.0'],
+        error,
+      ])
+
+      expect(formatSummary(results)).toBe(atOnce(rows))
+    }
+  )
+
   // cli-table3 needs a time that grows with the square of the rows of a table. So the time of the
   // whole summary grows in line with its rows when no table has more than a fixed number of them.
   it('gives cli-table3 only small tables, however many rows there are', () => {
