@@ -90,16 +90,21 @@ const precision = ({ serialNumber, location }: SerialPortMatch): number =>
  * True when an adapter that matches `port` also matches a more precise identity of another device
  *
  * For example a device with only the vendor and product ID, next to a device with a location. When
- * the adapter of the first device is missing, only the adapter of the second one matches.
+ * the adapter of the first device is missing, only the adapter of the second one matches. An
+ * adapter without a known location can be at any location: udev adds the link a moment after the
+ * adapter is plugged in, and a container can have no links.
  */
 export function isTakenByOther(
   adapter: SerialPortInfo,
   port: UsbSerialPort,
   others: readonly UsbSerialPort[]
 ): boolean {
-  return others.some(
-    ({ usb }) => precision(usb) > precision(port.usb) && matchSerialPorts([adapter], usb).length > 0
-  )
+  return others.some(({ usb }) => {
+    if (precision(usb) <= precision(port.usb)) return false
+    const { location: _, ...identity } = usb
+    const match = adapter.locations.length === 0 ? identity : usb
+    return matchSerialPorts([adapter], match).length > 0
+  })
 }
 
 /** Result of the last search for a USB adapter */
@@ -110,7 +115,7 @@ export type PortResolution =
   /** No adapter matches. The candidates have the same vendor and product ID. */
   | { state: 'not-found'; candidates: readonly SerialPortInfo[] }
 
-interface PortResolverOptions {
+export interface PortResolverOptions {
   /**
    * Keys (see serialPortKey) of the ports that matched several adapters. Give the same set to all
    * resolvers of one program, so that a new resolver does not forget it.
@@ -123,23 +128,20 @@ interface PortResolverOptions {
 }
 
 /**
- * Make a function that finds the device path of a port. Call it before each open: the path of a
- * USB adapter changes when it is plugged in again.
+ * Make a function that finds the device path of a USB adapter. Call it for each open: the path
+ * changes when the adapter is plugged in again.
  *
- * A device path is returned as it is, without a look at the system. A USB identity must match
- * exactly one port. When several ports matched once, the function never picks the one that is
+ * The USB identity must match exactly one port. When several ports matched once, the function never picks the one that is
  * left later: after a USB problem the wrong adapter can come back first.
  *
- * @param port - Device path or USB identity
+ * @param port - USB identity
  * @returns Function that rejects with an AmbiguousPortError or a PortNotFoundError
  * @throws Error if the vendor or product ID is not a USB ID
  */
 export function createPortResolver(
-  port: SerialPort,
+  port: UsbSerialPort,
   { ambiguous = new Set<string>(), isTaken, onResolution }: PortResolverOptions = {}
 ): () => Promise<string> {
-  if (typeof port === 'string') return () => Promise.resolve(port)
-
   const match = normalizeSerialPortMatch(port.usb)
   const unset = match.serialNumber === undefined ? 'serialNumber or location' : 'location'
   const hint = `. Set ${unset} to select one`

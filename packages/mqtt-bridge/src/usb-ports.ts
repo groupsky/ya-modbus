@@ -14,31 +14,35 @@ export function createKnownPorts(
   devices: readonly DeviceConfig[],
   onChange: (ports: UsbSerialPort[]) => void
 ): {
-  /** Set the connection of a device. Undefined forgets the device. */
-  set: (deviceId: string, connection: DeviceConnection | undefined) => void
+  /** Set the connection of a device. The function that it returns takes this back. */
+  set: (deviceId: string, connection: DeviceConnection) => () => void
+  remove: (deviceId: string) => void
   /** Go back to the devices of the config */
   reset: () => void
 } {
   const ports = new Map<string, UsbSerialPort>()
-
-  const store = (deviceId: string, connection: DeviceConnection | undefined): boolean => {
-    const port = connection && usbPortOf(connection)
+  const store = (deviceId: string, port: UsbSerialPort | undefined): void => {
+    // Nothing to tell for a device without a USB port, as before and after it is added
+    if (ports.get(deviceId) === port) return
     if (port) ports.set(deviceId, port)
-    else return ports.delete(deviceId)
-    return true
+    else ports.delete(deviceId)
+    onChange([...ports.values()])
   }
-  const reset = (): void => {
-    const changed = ports.size > 0
-    ports.clear()
-    for (const { deviceId, connection } of devices) store(deviceId, connection)
-    if (changed || ports.size > 0) onChange([...ports.values()])
+  const addConfigured = (): void => {
+    for (const { deviceId, connection } of devices) store(deviceId, usbPortOf(connection))
   }
-  reset()
+  addConfigured()
 
   return {
     set(deviceId, connection) {
-      if (store(deviceId, connection)) onChange([...ports.values()])
+      const previous = ports.get(deviceId)
+      store(deviceId, usbPortOf(connection))
+      return () => store(deviceId, previous)
     },
-    reset,
+    remove: (deviceId) => store(deviceId, undefined),
+    reset() {
+      for (const deviceId of [...ports.keys()]) store(deviceId, undefined)
+      addConfigured()
+    },
   }
 }

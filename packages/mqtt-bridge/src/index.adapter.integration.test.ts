@@ -254,14 +254,33 @@ describe('Bridge with the USB identity of an adapter', () => {
       expect(opened).toEqual(['/dev/ttyUSB1', '/dev/ttyUSB1'])
     })
 
-    test('does not remember a device that failed to load', async () => {
+    test('does not remember devices that were not added', async () => {
+      await bridge.start()
+      jest.mocked(loadDriver).mockRejectedValueOnce(new Error('broken driver'))
+      await expect(bridge.addDevice(narrow)).rejects.toThrow('broken driver')
+      // Rejected only after its driver is loaded
+      await bridge.addDevice({ ...narrow, deviceId: 'meter3' })
+      const { connection } = narrow
+      await expect(
+        bridge.addDevice({ ...narrow, connection: { ...connection, pollOrder: 'fixed' } })
+      ).rejects.toThrow('must have the same connection.pollOrder')
+      await bridge.removeDevice('meter3')
+
+      await bridge.addDevice(wide)
+
+      expect((await waitForAdapter('meter1', 'resolved')).retain).toBe(true)
+    })
+
+    test('keeps the adapter of a config device that failed to load', async () => {
+      bridge = createBridge(createTestBridgeConfig(broker, { devices: [wide, narrow] }))
       await bridge.start()
       jest.mocked(loadDriver).mockRejectedValueOnce(new Error('broken driver'))
       await expect(bridge.addDevice(narrow)).rejects.toThrow('broken driver')
 
       await bridge.addDevice(wide)
 
-      expect((await waitForAdapter('meter1', 'resolved')).retain).toBe(true)
+      await waitForAdapter('meter1', 'ambiguous')
+      expect(opened).toEqual([])
     })
 
     test('forgets the devices of the first run after a stop and a new start', async () => {

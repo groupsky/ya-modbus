@@ -317,6 +317,24 @@ export function createBridge(
       })
     })
 
+  const scheduleDevice = async (deviceConfig: DeviceConfig): Promise<void> => {
+    const driver = driverLoader.getDriver(deviceConfig.deviceId)
+    if (!driver) {
+      throw new Error(
+        `Driver for ${deviceConfig.deviceId} not found after loading. ` +
+          `This may indicate the device was removed during initialization.`
+      )
+    }
+
+    try {
+      pollingScheduler.scheduleDevice(deviceConfig.deviceId, deviceConfig, driver)
+    } catch (error) {
+      // A device that is not polled is not added, so it can be added again with a fixed config
+      await deviceManager.removeDevice(deviceConfig.deviceId)
+      throw error
+    }
+  }
+
   const stopBridge = async (): Promise<void> => {
     stopping = true
     cancelStart?.()
@@ -657,36 +675,23 @@ export function createBridge(
         )
       }
 
-      // The adapter of this device must not be open for another one
-      const isNew = deviceManager.getDevice(deviceConfig.deviceId) === undefined
-      if (isNew) {
+      let forgetPort: (() => void) | undefined
+      if (!deviceManager.getDevice(deviceConfig.deviceId)) {
         validateDeviceConfig(deviceConfig)
-        knownPorts.set(deviceConfig.deviceId, deviceConfig.connection)
+        // The adapter of this device must not be open for another one
+        forgetPort = knownPorts.set(deviceConfig.deviceId, deviceConfig.connection)
       }
       try {
         await deviceManager.addDevice(deviceConfig)
+
+        // Schedule device for polling if enabled
+        if (deviceConfig.enabled !== false) await scheduleDevice(deviceConfig)
       } catch (error) {
-        if (isNew) knownPorts.set(deviceConfig.deviceId, undefined)
+        forgetPort?.()
         throw error
       }
 
-      // Schedule device for polling if enabled
       if (deviceConfig.enabled !== false) {
-        const driver = driverLoader.getDriver(deviceConfig.deviceId)
-        if (!driver) {
-          throw new Error(
-            `Driver for ${deviceConfig.deviceId} not found after loading. ` +
-              `This may indicate the device was removed during initialization.`
-          )
-        }
-
-        try {
-          pollingScheduler.scheduleDevice(deviceConfig.deviceId, deviceConfig, driver)
-        } catch (error) {
-          // A device that is not polled is not added, so it can be added again with a fixed config
-          await deviceManager.removeDevice(deviceConfig.deviceId)
-          throw error
-        }
         deviceStats.add(deviceConfig.deviceId)
 
         // A port that cannot be opened (USB adapter not plugged in) does not stop the bridge.
@@ -734,7 +739,7 @@ export function createBridge(
       await deviceManager.removeDevice(deviceId)
       publishFilter.forget(deviceId)
       deviceAdapters.forget(deviceId)
-      knownPorts.set(deviceId, undefined)
+      knownPorts.remove(deviceId)
       // An empty retained message deletes the retained message of the device on the broker. Not
       // with bridge.publish(), which fails while the client is offline: mqtt.js keeps this
       // message and sends it at the connect.

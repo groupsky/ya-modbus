@@ -44,6 +44,7 @@ describe('A serial port given by its USB identity', () => {
   let clients: (EventEmitter & { isOpen: boolean; close: (callback: () => void) => void })[]
   let opened: string[]
   let connectError: Error | undefined
+  let onOpen: () => void
   let manager: TransportManager
 
   const plugged = (...ports: SerialPortInfo[]): void => {
@@ -62,16 +63,21 @@ describe('A serial port given by its USB identity', () => {
     clients = []
     opened = []
     connectError = undefined
+    onOpen = () => undefined
     jest.requireMock<jest.Mock>('modbus-serial').mockImplementation(() => {
       const client = Object.assign(new EventEmitter(), {
         isOpen: true,
         connectRTUBuffered: (path: string) => {
           opened.push(path)
+          onOpen()
           return connectError ? Promise.reject(connectError) : Promise.resolve()
         },
         setID: jest.fn(),
         setTimeout: jest.fn(),
-        close: (callback: () => void) => callback(),
+        close: (callback: () => void) => {
+          client.isOpen = false
+          callback()
+        },
         readHoldingRegisters: () => Promise.resolve({ buffer: Buffer.from([0, 42]) }),
       })
       clients.push(client)
@@ -167,6 +173,45 @@ describe('A serial port given by its USB identity', () => {
 
       expect(opened).toEqual(row.taken ? [] : ['/dev/ttyUSB1'])
       expect(manager.getPortResolution(config)?.state).toBe(row.taken ? 'ambiguous' : 'resolved')
+    })
+
+    // udev has not made the link yet, or a container has no links
+    test.each<{ name: string; port: UsbSerialPort; taken: boolean }>([
+      { name: 'IDs only', port: byIds, taken: true },
+      { name: 'the serial number of the other', port: bySerial, taken: true },
+      { name: 'another product', port: { usb: { ...usb, productId: '5523' } }, taken: false },
+    ])('does not open an adapter without a location for $name', async ({ port, taken }) => {
+      plugged({ path: '/dev/ttyUSB1', ...port.usb, serialNumber: '0001', locations: [] })
+      manager.setKnownPorts([port, byLocation])
+
+      await manager.getTransport(rtu(port))
+
+      expect(opened).toEqual(taken ? [] : ['/dev/ttyUSB1'])
+    })
+
+    test.each([
+      {
+        name: 'belongs to another device now',
+        change: () => manager.setKnownPorts([byIds, byLocation]),
+        message: 'it belongs to another device',
+      },
+      {
+        name: 'has another path now',
+        change: () => plugged(adapter('/dev/ttyUSB4', RIGHT)),
+        message: 'The adapter moved from /dev/ttyUSB1 to /dev/ttyUSB4 while its port was opened',
+      },
+    ])('closes a port when its adapter $name, after it was opened', async (row) => {
+      plugged(at(RIGHT))
+      onOpen = row.change
+      const config = rtu(byIds)
+
+      const transport = await manager.getTransport(config)
+
+      expect(manager.getConnectionError(config)?.message).toContain(row.message)
+      await expect(transport.readHoldingRegisters(0, 1)).rejects.toThrow(row.message)
+      expect(clients).toHaveLength(1)
+      expect(clients[0]!.isOpen).toBe(false)
+      expect(() => clients[0]!.emit('error', new Error('port closed'))).not.toThrow()
     })
 
     test('accepts another device while the port of the first one never opened', async () => {

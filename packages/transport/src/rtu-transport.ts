@@ -4,9 +4,10 @@ import ModbusRTU from 'modbus-serial'
 import { configureClient, connectRTU, DEFAULT_TIMEOUT_MS } from './client-config.js'
 import { ModbusConnection } from './connection.js'
 import { createModbusTransport } from './create-modbus-transport.js'
+import { createPortOpener } from './open-serial-port.js'
 import { formatSerialSettings, withRequestContext } from './request-context.js'
 import type { RetryLogger } from './retry.js'
-import { createPortResolver, describeSerialPort, type SerialPort } from './serial-port-resolver.js'
+import { describeSerialPort, type SerialPort } from './serial-port-resolver.js'
 
 /**
  * RTU transport configuration
@@ -66,11 +67,10 @@ export interface RTUConfig {
  */
 export async function createRTUTransport(config: RTUConfig): Promise<Transport> {
   const target = describeSerialPort(config.port)
-  const findPort = createPortResolver(config.port)
-  const open = async (): Promise<ModbusRTU> => {
+  const open = createPortOpener(config.port, async (path) => {
     const client = new ModbusRTU()
 
-    await connectRTU(client, await findPort(), {
+    await connectRTU(client, path, {
       baudRate: config.baudRate,
       dataBits: config.dataBits,
       parity: config.parity,
@@ -79,7 +79,7 @@ export async function createRTUTransport(config: RTUConfig): Promise<Transport> 
 
     configureClient(client, config.slaveId, config.timeout)
     return client
-  }
+  })
 
   const connection = new ModbusConnection(await open(), target, open)
   return withRequestContext(

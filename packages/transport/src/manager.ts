@@ -7,9 +7,9 @@ import { ModbusConnection, type OpenClient } from './connection.js'
 import type { RTUConfig, TCPConfig, TransportConfig } from './factory.js'
 import { LastRequest } from './last-request.js'
 import { normalizeModbusError, type ModbusError } from './normalize-error.js'
+import { createPortOpener } from './open-serial-port.js'
 import { formatSerialSettings, withRequestContext } from './request-context.js'
 import {
-  createPortResolver,
   describeSerialPort,
   isTakenByOther,
   serialPortKey,
@@ -353,15 +353,13 @@ export class TransportManager {
    */
   private rtuOpener(config: RTUConfig): OpenClient {
     const { port } = config
-    const findPort = createPortResolver(port, {
+    return createPortOpener(port, (path) => this.createRTUClient(path, config), {
       ambiguous: this.ambiguousPorts,
-      isTaken: (adapter) =>
-        typeof port === 'object' && isTakenByOther(adapter, port, this.knownPorts),
+      isTaken: (adapter) => isTakenByOther(adapter, port as UsbSerialPort, this.knownPorts),
       onResolution: (resolution) => {
         this.portResolutions.set(serialPortKey(port), resolution)
       },
     })
-    return async () => this.createRTUClient(await findPort(), config)
   }
 
   /**

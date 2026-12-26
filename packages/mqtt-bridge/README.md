@@ -842,7 +842,7 @@ A second identical adapter that you plug in later is not seen while the first on
 
 All devices on one bus must have the same `port`. A device with a path and a device with the USB identity of the same adapter cannot share it: the second one cannot open the port.
 
-The bridge publishes the adapter of each such device on `{topicPrefix}/{deviceId}/adapter` (QoS 0, retained): when the device is added, when it changes, and after every connect to the broker. A device with a path in `port`, or with a TCP connection, has no such topic.
+The bridge publishes the adapter of each such device on `{topicPrefix}/{deviceId}/adapter` (QoS 0, retained): when the device is added, when it changes, and after every connect to the broker. A device with a path in `port`, with a TCP connection or with `enabled: false` publishes nothing there.
 
 ```json
 {
@@ -874,7 +874,7 @@ The bridge publishes the adapter of each such device on `{topicPrefix}/{deviceId
 
 An adapter also has `serialNumber` and `manufacturer` when it reports them. The state is from the last time the bridge looked for the adapter. The bridge looks again only when it opens the port, so right after an unplug the state is still `resolved`. The device status (see [Device States](#device-states)) says if the device answers.
 
-`bridge.removeDevice()` deletes the retained message. When you change `port` in the config from a USB identity to a path, delete the old retained message on the broker yourself.
+`bridge.removeDevice()` deletes the retained message. When you change `port` in the config from a USB identity to a path, or disable the device in the config, delete the old retained message on the broker yourself.
 
 In a container, the bridge sees all serial ports of the host in `/sys`, also the ones that are not passed in, and it has no locations unless `/dev/serial/by-path` is mounted into it.
 

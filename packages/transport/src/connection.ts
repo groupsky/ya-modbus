@@ -40,7 +40,7 @@ export function isConnectionLostError(error: unknown): error is ModbusError {
  * closes. An error that the port emits after that (for example from an unplugged
  * adapter) would have no listener, so the port keeps one that ignores it.
  */
-function closeClient(client: ModbusRTU, callback: () => void): void {
+export function closeClient(client: ModbusRTU, callback: () => void): void {
   const port: unknown = Reflect.get(client, '_port')
   if (port instanceof EventEmitter) port.on('error', () => undefined)
   client.close(callback)
