@@ -840,7 +840,7 @@ Without `serialNumber` and `location`, the bridge uses the only adapter with the
 - When only one adapter matches, but it is also the adapter of another device with a more precise identity, this device does not open it and is ambiguous too. `location` is more precise than `serialNumber`, and both are more precise than the IDs only. Disabled devices count too.
 - To solve it, add the `location` or the `serialNumber` of one of the candidates to the config and restart the bridge, or [select the adapter at run time](#selecting-an-adapter-at-run-time).
 
-A second identical adapter that you plug in later is not seen while the first one works. When the first one is then missing, the bridge finds the second one. So set `location` or `serialNumber` when you add an identical adapter.
+The bridge does not look for a second identical adapter that you plug in later while the first one works. When the first one is then missing, the bridge can find and use the second one, unless it saw both, for example while it looked for the adapter of another device. So set `location` or `serialNumber` when you add an identical adapter.
 
 All devices on one bus must have the same `port`. A device with a path and a device with the USB identity of the same adapter cannot share it: the second one cannot open the port.
 
