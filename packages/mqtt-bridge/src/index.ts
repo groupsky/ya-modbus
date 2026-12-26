@@ -233,7 +233,21 @@ export function createBridge(
     isChanging: adapterSelection.isChanging,
     getDevice: (deviceId) => deviceReconnect.getDevice(deviceId),
     listPorts: () => driverLoader.listPorts(),
-    getOtherPorts: knownPorts.others,
+    getOtherPorts: (deviceId) =>
+      knownPorts.others(deviceId).flatMap(([id, port]) => {
+        const configured = (
+          deviceManager.getDeviceConfig(id) ??
+          config.devices?.find((other) => other.deviceId === id)
+        )?.connection
+        const usbPort = configured && usbPortOf(configured)
+        // A device with a selected adapter goes back to the location in its config with a reset
+        return usbPort?.usb.location === undefined || usbPort === port
+          ? [[id, port]]
+          : [
+              [id, port],
+              [id, usbPort],
+            ]
+      }),
     getAdapter: (deviceId) => driverLoader.getAdapter(deviceId),
     getConnectionError: (deviceId) => driverLoader.getConnectionError(deviceId),
     hold: knownPorts.hold,

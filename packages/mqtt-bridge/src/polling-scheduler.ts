@@ -244,8 +244,9 @@ export class PollingScheduler {
   }
 
   /**
-   * Run a task while no write runs, on any connection. Waits for the writes that came before. A write
-   * that comes during the task waits for the end of the task. One task at a time.
+   * Run a task while no write runs, on any connection. The task starts when no write runs or waits,
+   * so writes come first. A write that comes during the task waits for the end of the task. One task
+   * at a time.
    */
   async withoutWrites<T>(task: () => Promise<T>): Promise<T> {
     while (this.writes.size > 0) await Promise.all(this.writes)

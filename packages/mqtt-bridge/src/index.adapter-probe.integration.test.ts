@@ -430,6 +430,20 @@ describe('probeDeviceAdapter', () => {
       expect(() => storedAdapters()).toThrow('ENOENT')
     })
 
+    test('is not opened: it is in the config of a device that was moved to another one', async () => {
+      plugged(left, right, third)
+      await start([meter('other', { ...usb, location: LEFT }), meter('meter1')])
+      await bridge.setDeviceAdapter('other', { location: RIGHT })
+
+      const result = await bridge.probeDeviceAdapter('meter1')
+
+      expect(outcomes(result)).toEqual({
+        '/dev/ttyUSB0': 'It belongs to device other',
+        '/dev/ttyUSB1': 'It belongs to device other',
+        '/dev/ttyUSB2': expect.stringContaining('Timed out'),
+      })
+    })
+
     test('is not selected when it goes to another device during the probe', async () => {
       answers = {
         '/dev/ttyUSB0': register(),

@@ -83,7 +83,10 @@ interface AdapterProbeOptions<Device extends { config: DeviceConfig }> {
   isChanging: (deviceId: string) => boolean
   getDevice: (deviceId: string) => Device | undefined
   listPorts: () => Promise<SerialPortInfo[]>
-  /** The ports of the other devices of the program, also of disabled ones */
+  /**
+   * The ports of the other devices of the program, also of disabled ones. A device with a selected
+   * adapter has two: this one and the one in its config.
+   */
   getOtherPorts: (deviceId: string) => readonly (readonly [deviceId: string, port: SerialPort])[]
   getAdapter: (deviceId: string) => PortResolution | undefined
   getConnectionError: (deviceId: string) => ModbusError | undefined
