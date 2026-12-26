@@ -88,7 +88,17 @@ test('calling main() after importing the CLI module starts the emulator once', a
   expect(countBanners()).toBe(1)
 })
 
-test('help says TCP requires --host when using flags', async () => {
+test.each([
+  {
+    flag: '--host',
+    line: '--host <host> TCP bind host (required with --transport tcp when using flags)',
+  },
+  // Issue #176: --quiet keeps the request log that --verbose asks for
+  {
+    flag: '--quiet',
+    line: '--quiet Hide info messages. Errors and the request log of --verbose still print',
+  },
+])('help describes $flag', async ({ line }) => {
   process.argv = ['node', 'ya-modbus-emulator', '--help']
   const stdoutSpy = jest.spyOn(process.stdout, 'write').mockImplementation(() => true)
 
@@ -99,9 +109,7 @@ test('help says TCP requires --host when using flags', async () => {
     .join('')
     .replace(/\s+/g, ' ')
   expect(process.exit).toHaveBeenCalledWith(0)
-  expect(help).toContain(
-    '--host <host> TCP bind host (required with --transport tcp when using flags)'
-  )
+  expect(help).toContain(line)
 })
 
 test('TCP flags without a host tell the user to pass --host', async () => {

@@ -48,7 +48,7 @@ program
   .option('--no-lock', 'Disable serial port locking (enabled by default)')
   .option('-s, --slave-id <id>', 'Slave ID, 1-247 (required if no config file)', parseWholeNumber)
   .option('-v, --verbose', 'Enable verbose logging')
-  .option('-q, --quiet', 'Suppress all output except errors')
+  .option('-q, --quiet', 'Hide info messages. Errors and the request log of --verbose still print')
 
 program.parse()
 
