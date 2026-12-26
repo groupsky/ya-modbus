@@ -23,6 +23,7 @@ export {
   AmbiguousPortError,
   describeSerialPort,
   PortNotFoundError,
+  serialPortKey,
   type PortResolution,
   type SerialPort,
   type UsbSerialPort,

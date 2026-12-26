@@ -609,9 +609,10 @@ describe('DriverLoader', () => {
       }
 
       await loader.loadDriver('ya-modbus-driver-test', connection, 'device1')
-      await loader.unloadDriver('device1')
+      // Also when a second call comes before the first one is done
+      await Promise.all([loader.unloadDriver('device1'), loader.unloadDriver('device1')])
 
-      expect(mockDestroy).toHaveBeenCalled()
+      expect(mockDestroy).toHaveBeenCalledTimes(1)
     })
 
     it('should not throw if driver has no destroy method', async () => {

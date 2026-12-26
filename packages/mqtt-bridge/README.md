@@ -21,7 +21,7 @@ The MQTT bridge connects Modbus devices to MQTT:
 
 ### Planned Features
 
-- State persistence, MQTT configuration topics and more bridge status topics (Phase 3)
+- MQTT configuration topics and more bridge status topics (Phase 3)
 
 See [Architecture documentation](./docs/ARCHITECTURE.md) for complete details and roadmap.
 
@@ -102,6 +102,7 @@ The `ya-modbus-bridge` command-line tool provides the following commands:
 - `--mqtt-password <password>` - MQTT authentication password
 - `--mqtt-reconnect-period <ms>` - Reconnection interval in milliseconds, after the first successful connection. Use `0` to disable automatic reconnects.
 - `--topic-prefix <prefix>` - Topic prefix for all MQTT topics (default: modbus)
+- `--state-dir <path>` - Folder for the adapters selected at run time (default: the environment variable `STATE_DIRECTORY`, which systemd sets for a unit with `StateDirectory=`). See [Selecting an Adapter at Run Time](#selecting-an-adapter-at-run-time)
 - `--stats-interval <seconds>` - Publish device stats every N seconds (default: off). See [Device Stats](#device-stats)
 - `--stats-log` - Also log one line per device at every stats interval
 
@@ -172,7 +173,7 @@ The smallest useful config has an MQTT broker and one device:
 }
 ```
 
-This config sets every option. Most values are the defaults. These values are not: `polling.mode` is `"continuous"`, `polling.retryDelay` is 2000 and `polling.retryBackoff` is 4000 (the continuous-mode defaults are 5000 and 10000), `allowWrites` is `true`, `publish.mode` is `"on-change"` with a `heartbeat`, `pollOrder` is `"fixed"`, and `statsInterval` and `statsLog` are set (stats are off by default). Drop the options you do not need. The example leaves out `device`, because the drivers named here have only one model.
+This config sets every option except `stateDir`. Most values are the defaults. These values are not: `polling.mode` is `"continuous"`, `polling.retryDelay` is 2000 and `polling.retryBackoff` is 4000 (the continuous-mode defaults are 5000 and 10000), `allowWrites` is `true`, `publish.mode` is `"on-change"` with a `heartbeat`, `pollOrder` is `"fixed"`, and `statsInterval` and `statsLog` are set (stats are off by default). Drop the options you do not need. The example leaves out `device`, because the drivers named here have only one model.
 
 ```json
 {
@@ -255,6 +256,7 @@ Each key must be one of the options below. A key that is not an option there is 
 - `mqtt.reconnectPeriod` (optional) - Time between reconnect attempts in milliseconds (0-86400000, default: 5000). Use `0` to disable automatic reconnects. It applies only after the first successful connection, see [Broker Down at Start](#broker-down-at-start).
 - `topicPrefix` (optional) - Topic prefix for all MQTT topics (default: `modbus`). It can have more than one level, for example `home/modbus`: the data of device `meter1` then goes to `home/modbus/meter1/data`. It must not be empty. It must not start or end with `/`, and must not contain `//`. It must not contain `+`, `#`, `$` or the null character.
 - `statsInterval` (optional) - Seconds between the messages on `{topicPrefix}/{deviceId}/stats` (0-86400, default: not set). Without it, or with `0`, the bridge publishes no stats. See [Device Stats](#device-stats).
+- `stateDir` (optional) - Folder for the file `bridge-state.json`, which keeps the adapters selected at run time. The bridge creates the folder when it selects the first adapter. Default: `STATE_DIRECTORY` from the environment for the CLI, otherwise not set. `--state-dir` wins over this option. See [Selecting an Adapter at Run Time](#selecting-an-adapter-at-run-time).
 - `statsLog` (optional) - Also write one line per device to stdout at every `statsInterval` (default: false). It does nothing without `statsInterval`.
 - `devices` (optional) - Array of device configurations that the bridge loads at startup (default: no devices). The number of devices is not limited. See [Loading Devices](#loading-devices).
 
@@ -836,9 +838,9 @@ Without `serialNumber` and `location`, the bridge uses the only adapter with the
 
 - When several adapters match, it opens none of them, publishes them as candidates, and waits. It also does not take the one that is left when the others are unplugged, until the bridge process starts again: after a USB problem the wrong adapter can come back first.
 - When only one adapter matches, but it is also the adapter of another device with a more precise identity, this device does not open it and is ambiguous too. `location` is more precise than `serialNumber`, and both are more precise than the IDs only. Disabled devices count too.
-- To solve it, add the `location` or the `serialNumber` of one of the candidates to the config and restart the bridge.
+- To solve it, add the `location` or the `serialNumber` of one of the candidates to the config and restart the bridge, or [select the adapter at run time](#selecting-an-adapter-at-run-time).
 
-A second identical adapter that you plug in later is not seen while the first one works. When the first one is then missing, the bridge finds the second one. So set `location` or `serialNumber` when you add an identical adapter.
+The bridge does not look for a second identical adapter that you plug in later while the first one works. When the first one is then missing, the bridge can find and use the second one, unless it saw both, for example while it looked for the adapter of another device. So set `location` or `serialNumber` when you add an identical adapter.
 
 All devices on one bus must have the same `port`. A device with a path and a device with the USB identity of the same adapter cannot share it: the second one cannot open the port.
 
@@ -877,6 +879,28 @@ An adapter also has `serialNumber` and `manufacturer` when it reports them. The 
 `bridge.removeDevice()` deletes the retained message. When you change `port` in the config from a USB identity to a path, or disable the device in the config, delete the old retained message on the broker yourself.
 
 In a container, the bridge sees all serial ports of the host in `/sys`, also the ones that are not passed in, and it has no locations unless `/dev/serial/by-path` is mounted into it.
+
+#### Selecting an Adapter at Run Time
+
+A program that uses the bridge as a library can select one of the candidates while the bridge runs:
+
+```typescript
+await bridge.setDeviceAdapter('meter1', { location: 'pci-0000:00:14.0-usb-0:1.4:1.0-port0' })
+// or by its path now
+await bridge.setDeviceAdapter('meter1', { path: '/dev/ttyUSB1' })
+// back to the config
+await bridge.setDeviceAdapter('meter1', null)
+```
+
+- The device must be added and enabled, and must have a USB identity in `connection.port`.
+- Only an adapter that is plugged in now and has the `vendorId`, the `productId` and the `serialNumber` of the config can be selected. A selected adapter replaces the `location` of the config.
+- The bridge remembers the `location` of the adapter, not its path. For an adapter without a location it remembers the serial number, when no other listed adapter has the same one. An adapter with neither cannot be selected. In a container, mount `/dev/serial/by-path`.
+- The device is loaded again on the new adapter. When that fails, when the port does not open, or when the selection cannot be saved, the promise rejects and the device goes back to its old adapter. `null` always goes back to the config, also when its adapter is missing or its port does not open.
+- The bridge does not guess when a device goes back either: a device without `location` and `serialNumber` in the config is `ambiguous` when several adapters match now.
+- A device keeps its `pollOrder` on the bus of the selected adapter. The devices with `"fixed"` keep their order, and the other devices take turns in between.
+- Other devices do not change. Select the adapter for each device on the bus. Until then, a device with the same IDs and no `location` or `serialNumber` cannot open the selected adapter, because it belongs to a more precise device.
+
+The selections are kept in `bridge-state.json` in the folder `stateDir`. Without `stateDir` they are lost when the process ends. When you change the USB identity in `port` of a device in the config, the bridge deletes its selection at the next start. When the file is damaged, the bridge logs a warning and starts without the selections. To forget all selections, stop the bridge and delete the file.
 
 ## Programmatic Usage
 

@@ -15,6 +15,7 @@ import {
   type PortResolution,
   type RetryLogger,
   type RTUConfig,
+  type SerialPortInfo,
   type TransportConfig,
   type UsbSerialPort,
 } from '@ya-modbus/transport'
@@ -181,6 +182,7 @@ export class DriverLoader {
   private readonly devicePackages = new Map<string, string>()
   private readonly deviceTransports = new Map<string, Transport>()
   private readonly deviceTransportConfigs = new Map<string, TransportConfig>()
+  private readonly unloads = new Map<string, Promise<void>>()
   // Loads that are not finished, by device ID; unloadDriver() marks them removed
   private readonly loads = new Map<
     string,
@@ -328,7 +330,16 @@ export class DriverLoader {
    *
    * @param deviceId - Device identifier
    */
-  async unloadDriver(deviceId: string): Promise<void> {
+  unloadDriver(deviceId: string): Promise<void> {
+    // A driver is destroyed once, also when its device is removed while it is unloaded
+    const running = this.unloads.get(deviceId)
+    if (running) return running
+    const unload = this.unloadOnce(deviceId).finally(() => this.unloads.delete(deviceId))
+    this.unloads.set(deviceId, unload)
+    return unload
+  }
+
+  private async unloadOnce(deviceId: string): Promise<void> {
     const load = this.loads.get(deviceId)
     if (load) {
       load.state.removed = true
@@ -385,6 +396,11 @@ export class DriverLoader {
   getAdapter(deviceId: string): PortResolution | undefined {
     const config = this.deviceTransportConfigs.get(deviceId)
     return config && this.transportManager.getPortResolution(config)
+  }
+
+  /** List the serial ports, see TransportManager.listPorts() */
+  listPorts(): Promise<SerialPortInfo[]> {
+    return this.transportManager.listPorts()
   }
 
   /** Set the USB identities of all devices, so that no device opens the adapter of another one */

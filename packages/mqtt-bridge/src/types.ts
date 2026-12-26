@@ -34,11 +34,19 @@ export interface MqttBridgeConfig {
   statsLog?: boolean
   devices?: DeviceConfig[]
   /**
+   * Folder for the file `bridge-state.json`, which keeps the adapters selected with
+   * `setDeviceAdapter()`. Without it, they are lost when the process ends.
+   */
+  stateDir?: string
+  /**
    * Gets the log messages of the bridge (default: `console`). Only for `createBridge()`: a config
    * file cannot have it.
    */
   logger?: Logger
 }
+
+/** A USB adapter in the list of candidates: its name in `/dev/serial/by-path`, or its path now */
+export type AdapterSelector = { location: string } | { path: string }
 
 export interface BridgeStatus {
   state: 'starting' | 'running' | 'stopping' | 'stopped' | 'error'
@@ -272,6 +280,16 @@ export interface MqttBridge {
   getDevice(deviceId: string): DeviceStatus | undefined
   listDevices(): DeviceStatus[]
   getDeviceConfig(deviceId: string): DeviceConfig | undefined
+  /**
+   * Select the USB adapter of a device that has a USB identity in `connection.port`, for example
+   * when several adapters match. Only an adapter that is plugged in and has the vendor ID, product
+   * ID and serial number of the config can be selected. The selection replaces `location` of the
+   * config and is kept in `stateDir`, until the port in the config changes. `null` goes back to
+   * the config.
+   *
+   * Rejects when the adapter cannot be selected or saved. The device then keeps its old adapter.
+   */
+  setDeviceAdapter(deviceId: string, adapter: AdapterSelector | null): Promise<void>
 }
 
 /**

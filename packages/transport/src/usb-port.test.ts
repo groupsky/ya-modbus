@@ -253,6 +253,48 @@ describe('A serial port given by its USB identity', () => {
       lose()
       expect(() => manager.setKnownPorts([byIds, byLocation])).not.toThrow()
     })
+
+    test('waits until the port is closed before the other device opens it', async () => {
+      plugged(at(RIGHT))
+      await manager.getTransport(rtu(byIds))
+      let closed: () => void = () => undefined
+      clients[0]!.close = (callback) => {
+        closed = callback
+      }
+      manager.setKnownPorts([byIds, byLocation])
+
+      const other = manager.getTransport(rtu(byLocation))
+      await jest.advanceTimersByTimeAsync(100)
+      expect(opened).toEqual(['/dev/ttyUSB1'])
+      closed()
+      await other
+
+      expect(opened).toEqual(['/dev/ttyUSB1', '/dev/ttyUSB1'])
+    })
+
+    test('remembers that several adapters had the same serial number', async () => {
+      const other = adapter('/dev/ttyUSB0', LEFT, '0001')
+      plugged(other, at(RIGHT), { path: '/dev/ttyS0', locations: [] })
+      await manager.listPorts()
+
+      plugged(other)
+      const config = rtu({ usb: { ...usb, serialNumber: '0001' } })
+      await manager.getTransport(config)
+
+      expect(manager.getPortResolution(config)?.state).toBe('ambiguous')
+    })
+
+    test('remembers that a list had several adapters', async () => {
+      manager.setKnownPorts([byIds, byLocation])
+      plugged(at(LEFT), at(RIGHT))
+      await expect(manager.listPorts()).resolves.toEqual([at(LEFT), at(RIGHT)])
+
+      plugged(at(LEFT))
+      await manager.getTransport(rtu(byIds))
+
+      expect(manager.getPortResolution(rtu(byIds))?.state).toBe('ambiguous')
+      expect(opened).toEqual([])
+    })
   })
 
   test('is opened when the missing adapter is plugged in', async () => {

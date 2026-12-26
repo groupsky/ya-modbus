@@ -2,8 +2,11 @@ import { inspect } from 'node:util'
 
 import mqtt from 'mqtt'
 
+import { createAdapterSelection } from './adapter-selection.js'
+import { createAdapterSelections } from './bridge-state.js'
 import { createDeviceAdapters } from './device-adapters.js'
 import { DeviceManager, type DeviceStatusUpdate } from './device-manager.js'
+import { createDeviceReconnect } from './device-reconnect.js'
 import { createStatsTimer, DeviceStats } from './device-stats.js'
 import { parseWriteValues, WriteError } from './device-writes.js'
 import { DriverLoader } from './driver-loader.js'
@@ -18,6 +21,8 @@ import type {
   MessageHandler,
   MqttMessage,
   DeviceConfig,
+  DeviceConnection,
+  AdapterSelector,
   DataInfo,
 } from './types.js'
 import { createKnownPorts, usbPortOf } from './usb-ports.js'
@@ -30,6 +35,7 @@ interface InternalStatus {
 }
 
 export type {
+  AdapterSelector,
   MqttBridgeConfig,
   BridgeStatus,
   MqttBridge,
@@ -179,9 +185,42 @@ export function createBridge(
     publish: (deviceId, fields) => publishDeviceMessage(deviceId, 'adapter', fields),
     logger,
   })
+  const adapterSelection = createAdapterSelection({
+    selections: createAdapterSelections(config.stateDir, logger),
+    listPorts: () => driverLoader.listPorts(),
+    getDevice: (deviceId) => deviceReconnect.getDevice(deviceId),
+    connect: async (device, connection, save) => {
+      const { deviceId } = device.config
+      const result = await deviceReconnect
+        .move(device, connection, () => {
+          // An adapter that does not open now must not replace one that works. The connection of
+          // the config is what the caller wants back, also when it does not open now.
+          const connectionError = driverLoader.getConnectionError(deviceId)
+          if (connectionError && connection !== device.config.connection) throw connectionError
+          save()
+        })
+        .then(() => undefined)
+        .catch((error: Error) => error)
+      // Also when it failed: the device may be back on its old adapter. Not for a removed device.
+      if (deviceReconnect.getDevice(deviceId) === device) {
+        publishFilter.forget(deviceId)
+        reportConnection(deviceId)
+        if (result && !driverLoader.getDriver(deviceId)) {
+          updateDeviceStatus(deviceId, { state: 'error', errors: [result.message] })
+        }
+      }
+      if (result) throw result
+    },
+    logger,
+  })
   // Before the first device opens its port
-  const knownPorts = createKnownPorts(config.devices ?? [], (ports) =>
-    driverLoader.setKnownPorts(ports)
+  const knownPorts = createKnownPorts(
+    () =>
+      (config.devices ?? []).map((device) => ({
+        ...device,
+        connection: adapterSelection.connectionOf(device),
+      })),
+    (ports) => driverLoader.setKnownPorts(ports)
   )
 
   // Remembers the last published data of devices in publish mode on-change
@@ -317,7 +356,33 @@ export function createBridge(
       })
     })
 
-  const scheduleDevice = async (deviceConfig: DeviceConfig): Promise<void> => {
+  const deviceReconnect = createDeviceReconnect({
+    driverLoader,
+    pollingScheduler,
+    knownPorts,
+    logger,
+  })
+
+  // After the driver of a device is loaded. A port that cannot be opened (USB adapter not plugged
+  // in) does not stop the bridge: the device is in error state until a poll opens the port and
+  // reads it. Returns true for such a port.
+  const reportConnection = (deviceId: string): boolean => {
+    const connectionError = driverLoader.getConnectionError(deviceId)
+    if (connectionError) {
+      logger.warn(
+        `Device ${deviceId} is not connected, the bridge keeps trying to open ` +
+          `its port: ${connectionError.message}`
+      )
+      updateDeviceStatus(deviceId, { state: 'error', errors: [connectionError.message] })
+    }
+    deviceAdapters.update(deviceId)
+    return connectionError !== undefined
+  }
+
+  const scheduleDevice = async (
+    deviceConfig: DeviceConfig,
+    connection: DeviceConnection
+  ): Promise<void> => {
     const driver = driverLoader.getDriver(deviceConfig.deviceId)
     if (!driver) {
       throw new Error(
@@ -327,7 +392,7 @@ export function createBridge(
     }
 
     try {
-      pollingScheduler.scheduleDevice(deviceConfig.deviceId, deviceConfig, driver)
+      pollingScheduler.scheduleDevice(deviceConfig.deviceId, deviceConfig, driver, { connection })
     } catch (error) {
       // A device that is not polled is not added, so it can be added again with a fixed config
       await deviceManager.removeDevice(deviceConfig.deviceId)
@@ -343,6 +408,7 @@ export function createBridge(
       timestamp: Date.now(),
     }
 
+    deviceReconnect.remove()
     // Stop polling first
     pollingScheduler.stop()
     statsTimer.stop()
@@ -676,42 +742,31 @@ export function createBridge(
       }
 
       let forgetPort: (() => void) | undefined
+      let { connection } = deviceConfig
       if (!deviceManager.getDevice(deviceConfig.deviceId)) {
         validateDeviceConfig(deviceConfig)
         // The adapter of this device must not be open for another one
-        forgetPort = knownPorts.set(deviceConfig.deviceId, deviceConfig.connection)
+        adapterSelection.dropOutdated(deviceConfig)
+        connection = adapterSelection.connectionOf(deviceConfig)
+        forgetPort = knownPorts.set(deviceConfig.deviceId, connection)
       }
       try {
-        await deviceManager.addDevice(deviceConfig)
+        await deviceManager.addDevice(deviceConfig, connection)
 
         // Schedule device for polling if enabled
-        if (deviceConfig.enabled !== false) await scheduleDevice(deviceConfig)
+        if (deviceConfig.enabled !== false) await scheduleDevice(deviceConfig, connection)
       } catch (error) {
         forgetPort?.()
         throw error
       }
 
+      deviceReconnect.add(deviceConfig, connection)
+
       if (deviceConfig.enabled !== false) {
         deviceStats.add(deviceConfig.deviceId)
 
-        // A port that cannot be opened (USB adapter not plugged in) does not stop the bridge.
-        // The device is in error state until a poll opens the port and reads it.
-        const connectionError = driverLoader.getConnectionError(deviceConfig.deviceId)
-        if (connectionError) {
-          logger.warn(
-            `Device ${deviceConfig.deviceId} is not connected, the bridge keeps trying to open ` +
-              `its port: ${connectionError.message}`
-          )
-          updateDeviceStatus(deviceConfig.deviceId, {
-            state: 'error',
-            errors: [connectionError.message],
-          })
-        } else {
-          // The first state; later only changes are published
-          publishDeviceStatus(deviceConfig.deviceId)
-        }
-
-        deviceAdapters.update(deviceConfig.deviceId)
+        // The first state; later only changes are published
+        if (!reportConnection(deviceConfig.deviceId)) publishDeviceStatus(deviceConfig.deviceId)
 
         const writeTopic = `${topicPrefix}/${deviceConfig.deviceId}/set`
         subscriptions.set(writeTopic, (message) => {
@@ -724,6 +779,8 @@ export function createBridge(
     },
 
     async removeDevice(deviceId: string) {
+      // Before the driver is unloaded: a change of the adapter must not load it again
+      deviceReconnect.remove(deviceId)
       // Unschedule polling first
       pollingScheduler.unscheduleDevice(deviceId)
       deviceStats.remove(deviceId)
@@ -763,6 +820,10 @@ export function createBridge(
 
     getDeviceConfig(deviceId: string) {
       return deviceManager.getDeviceConfig(deviceId)
+    },
+
+    setDeviceAdapter(deviceId: string, adapter: AdapterSelector | null) {
+      return adapterSelection.select(deviceId, adapter)
     },
   }
 

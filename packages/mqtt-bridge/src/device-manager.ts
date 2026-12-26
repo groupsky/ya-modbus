@@ -22,7 +22,8 @@ export class DeviceManager {
 
   constructor(private driverLoader: DriverLoader) {}
 
-  async addDevice(config: DeviceConfig): Promise<void> {
+  /** @param connection - Used instead of the connection of the config, for a selected adapter */
+  async addDevice(config: DeviceConfig, connection = config.connection): Promise<void> {
     validateDeviceConfig(config)
 
     if (this.devices.has(config.deviceId)) {
@@ -47,7 +48,7 @@ export class DeviceManager {
         this.updateDeviceState(config.deviceId, { state: 'connecting' })
         await this.driverLoader.loadDriver(
           config.driver,
-          config.connection,
+          connection,
           config.deviceId,
           config.device
         )

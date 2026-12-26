@@ -47,6 +47,7 @@ export const mqttBridgeConfigSchema = z.strictObject({
     .optional(),
   statsInterval: z.number().int().min(0).max(86400).optional(),
   statsLog: z.boolean().optional(),
+  stateDir: z.string().min(1, 'State directory must not be empty').optional(),
   devices: z
     .array(deviceConfigSchema)
     .superRefine((devices, ctx) => {

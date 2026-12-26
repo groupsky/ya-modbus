@@ -84,6 +84,7 @@ describe('createBridge device stats', () => {
         clear: jest.fn(),
         scheduleDevice: jest.fn(),
         unscheduleDevice: jest.fn(),
+        whenIdle: () => Promise.resolve(),
       } as any
     })
 

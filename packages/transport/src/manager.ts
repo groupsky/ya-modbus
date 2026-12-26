@@ -16,6 +16,7 @@ import {
   type PortResolution,
   type UsbSerialPort,
 } from './serial-port-resolver.js'
+import { listSerialPorts, matchSerialPorts, type SerialPortInfo } from './serial-ports.js'
 import { SlaveTransport } from './slave-transport.js'
 
 /**
@@ -102,7 +103,8 @@ export class TransportManager {
   private readonly connections = new Map<string, ConnectionEntry>()
   // Connections that are opening, so that devices added at the same time share one client
   private readonly opening = new Map<string, Promise<ConnectionEntry>>()
-  // Connections that close because their last transport was released
+  // Connections that close because their last transport was released, or because their adapter
+  // belongs to another device
   private readonly closing = new Set<Promise<void>>()
   // USB identities that matched several adapters. They stay ambiguous for the life of the manager.
   private readonly ambiguousPorts = new Set<string>()
@@ -242,6 +244,25 @@ export class TransportManager {
   }
 
   /**
+   * List the serial ports, also to select one of them for a device
+   *
+   * When an identity in the list of setKnownPorts(), or a serial number, matches several of them,
+   * it is ambiguous from now on: when only one is left later, it is not opened.
+   */
+  async listPorts(): Promise<SerialPortInfo[]> {
+    const ports = await listSerialPorts()
+    const serialNumbers = ports.flatMap(({ vendorId, productId, serialNumber }) =>
+      vendorId !== undefined && productId !== undefined && serialNumber !== undefined
+        ? [{ usb: { vendorId, productId, serialNumber } }]
+        : []
+    )
+    for (const port of [...this.knownPorts, ...serialNumbers]) {
+      if (matchSerialPorts(ports, port.usb).length > 1) this.ambiguousPorts.add(serialPortKey(port))
+    }
+    return ports
+  }
+
+  /**
    * Tell the manager the USB identities of all devices of the program. A connection is not opened
    * on an adapter that matches a more precise identity in this list (`location` before
    * `serialNumber` before none). A connection that is open on such an adapter is lost at once.
@@ -256,7 +277,11 @@ export class TransportManager {
         resolution?.state === 'resolved' &&
         isTakenByOther(resolution.adapter, config.port as UsbSerialPort, ports)
       ) {
-        connection.drop(new Error(`${resolution.adapter.path} belongs to another device`))
+        // The other device waits until the port is free
+        const closed = connection
+          .drop(new Error(`${resolution.adapter.path} belongs to another device`))
+          .finally(() => this.closing.delete(closed))
+        this.closing.add(closed)
       }
     }
   }
@@ -355,6 +380,7 @@ export class TransportManager {
     const { port } = config
     return createPortOpener(port, (path) => this.createRTUClient(path, config), {
       ambiguous: this.ambiguousPorts,
+      listPorts: () => this.listPorts(),
       isTaken: (adapter) => isTakenByOther(adapter, port as UsbSerialPort, this.knownPorts),
       onResolution: (resolution) => {
         this.portResolutions.set(serialPortKey(port), resolution)

@@ -3,7 +3,7 @@
 import { getCallerPackageInfo } from '@ya-modbus/driver-loader'
 import { getSerialNodeWarning } from '@ya-modbus/transport'
 import chalk from 'chalk'
-import { Command, CommanderError, Option } from 'commander'
+import { Command, CommanderError } from 'commander'
 
 import { checkDriver } from './driver-loader.js'
 import { devicesByLine } from './poll-lines.js'
@@ -47,8 +47,10 @@ program
     parseWholeNumberOption
   )
   .option('--topic-prefix <prefix>', 'Topic prefix for all MQTT topics (default: modbus)')
-  // Does nothing. Without it, a bridge that is started with the flag would stop with an error.
-  .addOption(new Option('--state-dir <path>').hideHelp())
+  .option(
+    '--state-dir <path>',
+    'Folder for the adapters selected at run time (default: $STATE_DIRECTORY, set by systemd)'
+  )
   .option(
     '--stats-interval <seconds>',
     'Publish device stats on {prefix}/{deviceId}/stats every N seconds (default: off)',
@@ -174,16 +176,13 @@ async function runCommand(options: RunCommandOptions): Promise<void> {
     }
   }
 
+  // systemd sets STATE_DIRECTORY for a unit with StateDirectory=, with ":" between several folders
+  const systemdStateDir = process.env['STATE_DIRECTORY']?.split(':')[0]
+  const stateDir = [options.stateDir, config.stateDir, systemdStateDir].find((dir) => dir)
+  if (stateDir) config.stateDir = stateDir
+
   // Validate configuration after merging CLI options
   validateConfig(config)
-
-  if (options.stateDir !== undefined) {
-    console.warn(
-      chalk.yellow(
-        '--state-dir is not an option any more, and the bridge ignores it. Remove it from the command.'
-      )
-    )
-  }
 
   if (config.devices?.some((device) => device.connection.type === 'rtu')) {
     const serialWarning = getSerialNodeWarning(process.version)
