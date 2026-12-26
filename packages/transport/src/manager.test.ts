@@ -687,6 +687,30 @@ describe('TransportManager', () => {
       }
     )
 
+    test('should open the port again after an onCloseError callback that throws', async () => {
+      mockClient1.close.mockImplementation(() => {
+        throw new Error('Close failed')
+      })
+      manager = new TransportManager({
+        onCloseError: () => {
+          throw new Error('Logger failed')
+        },
+      })
+      const config: RTUConfig = {
+        port: '/dev/ttyUSB0',
+        baudRate: 9600,
+        dataBits: 8,
+        parity: 'even',
+        stopBits: 1,
+        slaveId: 1,
+      }
+
+      await manager.releaseTransport(await manager.getTransport(config))
+
+      await expect(manager.getTransport(config)).resolves.toBeDefined()
+      expect(mockClient2.connectRTUBuffered).toHaveBeenCalledTimes(1)
+    })
+
     // For example when the bridge stops while it loads its devices
     test('should close a client that is still opening when closeAll is called', async () => {
       let finishOpening: () => void = () => undefined

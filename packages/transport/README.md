@@ -118,8 +118,8 @@ The life of a pooled connection:
   requests fail when its connection is closed.
 - `closeAll()` closes all connections and stops opening lost ports again. It waits for
   connections that are opening or closing. Use it at shutdown.
-- `closeAll()` and `releaseTransport()` do not reject when a connection cannot be closed. The
-  error is written to `console.error`. To log it yourself, pass a callback:
+- `closeAll()` and `releaseTransport()` do not reject when closing a connection throws an error.
+  The error is written to `console.error`. To log it yourself, pass a callback:
   `new TransportManager({ onCloseError: (error) => log(error) })`.
 
 ### Pause between devices on a serial port

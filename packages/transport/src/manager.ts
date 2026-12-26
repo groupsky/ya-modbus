@@ -37,8 +37,8 @@ export interface TransportManagerOptions {
   startLost?: boolean
 
   /**
-   * Called with the error when a connection cannot be closed. closeAll() and releaseTransport()
-   * do not reject, so this is the only place that gets it. It must not throw.
+   * Called with an error that is thrown while a connection is closed. closeAll() and
+   * releaseTransport() do not reject. An error that the callback itself throws is ignored.
    *
    * Default: writes the error to `console.error`.
    */
@@ -254,8 +254,16 @@ export class TransportManager {
     try {
       await entry.connection.close()
     } catch (error) {
-      if (this.options.onCloseError) this.options.onCloseError(error)
-      else console.error('Error closing connection:', error)
+      const { onCloseError } = this.options
+      if (!onCloseError) {
+        console.error('Error closing connection:', error)
+        return
+      }
+      try {
+        onCloseError(error)
+      } catch {
+        // The other connections must close too, and a later getTransport() waits for this close
+      }
     }
   }
 
