@@ -83,6 +83,25 @@ export function createBridge(
   }
   // Subscriptions map needed because mqtt client doesn't expose handler lookup
   const subscriptions = new Map<string, MessageHandler>()
+  // The last message on the bridge status topic, for a handler that subscribes after it came
+  let lastBridgeStatus: MqttMessage | undefined
+
+  const handleMessage = (handler: MessageHandler, message: MqttMessage): void => {
+    try {
+      handler(message)
+    } catch (error) {
+      // Prevent handler errors from crashing the bridge
+      logger.error(`Error in message handler for topic ${message.topic}:`, error)
+      status = {
+        ...status,
+        errors: [
+          ...(status.errors ?? []),
+          /* istanbul ignore next - defensive: handlers always throw Error */
+          `Handler error for ${message.topic}: ${error instanceof Error ? error.message : String(error)}`,
+        ],
+      }
+    }
+  }
 
   // Use injected dependencies or create new instances
   const driverLoader = dependencies?.driverLoader ?? new DriverLoader(undefined, undefined, logger)
@@ -309,6 +328,7 @@ export function createBridge(
 
       return new Promise<void>((resolve, reject) => {
         stopping = false
+        lastBridgeStatus = undefined
         status = {
           state: 'starting',
           timestamp: Date.now(),
@@ -416,29 +436,16 @@ export function createBridge(
             publishBridgeStatus('online')
           }
 
-          const handler = subscriptions.get(topic)
-          if (handler) {
-            const message: MqttMessage = {
-              topic,
-              payload,
-              qos: packet.qos,
-              retain: packet.retain,
-            }
-            try {
-              handler(message)
-            } catch (error) {
-              // Prevent handler errors from crashing the bridge
-              logger.error(`Error in message handler for topic ${topic}:`, error)
-              status = {
-                ...status,
-                errors: [
-                  ...(status.errors ?? []),
-                  /* istanbul ignore next - defensive: handlers always throw Error */
-                  `Handler error for ${topic}: ${error instanceof Error ? error.message : String(error)}`,
-                ],
-              }
-            }
+          const message: MqttMessage = {
+            topic,
+            payload,
+            qos: packet.qos,
+            retain: packet.retain,
           }
+          if (topic === bridgeStatusTopic) lastBridgeStatus = message
+
+          const handler = subscriptions.get(topic)
+          if (handler) handleMessage(handler, message)
         })
       })
     },
@@ -513,12 +520,7 @@ export function createBridge(
         const previous = subscriptions.get(fullTopic)
         subscriptions.set(fullTopic, handler)
 
-        // The bridge has a subscription of its own on its status topic, and mqtt.js sends no second
-        // one for the same topic. Without the unsubscribe the broker does not send the retained
-        // status. An error is not fatal: the subscribe right after it reports a lost connection.
-        if (fullTopic === bridgeStatusTopic) client.unsubscribe(fullTopic, () => {})
-
-        client.subscribe(fullTopic, subscribeOptions, (error) => {
+        client.subscribe(fullTopic, subscribeOptions, (error, granted) => {
           if (error) {
             // Not after a stop, which forgot the subscriptions
             if (subscriptions.get(fullTopic) === handler) {
@@ -527,6 +529,15 @@ export function createBridge(
             }
             reject(error)
           } else {
+            // The bridge has a subscription of its own on its status topic. mqtt.js then sends no
+            // second one (nothing granted), and the broker does not send the retained status.
+            if (
+              fullTopic === bridgeStatusTopic &&
+              granted?.length === 0 &&
+              lastBridgeStatus?.payload.length
+            ) {
+              handleMessage(handler, { ...lastBridgeStatus, retain: true })
+            }
             resolve()
           }
         })
