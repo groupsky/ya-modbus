@@ -106,9 +106,14 @@ export class DeviceManager {
 
   async clear(): Promise<void> {
     const deviceIds = Array.from(this.devices.keys())
-    await Promise.all(deviceIds.map((id) => this.driverLoader.unloadDriver(id)))
+    const results = await Promise.allSettled(
+      deviceIds.map((id) => this.driverLoader.unloadDriver(id))
+    )
+    // Also when a driver fails to unload: it is not used any more
     this.devices.clear()
     this.configs.clear()
+    const failed = results.find((result) => result.status === 'rejected')
+    if (failed) throw failed.reason
   }
 
   getDeviceConfig(deviceId: string): DeviceConfig | undefined {
