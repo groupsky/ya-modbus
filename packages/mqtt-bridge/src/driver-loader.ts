@@ -192,7 +192,12 @@ export class DriverLoader {
     private readonly logger: Logger = console
   ) {
     this.loadDriverFn = loadDriverFn ?? loadDriverPackage
-    this.transportManager = transportManager ?? new TransportManager({ startLost: true })
+    this.transportManager =
+      transportManager ??
+      new TransportManager({
+        startLost: true,
+        onCloseError: (error) => logger.error('Error closing connection:', error),
+      })
   }
 
   /**
