@@ -374,6 +374,11 @@ const transport = await createTransport({
   the same vendor and product ID.
 - When the connection is lost, or starts lost with `startLost`, these errors are the `cause` of
   the `ConnectionLostError`.
+- `manager.getPortResolution(config)` returns the result of the last search: `resolved` with the
+  `adapter`, or `ambiguous` or `not-found` with the `candidates`.
+- `manager.setKnownPorts(ports)` tells the manager the USB identities of all devices. An adapter
+  that also matches a more precise identity in the list (`location` before `serialNumber` before
+  none) is not opened, and the match is ambiguous. A connection that is open on it is lost.
 - Without `serialNumber` and `location`, any adapter with these IDs is used. Do this only when
   there is one such adapter. A second one that is plugged in later is found instead when the
   first one is missing.

@@ -1,3 +1,4 @@
+import type { SerialPort } from '@ya-modbus/transport'
 import { z } from 'zod'
 
 import { DRIVER_NAME_RULE, isValidDriverName } from '../driver-name.js'
@@ -82,11 +83,56 @@ const pollOrderSchema = z
   .enum(['arrival', 'fixed'], { message: "Poll order must be 'arrival' or 'fixed'" })
   .optional()
 
+const serialPathSchema = z.string(serialPortError).min(1, serialPortError)
+
+const usbIdSchema = (label: string): z.ZodString => {
+  const err = fieldError(label, '1 to 4 hex digits in quotes, for example "1a86"')
+  return z.string(err).regex(/^(?:0x)?[0-9a-f]{1,4}$/i, err)
+}
+const usbSerialNumberError = fieldError('USB serial number', 'a text that is not empty')
+const usbLocationError = fieldError(
+  'USB location',
+  'a name in /dev/serial/by-path, for example "pci-0000:00:14.0-usb-0:1.3:1.0-port0"'
+)
+
+const usbPortSchema = z.strictObject({
+  usb: z
+    .strictObject({
+      vendorId: usbIdSchema('USB vendor ID'),
+      productId: usbIdSchema('USB product ID'),
+      serialNumber: z.string(usbSerialNumberError).min(1, usbSerialNumberError).optional(),
+      location: z
+        .string(usbLocationError)
+        .regex(/^(?:\/dev\/serial\/by-path\/)?[^/]+$/, usbLocationError)
+        .optional(),
+    })
+    .transform(({ serialNumber, location, ...ids }) => ({
+      ...ids,
+      ...(serialNumber !== undefined ? { serialNumber } : {}),
+      ...(location !== undefined ? { location } : {}),
+    })),
+})
+
+// Gives the messages of the fields, which z.union() would replace with one general message
+const usbObjectSchema = z
+  .custom<object>((port) => typeof port === 'object' && port !== null && !Array.isArray(port))
+  .transform((port, ctx): SerialPort => {
+    const result = usbPortSchema.safeParse(port)
+    if (result.success) return result.data
+    for (const { message, path } of result.error.issues) {
+      // `continue` tells z.union() that this is the option that was meant
+      ctx.issues.push({ code: 'custom', message, path, input: port, continue: true })
+    }
+    return ''
+  })
+
+const serialPortSchema = z.union([serialPathSchema, usbObjectSchema], serialPortError)
+
 // Serial settings that are not set come from the driver when the device is added
 const rtuConnectionSchema = z
   .strictObject({
     type: z.literal('rtu'),
-    port: z.string(serialPortError).min(1, serialPortError),
+    port: serialPortSchema,
     baudRate: z.number(baudRateError).positive(baudRateError).optional(),
     slaveId: slaveIdSchema,
     parity: z

@@ -7,8 +7,15 @@ import { ModbusConnection, type OpenClient } from './connection.js'
 import type { RTUConfig, TCPConfig, TransportConfig } from './factory.js'
 import { LastRequest } from './last-request.js'
 import { normalizeModbusError, type ModbusError } from './normalize-error.js'
+import { createPortOpener } from './open-serial-port.js'
 import { formatSerialSettings, withRequestContext } from './request-context.js'
-import { createPortResolver, describeSerialPort, serialPortKey } from './serial-port-resolver.js'
+import {
+  describeSerialPort,
+  isTakenByOther,
+  serialPortKey,
+  type PortResolution,
+  type UsbSerialPort,
+} from './serial-port-resolver.js'
 import { SlaveTransport } from './slave-transport.js'
 
 /**
@@ -99,6 +106,10 @@ export class TransportManager {
   private readonly closing = new Set<Promise<void>>()
   // USB identities that matched several adapters. They stay ambiguous for the life of the manager.
   private readonly ambiguousPorts = new Set<string>()
+  // USB identities of all devices, see setKnownPorts()
+  private knownPorts: readonly UsbSerialPort[] = []
+  // Result of the last search for each USB identity
+  private readonly portResolutions = new Map<string, PortResolution>()
 
   constructor(private readonly options: TransportManagerOptions = {}) {}
 
@@ -217,6 +228,40 @@ export class TransportManager {
   }
 
   /**
+   * Get the result of the last search for a USB adapter. The adapter is searched at each open, so
+   * the result can be old while the connection works, or while a lost port is not opened yet.
+   *
+   * @param config - Configuration of a transport
+   * @returns The adapter or the candidates. Undefined for a device path or a TCP connection, and
+   *   before the first search
+   */
+  getPortResolution(config: TransportConfig): PortResolution | undefined {
+    return this.isRTUConfig(config) && typeof config.port === 'object'
+      ? this.portResolutions.get(serialPortKey(config.port))
+      : undefined
+  }
+
+  /**
+   * Tell the manager the USB identities of all devices of the program. A connection is not opened
+   * on an adapter that matches a more precise identity in this list (`location` before
+   * `serialNumber` before none). A connection that is open on such an adapter is lost at once.
+   *
+   * @param ports - The complete list. It replaces the list of the call before.
+   */
+  setKnownPorts(ports: readonly UsbSerialPort[]): void {
+    this.knownPorts = ports
+    for (const { config, connection } of this.connections.values()) {
+      const resolution = this.getPortResolution(config)
+      if (
+        resolution?.state === 'resolved' &&
+        isTakenByOther(resolution.adapter, config.port as UsbSerialPort, ports)
+      ) {
+        connection.drop(new Error(`${resolution.adapter.path} belongs to another device`))
+      }
+    }
+  }
+
+  /**
    * Get statistics about managed connections
    *
    * @returns Transport statistics
@@ -307,8 +352,14 @@ export class TransportManager {
    * It finds a USB adapter again each time.
    */
   private rtuOpener(config: RTUConfig): OpenClient {
-    const findPort = createPortResolver(config.port, this.ambiguousPorts)
-    return async () => this.createRTUClient(await findPort(), config)
+    const { port } = config
+    return createPortOpener(port, (path) => this.createRTUClient(path, config), {
+      ambiguous: this.ambiguousPorts,
+      isTaken: (adapter) => isTakenByOther(adapter, port as UsbSerialPort, this.knownPorts),
+      onResolution: (resolution) => {
+        this.portResolutions.set(serialPortKey(port), resolution)
+      },
+    })
   }
 
   /**

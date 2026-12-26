@@ -349,4 +349,65 @@ describe('validateConfig', () => {
       )
     })
   })
+
+  it('should name only the wrong USB ID when the devices of a line are compared', () => {
+    const device = (deviceId: string, vendorId: string): object => ({
+      deviceId,
+      driver: 'test',
+      connection: { type: 'rtu', port: { usb: { vendorId, productId: '7523' } }, slaveId: 1 },
+    })
+
+    expect(() =>
+      validateConfig({
+        mqtt: { url: 'mqtt://localhost:1883' },
+        devices: [device('meter1', 'ttyUSB0'), device('meter2', '1a86')],
+      })
+    ).toThrow(
+      new Error(
+        'Invalid configuration: devices.0.connection.port.usb.vendorId: ' +
+          'USB vendor ID must be 1 to 4 hex digits in quotes, for example "1a86"'
+      )
+    )
+  })
+
+  it('should report an empty port together with a poll order conflict', () => {
+    const device = (deviceId: string, port: string, pollOrder?: string): object => ({
+      deviceId,
+      driver: 'test',
+      connection: { type: 'rtu', port, slaveId: 1, pollOrder },
+    })
+
+    expect(() =>
+      validateConfig({
+        mqtt: { url: 'mqtt://localhost:1883' },
+        devices: [
+          device('meter1', ''),
+          device('meter2', '/dev/ttyUSB0', 'fixed'),
+          device('meter3', '/dev/ttyUSB0'),
+        ],
+      })
+    ).toThrow(
+      /^Invalid configuration: devices\.0\.connection\.port: Serial port must be .*, devices: The devices on rtu:\/dev\/ttyUSB0 must/
+    )
+  })
+
+  it('should compare the poll order of devices with the same USB identity', () => {
+    const device = (deviceId: string, vendorId: string, pollOrder?: string): object => ({
+      deviceId,
+      driver: 'test',
+      connection: {
+        type: 'rtu',
+        port: { usb: { vendorId, productId: '7523' } },
+        slaveId: 1,
+        pollOrder,
+      },
+    })
+
+    expect(() =>
+      validateConfig({
+        mqtt: { url: 'mqtt://localhost:1883' },
+        devices: [device('meter1', '1A86', 'fixed'), device('meter2', '1a86')],
+      })
+    ).toThrow('The devices on rtu:USB adapter 1a86:7523 must have the same connection.pollOrder')
+  })
 })

@@ -9,6 +9,7 @@ import {
   type ModbusError,
   type RTUConfig,
   type SerialPortInfo,
+  type UsbSerialPort,
 } from './index.js'
 
 jest.mock('modbus-serial')
@@ -40,8 +41,10 @@ const rtu = (port: RTUConfig['port'], slaveId = 1): RTUConfig => ({
 })
 
 describe('A serial port given by its USB identity', () => {
-  let clients: (EventEmitter & { isOpen: boolean })[]
+  let clients: (EventEmitter & { isOpen: boolean; close: (callback: () => void) => void })[]
   let opened: string[]
+  let connectError: Error | undefined
+  let onOpen: () => void
   let manager: TransportManager
 
   const plugged = (...ports: SerialPortInfo[]): void => {
@@ -59,16 +62,22 @@ describe('A serial port given by its USB identity', () => {
     jest.mocked(listSerialPorts).mockReset()
     clients = []
     opened = []
+    connectError = undefined
+    onOpen = () => undefined
     jest.requireMock<jest.Mock>('modbus-serial').mockImplementation(() => {
       const client = Object.assign(new EventEmitter(), {
         isOpen: true,
         connectRTUBuffered: (path: string) => {
           opened.push(path)
-          return Promise.resolve()
+          onOpen()
+          return connectError ? Promise.reject(connectError) : Promise.resolve()
         },
         setID: jest.fn(),
         setTimeout: jest.fn(),
-        close: (callback: () => void) => callback(),
+        close: (callback: () => void) => {
+          client.isOpen = false
+          callback()
+        },
         readHoldingRegisters: () => Promise.resolve({ buffer: Buffer.from([0, 42]) }),
       })
       clients.push(client)
@@ -93,6 +102,10 @@ describe('A serial port given by its USB identity', () => {
     await transport.readHoldingRegisters(0, 1)
 
     expect(opened).toEqual(['/dev/ttyUSB1', '/dev/ttyUSB0'])
+    expect(manager.getPortResolution(rtu({ usb: { ...usb, location: RIGHT } }))).toEqual({
+      state: 'resolved',
+      adapter: adapter('/dev/ttyUSB0', RIGHT),
+    })
   })
 
   test('opens no port when several adapters match, also when one of them is unplugged later', async () => {
@@ -133,6 +146,115 @@ describe('A serial port given by its USB identity', () => {
     expect(opened).toEqual(['/dev/ttyUSB1'])
   })
 
+  describe('next to other devices', () => {
+    const at = (location: string): SerialPortInfo => adapter('/dev/ttyUSB1', location, '0001')
+    const byIds: UsbSerialPort = { usb }
+    const bySerial: UsbSerialPort = { usb: { ...usb, serialNumber: '0001' } }
+    const byLocation: UsbSerialPort = { usb: { ...usb, location: RIGHT } }
+
+    test.each<{ name: string; port: UsbSerialPort; other: UsbSerialPort; taken: boolean }>([
+      { name: 'IDs only, other has a serial number', port: byIds, other: bySerial, taken: true },
+      { name: 'IDs only, other has a location', port: byIds, other: byLocation, taken: true },
+      { name: 'serial number, other a location', port: bySerial, other: byLocation, taken: true },
+      { name: 'location, other a serial number', port: byLocation, other: bySerial, taken: false },
+      { name: 'the same identity', port: byIds, other: byIds, taken: false },
+      {
+        name: 'other has another location',
+        port: byIds,
+        other: { usb: { ...usb, location: LEFT } },
+        taken: false,
+      },
+    ])('opens the only adapter unless it belongs to another one: $name', async (row) => {
+      plugged(at(RIGHT))
+      manager.setKnownPorts([row.port, row.other])
+      const config = rtu(row.port)
+
+      await manager.getTransport(config)
+
+      expect(opened).toEqual(row.taken ? [] : ['/dev/ttyUSB1'])
+      expect(manager.getPortResolution(config)?.state).toBe(row.taken ? 'ambiguous' : 'resolved')
+    })
+
+    // udev has not made the link yet, or a container has no links
+    test.each<{ name: string; port: UsbSerialPort; taken: boolean }>([
+      { name: 'IDs only', port: byIds, taken: true },
+      { name: 'the serial number of the other', port: bySerial, taken: true },
+      { name: 'another product', port: { usb: { ...usb, productId: '5523' } }, taken: false },
+    ])('does not open an adapter without a location for $name', async ({ port, taken }) => {
+      plugged({ path: '/dev/ttyUSB1', ...port.usb, serialNumber: '0001', locations: [] })
+      manager.setKnownPorts([port, byLocation])
+
+      await manager.getTransport(rtu(port))
+
+      expect(opened).toEqual(taken ? [] : ['/dev/ttyUSB1'])
+    })
+
+    test.each([
+      {
+        name: 'belongs to another device now',
+        change: () => manager.setKnownPorts([byIds, byLocation]),
+        message: 'it belongs to another device',
+      },
+      {
+        name: 'has another path now',
+        change: () => plugged(adapter('/dev/ttyUSB4', RIGHT)),
+        message: 'The adapter moved from /dev/ttyUSB1 to /dev/ttyUSB4 while its port was opened',
+      },
+    ])('closes a port when its adapter $name, after it was opened', async (row) => {
+      plugged(at(RIGHT))
+      onOpen = row.change
+      const config = rtu(byIds)
+
+      const transport = await manager.getTransport(config)
+
+      expect(manager.getConnectionError(config)?.message).toContain(row.message)
+      await expect(transport.readHoldingRegisters(0, 1)).rejects.toThrow(row.message)
+      expect(clients).toHaveLength(1)
+      expect(clients[0]!.isOpen).toBe(false)
+      expect(() => clients[0]!.emit('error', new Error('port closed'))).not.toThrow()
+    })
+
+    test('accepts another device while the port of the first one never opened', async () => {
+      plugged(at(RIGHT))
+      connectError = new Error('Permission denied, cannot open /dev/ttyUSB1')
+      const config = rtu(byIds)
+      await manager.getTransport(config)
+
+      manager.setKnownPorts([byIds, byLocation])
+
+      expect(manager.getConnectionError(config)?.message).toContain('Permission denied')
+    })
+
+    test('closes the port when its adapter turns out to belong to another device', async () => {
+      plugged(at(RIGHT))
+      const wide = await manager.getTransport(rtu(byIds))
+      const path = await manager.getTransport(rtu('/dev/ttyUSB7'))
+      const close = jest.spyOn(clients[0]!, 'close')
+
+      manager.setKnownPorts([byIds, byLocation])
+
+      expect(close).toHaveBeenCalledTimes(1)
+      await expect(wide.readHoldingRegisters(0, 1)).rejects.toThrow(
+        'Connection to USB adapter 1a86:7523 lost: /dev/ttyUSB1 belongs to another device'
+      )
+      await expect(path.readHoldingRegisters(0, 1)).resolves.toBeDefined()
+      jest.advanceTimersByTime(1000)
+      await expect(wide.readHoldingRegisters(0, 1)).rejects.toThrow(
+        `Only /dev/ttyUSB1 (serial number 0001, location ${RIGHT}) matches, and it belongs to another device. Set serialNumber or location to select one`
+      )
+
+      // Free again when the other device is removed
+      manager.setKnownPorts([byIds])
+      jest.advanceTimersByTime(2000)
+      await expect(wide.readHoldingRegisters(0, 1)).resolves.toBeDefined()
+      expect(opened).toEqual(['/dev/ttyUSB1', '/dev/ttyUSB7', '/dev/ttyUSB1'])
+
+      // Nothing to close for a connection that is lost
+      lose()
+      expect(() => manager.setKnownPorts([byIds, byLocation])).not.toThrow()
+    })
+  })
+
   test('is opened when the missing adapter is plugged in', async () => {
     const other = adapter('/dev/ttyUSB0', LEFT, 'B2')
     plugged(other, { path: '/dev/ttyS0', locations: [] })
@@ -145,6 +267,7 @@ describe('A serial port given by its USB identity', () => {
         `Ports with the same USB IDs: /dev/ttyUSB0 (serial number B2, location ${LEFT})`
     )
     expect(error?.cause).toMatchObject({ name: 'PortNotFoundError', candidates: [other] })
+    expect(manager.getPortResolution(config)).toEqual({ state: 'not-found', candidates: [other] })
 
     plugged(other, adapter('/dev/ttyUSB1', RIGHT, 'A1'))
     jest.advanceTimersByTime(1000)
@@ -234,6 +357,7 @@ describe('A serial port given by its USB identity', () => {
   test('does not list the ports for a device path', async () => {
     await manager.getTransport(rtu('/dev/ttyUSB7'))
     await createTransport(rtu('/dev/ttyUSB8'))
+    expect(manager.getPortResolution(rtu('/dev/ttyUSB7'))).toBeUndefined()
 
     expect(opened).toEqual(['/dev/ttyUSB7', '/dev/ttyUSB8'])
     expect(listSerialPorts).not.toHaveBeenCalled()
