@@ -2,7 +2,8 @@ import { inspect } from 'node:util'
 
 import mqtt from 'mqtt'
 
-import { handleAdapterCommand } from './adapter-commands.js'
+import { handleAdapterCommand, handleProbeCommand } from './adapter-commands.js'
+import { createAdapterProbe } from './adapter-probe.js'
 import { createAdapterSelection } from './adapter-selection.js'
 import { createAdapterSelections } from './bridge-state.js'
 import { createDeviceAdapters } from './device-adapters.js'
@@ -36,6 +37,7 @@ interface InternalStatus {
 }
 
 export type {
+  AdapterProbeResult,
   AdapterSelector,
   MqttBridgeConfig,
   BridgeStatus,
@@ -47,6 +49,7 @@ export type {
   DeviceConfig,
   DeviceStatus,
   DeviceConnection,
+  ProbedAdapter,
   PublishConfig,
   RTUConnection,
   TCPConnection,
@@ -224,6 +227,20 @@ export function createBridge(
       })),
     (ports) => driverLoader.setKnownPorts(ports)
   )
+
+  const probeAdapter = createAdapterProbe({
+    change: adapterSelection.run,
+    isChanging: adapterSelection.isChanging,
+    getDevice: (deviceId) => deviceReconnect.getDevice(deviceId),
+    listPorts: () => driverLoader.listPorts(),
+    getOtherPorts: knownPorts.others,
+    getAdapter: (deviceId) => driverLoader.getAdapter(deviceId),
+    getConnectionError: (deviceId) => driverLoader.getConnectionError(deviceId),
+    hold: knownPorts.hold,
+    withoutWrites: (task) => pollingScheduler.withoutWrites(task),
+    readOnce: (device, connection, read) => driverLoader.readOnce(device, connection, read),
+    logger,
+  })
 
   // Remembers the last published data of devices in publish mode on-change
   const publishFilter = new PublishFilter()
@@ -800,6 +817,13 @@ export function createBridge(
                 publishResult: createResultPublisher(deviceId, 'adapter/result'),
                 logger,
               })
+            ),
+            subscribeToCommands(deviceConfig.deviceId, 'adapter/probe', (deviceId, message) =>
+              handleProbeCommand(deviceId, message, {
+                probe: probeAdapter,
+                publishResult: createResultPublisher(deviceId, 'adapter/result'),
+                logger,
+              })
             )
           )
         }
@@ -820,7 +844,7 @@ export function createBridge(
 
       const hasAdapter = hasUsbPort(deviceId)
       const takesAdapter = hasAdapter && deviceManager.getDeviceConfig(deviceId)?.enabled !== false
-      for (const command of takesAdapter ? ['set', 'adapter/set'] : ['set']) {
+      for (const command of takesAdapter ? ['set', 'adapter/set', 'adapter/probe'] : ['set']) {
         const topic = `${topicPrefix}/${deviceId}/${command}`
         // A failed unsubscribe is harmless: no handler takes the messages any more. The callback
         // keeps mqtt.js from emitting it as an 'error' event.
@@ -862,6 +886,8 @@ export function createBridge(
     setDeviceAdapter(deviceId: string, adapter: AdapterSelector | null) {
       return adapterSelection.select(deviceId, adapter)
     },
+
+    probeDeviceAdapter: probeAdapter,
   }
 
   // Set bridge reference now that bridge is defined

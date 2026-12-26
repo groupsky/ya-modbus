@@ -199,6 +199,7 @@ modbus/
 │   ├── status               # Device status
 │   ├── adapter              # USB adapter of the device, or the candidates
 │   │   ├── set              # Select the USB adapter
+│   │   ├── probe            # Look for the USB adapter of the device
 │   │   └── result           # Result of each adapter command
 │   └── errors/              # Device errors (planned)
 │
@@ -479,7 +480,7 @@ For 10 devices @ 9600 baud:
 ### MQTT Security
 
 - **Authentication**: Support username/password, TLS client certificates
-- **Authorization**: Use MQTT ACLs to restrict topic access, first of all who can publish on the command topics `{deviceId}/set` and `{deviceId}/adapter/set`
+- **Authorization**: Use MQTT ACLs to restrict topic access, first of all who can publish on the command topics `{deviceId}/set`, `{deviceId}/adapter/set` and `{deviceId}/adapter/probe`
 - **Encryption**: TLS 1.2+ for MQTT connections
 
 ### Modbus Security

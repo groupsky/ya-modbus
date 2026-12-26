@@ -4,6 +4,7 @@ import { checkWrites, WriteError } from './device-writes.js'
 import { FixedOrderLines } from './fixed-poll-order.js'
 import { readPartial } from './partial-read.js'
 import { connectionKey, pollOrderConflict } from './poll-lines.js'
+import { polledPoints } from './polled-points.js'
 import type {
   DataCallback,
   DataInfo,
@@ -74,6 +75,10 @@ export class PollingScheduler {
   private running = false
   // Per connection: settles when the last poll or write that waits for its turn has ended
   private lastPolls = new Map<string, Promise<unknown>>()
+  // Writes that run now, with the read after them
+  private runningWrites = new Set<Promise<unknown>>()
+  // Set while a task of withoutWrites() runs, and settles with it
+  private writePause: Promise<unknown> | undefined
   private fixedLines = new FixedOrderLines({
     isRunning: () => this.running,
     dueAt: (deviceId) => this.devices.get(deviceId)?.dueAt,
@@ -148,18 +153,15 @@ export class PollingScheduler {
     // A device scheduled again must not keep the timer of its previous schedule
     this.unscheduleDevice(deviceId)
 
-    // Write-only and on-demand points are never polled
-    const polled = driver.dataPoints.filter(
-      (dp) => dp.access !== 'w' && dp.pollType !== 'on-demand'
-    )
+    const { dynamicPoints, staticPoints } = polledPoints(driver)
 
     this.devices.set(deviceId, {
       config,
       driver,
       connectionKey: key,
       configuredKey: connectionKey(config.connection),
-      dynamicIds: polled.filter((dp) => dp.pollType !== 'static').map((dp) => dp.id),
-      staticIds: polled.filter((dp) => dp.pollType === 'static').map((dp) => dp.id),
+      dynamicIds: dynamicPoints.map((dp) => dp.id),
+      staticIds: staticPoints.map((dp) => dp.id),
       failedDynamicIds: [],
       failedStaticIds: [],
       interval,
@@ -224,29 +226,60 @@ export class PollingScheduler {
     checkWrites(device.config, device.driver.dataPoints, values)
 
     await this.inTurn(device.connectionKey, async () => {
+      while (this.writePause) await this.writePause
       // The device can be unscheduled, or polling stopped, while the write waits for its turn
       if (!this.running || !this.isCurrent(deviceId, device)) {
         throw new Error(`Device ${deviceId} is not polled`)
       }
 
-      const written: string[] = []
+      const write = this.writeValues(deviceId, device, values)
+      const ended = write.catch(() => undefined)
+      this.runningWrites.add(ended)
       try {
-        for (const [id, value] of Object.entries(values)) {
-          try {
-            await device.driver.writeDataPoint(id, value)
-          } catch (error) {
-            const reason = error instanceof Error ? error.message : String(error)
-            throw new WriteError(`Failed to write data point ${id}: ${reason}`, written, {
-              cause: error,
-            })
-          }
-          written.push(id)
-        }
+        await write
       } finally {
-        // Not for a device that is unscheduled meanwhile: its driver may be destroyed
-        if (this.isCurrent(deviceId, device)) await this.readAfterWrite(deviceId, device)
+        this.runningWrites.delete(ended)
       }
     })
+  }
+
+  /**
+   * Run a task while no write runs, on any connection. Waits for the writes that run now. A write
+   * that comes during the task waits for the end of the task. One task at a time.
+   */
+  async withoutWrites<T>(task: () => Promise<T>): Promise<T> {
+    while (this.runningWrites.size > 0) await Promise.all(this.runningWrites)
+    const result = task()
+    this.writePause = result.catch(() => undefined)
+    try {
+      return await result
+    } finally {
+      this.writePause = undefined
+    }
+  }
+
+  private async writeValues(
+    deviceId: string,
+    device: ScheduledDevice,
+    values: Record<string, unknown>
+  ): Promise<void> {
+    const written: string[] = []
+    try {
+      for (const [id, value] of Object.entries(values)) {
+        try {
+          await device.driver.writeDataPoint(id, value)
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : String(error)
+          throw new WriteError(`Failed to write data point ${id}: ${reason}`, written, {
+            cause: error,
+          })
+        }
+        written.push(id)
+      }
+    } finally {
+      // Not for a device that is unscheduled meanwhile: its driver may be destroyed
+      if (this.isCurrent(deviceId, device)) await this.readAfterWrite(deviceId, device)
+    }
   }
 
   // A failed read after a write is left to the next poll and is not a failed poll

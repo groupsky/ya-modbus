@@ -600,6 +600,7 @@ All topics start with `topicPrefix` (default: `modbus`).
 | `{topicPrefix}/{deviceId}/status`         | bridge publishes                | 0                | yes                        | JSON, see [Device States](#device-states)                                                                           |
 | `{topicPrefix}/{deviceId}/adapter`        | bridge publishes                | 0                | yes                        | JSON, only with a USB identity in `port`, see [USB Identity of an Adapter](#usb-identity-of-an-adapter)             |
 | `{topicPrefix}/{deviceId}/adapter/set`    | bridge subscribes               | 0 (subscription) | only once, see the section | JSON, only with a USB identity in `port`, see [Selecting an Adapter at Run Time](#selecting-an-adapter-at-run-time) |
+| `{topicPrefix}/{deviceId}/adapter/probe`  | bridge subscribes               | 0 (subscription) | only once, see the section | JSON, only with a USB identity in `port`, see [Finding the Adapter of a Device](#finding-the-adapter-of-a-device)   |
 | `{topicPrefix}/{deviceId}/adapter/result` | bridge publishes                | 0                | no                         | JSON, only with a USB identity in `port`, see [Selecting an Adapter at Run Time](#selecting-an-adapter-at-run-time) |
 | `{topicPrefix}/{deviceId}/stats`          | bridge publishes                | 0                | no                         | JSON, only with `statsInterval`, see [Device Stats](#device-stats)                                                  |
 | `{topicPrefix}/{deviceId}/set`            | bridge subscribes               | 0 (subscription) | only once, see the section | JSON, see [Writing Data Points](#writing-data-points)                                                               |
@@ -607,7 +608,24 @@ All topics start with `topicPrefix` (default: `modbus`).
 
 The bridge uses no other topics.
 
-Anyone who can publish on the command topics `{topicPrefix}/{deviceId}/set` and `{topicPrefix}/{deviceId}/adapter/set` can write to devices with `allowWrites: true`, and can move a device with a USB identity to another adapter. Use the access rules (ACLs) of the broker, so that only the clients that need it can publish there.
+Anyone who can publish on the command topics `{topicPrefix}/{deviceId}/set`, `{topicPrefix}/{deviceId}/adapter/set` and `{topicPrefix}/{deviceId}/adapter/probe` can write to devices with `allowWrites: true`, can move a device with a USB identity to another adapter, and can make the bridge read on the free adapters. Use the access rules (ACLs) of the broker, so that only the clients that need it can publish there. For example with mosquitto, where every other client can only read:
+
+```
+# acl_file of mosquitto.conf
+user bridge
+topic readwrite modbus/#
+
+user admin
+topic read modbus/#
+topic write modbus/+/set
+topic write modbus/+/adapter/set
+topic write modbus/+/adapter/probe
+
+user dashboard
+topic read modbus/#
+```
+
+To forbid only the probe, leave out its line for every user except the bridge.
 
 ## Data Messages
 
@@ -768,16 +786,16 @@ When the write failed:
 
 `written` lists the IDs of the points that the driver wrote before the error, in the order of the message. It is `[]` when nothing was written. `values` is the message that was received. It is missing when the message is not a JSON object with at least one point. `error` says what is wrong, and names the point when the problem is a point:
 
-| `error`                                                             | Cause                                                                                                                        |
-| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `Device <deviceId> does not allow writes (allowWrites is not true)` | The device config does not have `allowWrites: true`. Nothing is written.                                                     |
-| `Data point <id> does not exist`                                    | The driver has no data point with this ID. Nothing is written.                                                               |
-| `Data point <id> is read-only`                                      | The data point cannot be written. Nothing is written.                                                                        |
-| `The adapter of device <deviceId> is changing`                      | An [adapter command](#selecting-an-adapter-at-run-time) for the device is not done yet. Nothing is written.                  |
-| `Failed to write data point <id>: <message>`                        | The driver failed to write this point. The points before it are written and listed in `written`.                             |
-| `The message is not valid JSON`                                     | Nothing is written.                                                                                                          |
-| `The message must be a JSON object of data point IDs and values`    | The message is an array, a number, a string, `null` or an empty object. Nothing is written.                                  |
-| `Device <deviceId> is not polled`                                   | The device was removed, its adapter changed, or the bridge stopped, while the write waited for its turn. Nothing is written. |
+| `error`                                                             | Cause                                                                                                                                                      |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Device <deviceId> does not allow writes (allowWrites is not true)` | The device config does not have `allowWrites: true`. Nothing is written.                                                                                   |
+| `Data point <id> does not exist`                                    | The driver has no data point with this ID. Nothing is written.                                                                                             |
+| `Data point <id> is read-only`                                      | The data point cannot be written. Nothing is written.                                                                                                      |
+| `The adapter of device <deviceId> is changing`                      | An [adapter command](#selecting-an-adapter-at-run-time) or a [probe](#finding-the-adapter-of-a-device) for the device is not done yet. Nothing is written. |
+| `Failed to write data point <id>: <message>`                        | The driver failed to write this point. The points before it are written and listed in `written`.                                                           |
+| `The message is not valid JSON`                                     | Nothing is written.                                                                                                                                        |
+| `The message must be a JSON object of data point IDs and values`    | The message is an array, a number, a string, `null` or an empty object. Nothing is written.                                                                |
+| `Device <deviceId> is not polled`                                   | The device was removed, its adapter changed, or the bridge stopped, while the write waited for its turn. Nothing is written.                               |
 
 The bridge also logs every failed write to stderr, as `Write to device <deviceId> failed: <error>`.
 
@@ -843,7 +861,7 @@ Without `serialNumber` and `location`, the bridge uses the only adapter with the
 
 - When several adapters match, it opens none of them, publishes them as candidates, and waits. It also does not take the one that is left when the others are unplugged, until the bridge process starts again: after a USB problem the wrong adapter can come back first.
 - When only one adapter matches, but it is also the adapter of another device with a more precise identity, this device does not open it and is ambiguous too. `location` is more precise than `serialNumber`, and both are more precise than the IDs only. Disabled devices count too.
-- To solve it, add the `location` or the `serialNumber` of one of the candidates to the config and restart the bridge, or [select the adapter at run time](#selecting-an-adapter-at-run-time).
+- To solve it, add the `location` or the `serialNumber` of one of the candidates to the config and restart the bridge, or [select the adapter at run time](#selecting-an-adapter-at-run-time). When you do not know which one it is, [let the bridge look for it](#finding-the-adapter-of-a-device).
 
 The bridge does not look for a second identical adapter that you plug in later while the first one works. When the first one is then missing, the bridge can find and use the second one, unless it saw both, for example while it looked for the adapter of another device. So set `location` or `serialNumber` when you add an identical adapter.
 
@@ -938,6 +956,83 @@ await bridge.setDeviceAdapter('meter1', null)
 - Other devices do not change. Select the adapter for each device on the bus. Until then, a device with the same IDs and no `location` or `serialNumber` cannot open the selected adapter, because it belongs to a more precise device.
 
 The selections are kept in `bridge-state.json` in the folder `stateDir`. Without `stateDir` they are lost when the process ends. When you change the USB identity in `port` of a device in the config, the bridge deletes its selection at the next start. When the file is damaged, the bridge logs a warning and starts without the selections. To forget all selections, stop the bridge and delete the file.
+
+#### Finding the Adapter of a Device
+
+When you do not know which adapter a device is on, the bridge can look for it. It does this only when you ask for it. Publish this message on `{topicPrefix}/{deviceId}/adapter/probe`, without retain:
+
+```bash
+mosquitto_pub -t modbus/meter1/adapter/probe -m '{"probe":true}'
+```
+
+The bridge opens each free adapter that fits the config, one after the other, with the serial settings and the slave ID of the device, and reads what it reads at the first poll. It never writes: a driver that tries to write gets an error, and nothing is sent. Each adapter is closed again before the next one is opened. When exactly one adapter gives a good answer, the bridge selects it and keeps it, the same as with a [command on `adapter/set`](#selecting-an-adapter-at-run-time). When none or several give a good answer, it changes nothing and publishes that: it does not guess.
+
+The result comes on `{topicPrefix}/{deviceId}/adapter/result`:
+
+```json
+{
+  "deviceId": "meter1",
+  "timestamp": 1760000000000,
+  "ok": true,
+  "selected": {
+    "path": "/dev/ttyUSB1",
+    "vendorId": "1a86",
+    "productId": "7523",
+    "locations": ["pci-0000:00:14.0-usb-0:1.4:1.0-port0"]
+  },
+  "probed": [
+    {
+      "adapter": {
+        "path": "/dev/ttyUSB0",
+        "vendorId": "1a86",
+        "productId": "7523",
+        "locations": ["pci-0000:00:14.0-usb-0:1.3:1.0-port0"]
+      },
+      "ok": false,
+      "error": "Timed out (...)"
+    },
+    {
+      "adapter": {
+        "path": "/dev/ttyUSB1",
+        "vendorId": "1a86",
+        "productId": "7523",
+        "locations": ["pci-0000:00:14.0-usb-0:1.4:1.0-port0"]
+      },
+      "ok": true
+    }
+  ],
+  "command": { "probe": true }
+}
+```
+
+With `"ok": false`, `error` says why, for example `No adapter gave a good answer`, or `2 adapters gave a good answer: /dev/ttyUSB0, /dev/ttyUSB1. Select one of them`. `probed` is missing when the bridge did not look on any adapter, or when the adapter that it found could not be selected.
+
+**A good answer** is a read where the driver gives a valid value for every data point that a poll reads, also for the `static` ones. These are no good answers:
+
+- no reply, a reply with a wrong checksum, or a port that does not open
+- an error of the device (a Modbus exception), also for only some of the data points. A poll goes on without such points, but another kind of device can have the same slave ID and answer some of the requests.
+- data that the driver refuses
+- a value that is missing, `null` or not a number, or that is below `min` or above `max` of its data point
+
+So the bridge cannot find a device that refuses a data point also at normal polls (see `failedDataPoints` in [Device States](#device-states)). Select its adapter yourself.
+
+A good answer does not prove that it is the right device: another device of the same model with the same slave ID gives one too. When the right one does not answer at that moment, the bridge selects the wrong one. Do not use the probe when such a device is on another bus.
+
+**A free adapter** is one that no other device uses or has in its config: not with its path or a link to it, not with its `location` or `serialNumber`, and not as the only adapter with its IDs. Devices with `enabled: false` count too. The bridge does not open the other ones, and names their device in `error`. So for several devices on one bus, let the bridge find the adapter of the first device, and then select this adapter for the others.
+
+- The command fails when the port of the device is open. When the device uses a wrong adapter, go back to the config with `{ "reset": true }` first, or select another one.
+- An adapter is tried only when the bridge could find it again: see the rule about `location` and serial number above.
+- Only one probe runs at a time, for all devices. A second command for the same device fails until the first one ends. Commands on `adapter/set` wait.
+- An adapter without the device takes as long as a failed read: `connection.timeout` for each of the `connection.attempts`.
+- The bridge starts to read on an adapter only when no write runs on any connection. A write to another device that comes meanwhile waits until this read ends. A write to the device itself is refused.
+- Other devices are polled as before.
+
+A program can call `probeDeviceAdapter()`. It rejects when the bridge cannot look for the adapter, or cannot select the one that it found:
+
+```typescript
+const { selected, probed } = await bridge.probeDeviceAdapter('meter1')
+if (!selected) console.log('Not found', probed)
+```
 
 ## Programmatic Usage
 

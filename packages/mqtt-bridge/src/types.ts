@@ -1,4 +1,4 @@
-import type { SerialPort } from '@ya-modbus/transport'
+import type { SerialPort, SerialPortInfo } from '@ya-modbus/transport'
 
 /**
  * Takes the log messages of the bridge. `console` is one. A method gets the text, and for some
@@ -47,6 +47,22 @@ export interface MqttBridgeConfig {
 
 /** A USB adapter in the list of candidates: its name in `/dev/serial/by-path`, or its path now */
 export type AdapterSelector = { location: string } | { path: string }
+
+/** What `probeDeviceAdapter()` found on one adapter */
+export interface ProbedAdapter {
+  adapter: SerialPortInfo
+  /** `true` for a good answer: the driver read a valid value for every polled data point */
+  ok: boolean
+  /** Why there is no good answer, also when the adapter was not tried because it is not free */
+  error?: string
+}
+
+export interface AdapterProbeResult {
+  /** The adapter that the device uses now. Undefined when none or several gave a good answer. */
+  selected: SerialPortInfo | undefined
+  /** All adapters that fit the config, in the order they were tried */
+  probed: ProbedAdapter[]
+}
 
 export interface BridgeStatus {
   state: 'starting' | 'running' | 'stopping' | 'stopped' | 'error'
@@ -290,6 +306,17 @@ export interface MqttBridge {
    * Rejects when the adapter cannot be selected or saved. The device then keeps its old adapter.
    */
   setDeviceAdapter(deviceId: string, adapter: AdapterSelector | null): Promise<void>
+  /**
+   * Find the USB adapter of a device that has a USB identity in `connection.port` and no open port,
+   * for example when several adapters match. The bridge reads the device on each free adapter that
+   * can be selected for it, one after the other, and never writes. When exactly one adapter gives a
+   * good answer, it is selected and kept as with `setDeviceAdapter()`. Else nothing changes.
+   *
+   * An adapter is not free when another device uses it or names it in its config.
+   *
+   * Rejects when the device cannot be probed now, or when the adapter cannot be selected.
+   */
+  probeDeviceAdapter(deviceId: string): Promise<AdapterProbeResult>
 }
 
 /**
