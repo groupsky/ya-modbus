@@ -1012,6 +1012,8 @@ describe('validateDeviceConfig', () => {
       '/dev/ttyUSB0',
       { usb },
       { usb: { vendorId: '0x1A86', productId: '403', serialNumber: 'A1' } },
+      { usb, probe: true },
+      { usb, probe: false },
       { usb: { ...usb, location: 'pci-0000:00:14.0-usb-0:1.3:1.0-port0' } },
       { usb: { ...usb, location: '/dev/serial/by-path/pci-0000:00:14.0-usb-0:1.3:1.0-port0' } },
     ])('should accept %j', (port) => {
@@ -1037,6 +1039,7 @@ describe('validateDeviceConfig', () => {
         { usb: { ...usb, location: '/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0' } },
         `${at}.usb.location: USB location must be a name in /dev/serial/by-path, for example "pci-0000:00:14.0-usb-0:1.3:1.0-port0"`,
       ],
+      [{ usb, probe: 'yes' }, `${at}.probe: Probe must be true or false`],
     ])('should reject %j with one message', (port, message) => {
       expect(() => validateDeviceConfig(device(port))).toThrow(new Error(message))
     })

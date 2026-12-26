@@ -279,6 +279,7 @@ The fields depend on `type`. A field that does not belong to the type is an erro
 
 - `type: "rtu"` (required)
 - `port` (required) - Serial port path, for example `/dev/ttyUSB0` (Linux) or `COM3` (Windows). Prefer a stable path, see [Unplugging a Serial Adapter](#unplugging-a-serial-adapter). It can also be the USB identity of the adapter, `{ "usb": { "vendorId": "1a86", "productId": "7523" } }`, see [USB Identity of an Adapter](#usb-identity-of-an-adapter)
+- `port.probe` (optional) - Only with a USB identity: look for the adapter that answers when several match (default: `false`), see [Looking for the Adapter Automatically](#looking-for-the-adapter-automatically)
 - `baudRate` (optional) - Baud rate (e.g., 9600, 19200). Default: from the driver
 - `slaveId` (required) - Modbus slave ID (0-247)
 - `parity` (optional) - Parity: "none", "even", "odd". Default: from the driver
@@ -857,6 +858,8 @@ the adapter each time it opens the port, and publishes what it found:
 - `serialNumber` (optional) - USB serial number. Use it for adapters that have a unique one. Then the adapter can move to another USB port.
 - `location` (optional) - Name of the adapter in `/dev/serial/by-path/`, which is the physical USB port. Use it when there are several identical adapters without a serial number. Linux only.
 
+Next to `usb`, `port` can have `"probe": true` (optional, default `false`): when several adapters match, the bridge [looks for the one that answers](#looking-for-the-adapter-automatically).
+
 Without `serialNumber` and `location`, the bridge uses the only adapter with these IDs. The bridge never guesses between adapters:
 
 - When several adapters match, it opens none of them, publishes them as candidates, and waits. It also does not take the one that is left when the others are unplugged, until the bridge process starts again: after a USB problem the wrong adapter can come back first.
@@ -959,7 +962,7 @@ The selections are kept in `bridge-state.json` in the folder `stateDir`. Without
 
 #### Finding the Adapter of a Device
 
-When you do not know which adapter a device is on, the bridge can look for it. It does this only when you ask for it. Publish this message on `{topicPrefix}/{deviceId}/adapter/probe`, without retain:
+When you do not know which adapter a device is on, the bridge can look for it. It does this only when you ask for it, with a command or with [`probe` in the config](#looking-for-the-adapter-automatically). Publish this message on `{topicPrefix}/{deviceId}/adapter/probe`, without retain:
 
 ```bash
 mosquitto_pub -t modbus/meter1/adapter/probe -m '{"probe":true}'
@@ -1022,10 +1025,32 @@ A good answer does not prove that it is the right device: another device of the 
 
 - The command fails when the port of the device is open. When the device uses a wrong adapter, go back to the config with `{ "reset": true }` first, or select another one.
 - An adapter is tried only when the bridge could find it again: see the rule about `location` and serial number above.
-- Only one probe runs at a time, for all devices. A second command for the same device fails until the first one ends. Commands on `adapter/set` wait.
+- Only one probe runs at a time, for all devices, also with `probe: true`. A second command for the same device fails until the first one ends. Commands on `adapter/set` wait.
 - An adapter without the device takes as long as a failed read: `connection.timeout` for each of the `connection.attempts`.
 - The bridge starts to read on an adapter only when no write runs or waits on any connection. A write to another device that comes meanwhile waits until this read ends. A write to the device itself is refused.
 - The polls of other devices go on.
+
+##### Looking for the Adapter Automatically
+
+With `"probe": true` in `port`, the bridge does this by itself when several adapters match the device. The default is `false`: without this option the bridge looks only when it gets the command.
+
+```json
+{
+  "type": "rtu",
+  "port": { "usb": { "vendorId": "1a86", "productId": "7523" }, "probe": true },
+  "slaveId": 1
+}
+```
+
+- The result comes on the same topic, with `"automatic": true` and without `command`.
+- The bridge tries the same adapters only once. It looks again when an adapter that it has not tried yet matches too, or after a restart of the bridge. When the device was off at that moment, send the command.
+- After several good answers it does not look again by itself, also when one of these adapters is unplugged. Select the adapter, or send the command.
+- It does not try the only adapter that is left of several, because the right one can be the missing one.
+- Set `stateDir`, so that the bridge keeps the adapter after a restart. Without it, it looks again at each start.
+
+The access rules of the broker do not turn this off. Leave out `probe` to do that.
+
+##### Looking for the Adapter in a Program
 
 A program can call `probeDeviceAdapter()`. It rejects when the bridge cannot look for the adapter, or cannot select the one that it found:
 

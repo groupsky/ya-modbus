@@ -1,9 +1,9 @@
 import type { SerialPort, UsbSerialPort } from '@ya-modbus/transport'
 
-import type { DeviceConfig, DeviceConnection } from './types.js'
+import type { DeviceConfig, DeviceConnection, UsbPortConfig } from './types.js'
 
 /** The USB identity in the `port` of a serial connection, or undefined for a path or TCP */
-export const usbPortOf = (connection: DeviceConnection): UsbSerialPort | undefined =>
+export const usbPortOf = (connection: DeviceConnection): UsbPortConfig | undefined =>
   connection.type === 'rtu' && typeof connection.port === 'object' ? connection.port : undefined
 
 const portOf = (connection: DeviceConnection): SerialPort | undefined =>

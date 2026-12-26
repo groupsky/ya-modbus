@@ -2,9 +2,10 @@ import { inspect } from 'node:util'
 
 import mqtt from 'mqtt'
 
-import { handleAdapterCommand, handleProbeCommand } from './adapter-commands.js'
+import { describeProbe, handleAdapterCommand, handleProbeCommand } from './adapter-commands.js'
 import { createAdapterProbe } from './adapter-probe.js'
 import { createAdapterSelection } from './adapter-selection.js'
+import { createAutoProbe } from './auto-probe.js'
 import { createAdapterSelections } from './bridge-state.js'
 import { createDeviceAdapters } from './device-adapters.js'
 import { DeviceManager, type DeviceStatusUpdate } from './device-manager.js'
@@ -53,6 +54,7 @@ export type {
   PublishConfig,
   RTUConnection,
   TCPConnection,
+  UsbPortConfig,
   Logger,
 } from './types.js'
 export { loadConfig } from './utils/config.js'
@@ -187,6 +189,7 @@ export function createBridge(
     getAdapter: (deviceId) =>
       hasUsbPort(deviceId) ? driverLoader.getAdapter(deviceId) : undefined,
     publish: (deviceId, fields) => publishDeviceMessage(deviceId, 'adapter', fields),
+    onUpdate: (deviceId, resolution) => autoProbe(deviceId, resolution),
     logger,
   })
   const adapterSelection = createAdapterSelection({
@@ -253,6 +256,23 @@ export function createBridge(
     hold: knownPorts.hold,
     withoutWrites: (task) => pollingScheduler.withoutWrites(task),
     readOnce: (device, connection, read) => driverLoader.readOnce(device, connection, read),
+    logger,
+  })
+
+  const autoProbe = createAutoProbe({
+    getDevice: (deviceId) => deviceReconnect.getDevice(deviceId),
+    isChanging: adapterSelection.isChanging,
+    probe: probeAdapter,
+    onResult: (deviceId, result) => {
+      const fields = result instanceof Error ? { error: result.message } : describeProbe(result)
+      const { error } = fields
+      if (error !== undefined) logger.warn(`No adapter selected for device ${deviceId}: ${error}`)
+      publishDeviceMessage(deviceId, 'adapter/result', {
+        ok: error === undefined,
+        automatic: true,
+        ...fields,
+      })
+    },
     logger,
   })
 
