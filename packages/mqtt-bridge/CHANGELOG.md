@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.40.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.39.11...@ya-modbus/mqtt-bridge@0.40.0) (2026-12-26)
+
+### Bug Fixes
+
+* **mqtt-bridge:** poll only new devices after a stop and a new start ([#996](https://github.com/groupsky/ya-modbus/issues/996)) ([fc39f14](https://github.com/groupsky/ya-modbus/commit/fc39f14c7bb7643547d3a7520ddfe698419505b3)), closes [#924](https://github.com/groupsky/ya-modbus/issues/924)
+* **mqtt-bridge:** support mqtt 5.18.1 for bridge status subscriptions ([#998](https://github.com/groupsky/ya-modbus/issues/998)) ([312c5d8](https://github.com/groupsky/ya-modbus/commit/312c5d88a5b49666bf55e703d3ff8239ed9c5b92))
+
+### Features
+
+* **mqtt-bridge:** drop the unused stateDir option, delete it from your config file ([#989](https://github.com/groupsky/ya-modbus/issues/989)) ([5a4cbf8](https://github.com/groupsky/ya-modbus/commit/5a4cbf8e51feeb72019c809eced6ccfb30301c64)), closes [#968](https://github.com/groupsky/ya-modbus/issues/968)
+* **mqtt-bridge:** find the serial adapter of a device by its USB identity ([#1001](https://github.com/groupsky/ya-modbus/issues/1001)) ([b64ceb7](https://github.com/groupsky/ya-modbus/commit/b64ceb7228b109d11902f51d0e69c3f5261636e5))
+* **mqtt-bridge:** select the adapter of a device and keep it after a restart ([#1002](https://github.com/groupsky/ya-modbus/issues/1002)) ([a5949b3](https://github.com/groupsky/ya-modbus/commit/a5949b36819a9338acc17ab4bd43cdcd56e52746))
+* **mqtt-bridge:** select the USB adapter of a device with an MQTT command ([#1003](https://github.com/groupsky/ya-modbus/issues/1003)) ([0c39bc9](https://github.com/groupsky/ya-modbus/commit/0c39bc9266832544f43e5b7b0040a2c3825907bb))
+* **transport:** let the caller log errors of closing a connection ([#997](https://github.com/groupsky/ya-modbus/issues/997)) ([7aaa5fe](https://github.com/groupsky/ya-modbus/commit/7aaa5fea4b1bca7cc0183aa56eeac46a46816791)), closes [#941](https://github.com/groupsky/ya-modbus/issues/941)
+* **transport:** open a serial port by its USB identity ([#1000](https://github.com/groupsky/ya-modbus/issues/1000)) ([72da44e](https://github.com/groupsky/ya-modbus/commit/72da44eea2fdef94110b4432a71d2fbb45457517))
+
 ## [0.39.11](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.39.10...@ya-modbus/mqtt-bridge@0.39.11) (2026-12-25)
 
 **Note:** Version bump only for package @ya-modbus/mqtt-bridge

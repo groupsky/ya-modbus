@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.14.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.13.2...@ya-modbus/device-profiler@0.14.0) (2026-12-26)
+
+### Bug Fixes
+
+* **mqtt-bridge:** support mqtt 5.18.1 for bridge status subscriptions ([#998](https://github.com/groupsky/ya-modbus/issues/998)) ([312c5d8](https://github.com/groupsky/ya-modbus/commit/312c5d88a5b49666bf55e703d3ff8239ed9c5b92))
+
+### Features
+
+* **device-profiler:** scan coils and discrete inputs ([#988](https://github.com/groupsky/ya-modbus/issues/988)) ([ba5409a](https://github.com/groupsky/ya-modbus/commit/ba5409a4f0e7a970f3abb494cba4f088fd18071a)), closes [#121](https://github.com/groupsky/ya-modbus/issues/121)
+* **device-profiler:** write an emulator config from a scan with --emulator-config ([#991](https://github.com/groupsky/ya-modbus/issues/991)) ([71e6c0d](https://github.com/groupsky/ya-modbus/commit/71e6c0d1a783a9e2fa6ef1d89b6477677716502f)), closes [#118](https://github.com/groupsky/ya-modbus/issues/118)
+
 ## [0.13.2](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.13.1...@ya-modbus/device-profiler@0.13.2) (2026-12-25)
 
 **Note:** Version bump only for package @ya-modbus/device-profiler

@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.22.2](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.22.1...@ya-modbus/cli@0.22.2) (2026-12-26)
+
+### Bug Fixes
+
+* **cli:** accept a clock that ran on in write --verify ([#984](https://github.com/groupsky/ya-modbus/issues/984)) ([26a852f](https://github.com/groupsky/ya-modbus/commit/26a852f063311f08f95e01c885df39f46778bd23))
+* **cli:** scan all values of repeated discover flags ([#983](https://github.com/groupsky/ya-modbus/issues/983)) ([71be414](https://github.com/groupsky/ya-modbus/commit/71be41432d040b2e6fad8f3cbd07965b97411b66))
+
 ## [0.22.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/cli@0.22.0...@ya-modbus/cli@0.22.1) (2026-12-25)
 
 **Note:** Version bump only for package @ya-modbus/cli
