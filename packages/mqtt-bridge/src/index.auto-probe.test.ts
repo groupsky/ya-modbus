@@ -5,6 +5,9 @@
  */
 
 import { EventEmitter } from 'node:events'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { jest } from '@jest/globals'
 import { loadDriver } from '@ya-modbus/driver-loader'
@@ -43,13 +46,13 @@ const first = at('/dev/ttyUSB0', 1)
 const second = at('/dev/ttyUSB1', 2)
 const third = at('/dev/ttyUSB2', 3)
 
-const meter = (probe?: boolean, deviceId = 'meter1'): DeviceConfig => ({
+const meter = (probe?: boolean, deviceId = 'meter1', baudRate = 9600): DeviceConfig => ({
   deviceId,
   driver: 'test',
   connection: {
     type: 'rtu',
     port: { usb, ...(probe !== undefined && { probe }) },
-    baudRate: 9600,
+    baudRate,
     slaveId: 1,
     attempts: 1,
   },
@@ -70,6 +73,16 @@ describe('port.probe', () => {
   }
   const results = (): Record<string, unknown>[] =>
     published.filter(({ topic }) => topic.endsWith('/adapter/result')).map(({ payload }) => payload)
+
+  const start = async (stateDir?: string): Promise<void> => {
+    bridge = createBridge({
+      mqtt: { url: 'mqtt://localhost' },
+      ...(stateDir !== undefined && { stateDir }),
+    })
+    const started = bridge.start()
+    client.emit('connect')
+    await started
+  }
 
   beforeEach(async () => {
     jest.useFakeTimers()
@@ -128,10 +141,7 @@ describe('port.probe', () => {
     })
     jest.mocked(mqtt.connect).mockReturnValue(client as unknown as mqtt.MqttClient)
     plugged(first, second)
-    bridge = createBridge({ mqtt: { url: 'mqtt://localhost' } })
-    const started = bridge.start()
-    client.emit('connect')
-    await started
+    await start()
   })
 
   afterEach(async () => {
@@ -386,6 +396,28 @@ describe('port.probe', () => {
     expect(bridge.getDevice('meter1')?.state).toBe('error')
   })
 
+  test('uses the selected adapter after a restart, also when the option is new', async () => {
+    const stateDir = mkdtempSync(join(tmpdir(), 'ya-modbus-auto-probe-'))
+    try {
+      answering = ['/dev/ttyUSB0', '/dev/ttyUSB1']
+      await bridge.stop()
+      await start(stateDir)
+      await bridge.addDevice(meter(false))
+      await bridge.setDeviceAdapter('meter1', { path: '/dev/ttyUSB1' })
+      await bridge.stop()
+      opened = []
+
+      await start(stateDir)
+      await bridge.addDevice(meter(true))
+      await jest.advanceTimersByTimeAsync(HOUR)
+
+      expect(opened).toEqual(['/dev/ttyUSB1'])
+      expect(results()).toEqual([])
+    } finally {
+      rmSync(stateDir, { recursive: true, force: true })
+    }
+  })
+
   // The two devices have the same USB identity, but not the same connection
   test('leaves a device alone that works while another one finds several adapters', async () => {
     answering = ['/dev/ttyUSB0', '/dev/ttyUSB1']
@@ -395,8 +427,7 @@ describe('port.probe', () => {
     expect(bridge.getDevice('meter1')?.state).toBe('connected')
 
     plugged(first, second)
-    const other = meter(false, 'meter2')
-    await bridge.addDevice({ ...other, connection: { ...other.connection, baudRate: 4800 } })
+    await bridge.addDevice(meter(false, 'meter2', 4800))
     await jest.advanceTimersByTimeAsync(HOUR)
 
     expect(opened).toEqual(['/dev/ttyUSB0'])
