@@ -206,10 +206,10 @@ modbus/
 
 **State Persistence**:
 
-- File: `./data/bridge-state.json` (configurable)
-- Format: JSON with semver schema versioning
-- Auto-save: On changes + periodic (5 min) + graceful shutdown
-- Recovery: Restore devices and polling state on startup
+- File: `bridge-state.json` in the folder `stateDir` of the config. Without `stateDir` nothing is saved.
+- Content: the USB adapters that were selected at run time, with a format `version`
+- Saved: on every change, in one step (a new file replaces the old one)
+- Start: a selection is used only when the port in the config is still the same. A damaged file is ignored with a warning.
 
 ### 5. Device Discovery & Auto-Detection
 

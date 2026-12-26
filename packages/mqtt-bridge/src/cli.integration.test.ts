@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { writeFile, mkdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -99,11 +100,11 @@ describe('CLI Integration Tests', () => {
       }
     })
 
-    test('should start with a config file that still has stateDir, with one warning', async () => {
+    test('should start with a config file with stateDir, and not touch it for a config without USB ports', async () => {
       const configPath = join(testDir, 'config.json')
       await writeFile(
         configPath,
-        JSON.stringify({ mqtt: { url: broker.url }, stateDir: '/var/lib/ya-modbus' })
+        JSON.stringify({ mqtt: { url: broker.url }, stateDir: join(testDir, 'state') })
       )
       const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
       const clientReadyPromise = waitForClientReady(broker)
@@ -114,10 +115,8 @@ describe('CLI Integration Tests', () => {
         await clientReadyPromise
 
         expect(broker.broker.connectedClients).toBe(1)
-        expect(warn.mock.calls).toEqual([
-          [expect.stringContaining(`stateDir is not an option any more`)],
-        ])
-        expect(warn.mock.calls[0]?.[0]).toContain(`Delete it from ${configPath}`)
+        expect(warn).not.toHaveBeenCalled()
+        expect(existsSync(join(testDir, 'state'))).toBe(false)
       } finally {
         triggerSignal('SIGTERM')
         await waitForAllClientsToDisconnect(broker, 2000)
