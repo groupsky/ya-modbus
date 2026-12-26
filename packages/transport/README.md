@@ -249,7 +249,8 @@ request timeouts in a row (each retry counts), the transport drops the connectio
 answer from any slave on the connection starts the count again.
 
 A USB adapter can get a new name when it is plugged in again (`/dev/ttyUSB0` becomes
-`/dev/ttyUSB1`), but the port is opened again with the same path. Use a stable path:
+`/dev/ttyUSB1`), but the port is opened again with the same path. Give the
+[USB identity of the adapter](#open-a-port-by-its-usb-identity), or use a stable path:
 
 - `/dev/serial/by-id/...` for adapters with a unique serial number.
 - `/dev/serial/by-path/...` for adapters without a serial number (many CH340 adapters). This name

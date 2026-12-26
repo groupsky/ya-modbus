@@ -172,6 +172,18 @@ describe('A serial port given by its USB identity', () => {
     expect(opened).toEqual(['/dev/ttyUSB0'])
   })
 
+  test('is looked up again by createTransport after a loss', async () => {
+    plugged(adapter('/dev/ttyUSB0', LEFT))
+    const transport = await createTransport(rtu({ usb: { ...usb, location: LEFT } }))
+
+    lose()
+    plugged(adapter('/dev/ttyUSB3', LEFT))
+    jest.advanceTimersByTime(1000)
+    await transport.readHoldingRegisters(0, 1)
+
+    expect(opened).toEqual(['/dev/ttyUSB0', '/dev/ttyUSB3'])
+  })
+
   test('works with createTransport, and names the adapter in the error of a request', async () => {
     plugged(adapter('/dev/ttyUSB0', LEFT))
     const transport = await createTransport(rtu({ usb }))

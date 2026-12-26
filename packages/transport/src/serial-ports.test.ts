@@ -159,22 +159,59 @@ describe('listSerialPorts', () => {
   })
 
   test.each([
-    // The tty device of a CDC ACM adapter is the USB interface itself
-    ['ttyACM0', 'pci-0000:00:14.0-usb-0:2:1.0'],
-    // As on a Raspberry Pi
-    ['ttyUSB1', 'platform-fd500000.pcie-pci-0000:01:00.0-usb-0:1.4:1.0-port0'],
-    ['ttyUSB1', 'another-form-of-name'],
-    ['ttyS0', 'pci-0000:00:16.3'],
-  ])('keeps the by-path link of %s with the name %s', async (tty, name) => {
-    const link: Tree = {
-      dirs: { [BY_PATH]: [name] },
-      links: { [`${BY_PATH}/${name}`]: `/dev/${tty}` },
+    { name: 'pci-0000:00:14.0-usb-0:1:1.0', device: 'pci0000:00/0000:00:14.0/usb3/3-1/3-1:1.0' },
+    {
+      name: 'platform-3f980000.usb-usb-0:1.2:1.0-port0',
+      device: 'platform/soc/3f980000.usb/usb1/1-1/1-1.2/1-1.2:1.0/ttyUSB0',
+    },
+    {
+      name: 'platform-fd500000.pcie-pci-0000:01:00.0-usb-0:1.4:1.0-port0',
+      device:
+        'platform/scb/fd500000.pcie/pci0000:00/0000:00:00.0/0000:01:00.0/usb1/1-1/1-1.4/1-1.4:1.0/ttyUSB0',
+    },
+    {
+      name: 'pci-0000:00:14.0-platform-xhci-hcd.1.auto-usbv2-0:1:1.0-port0',
+      device: 'pci0000:00/0000:00:14.0/xhci-hcd.1.auto/usb1/1-1/1-1:1.0/ttyUSB0',
+    },
+    // The second port of an adapter with several ports on one USB interface
+    {
+      name: 'platform-xhci-hcd.0-usb-0:1:1.0-port1',
+      device: 'platform/axi/xhci-hcd.0/usb1/1-1/1-1:1.0/ttyUSB0',
+      portNumber: '1',
+    },
+    { name: 'another-form-of-name', device: 'platform/axi/xhci-hcd.0/usb1/1-1/1-1:1.0/ttyUSB0' },
+    { name: 'usb-0:1:1.0-port0', device: 'platform/axi/xhci-hcd.0/usb1/1-1/1-1:1.0/ttyUSB0' },
+    { name: 'acme-1-usb-0:1:1.0', device: 'platform/axi/xhci-hcd.0/usb1/1-1/1-1:1.0' },
+    { name: 'pci-0000:00:16.3', device: 'pci0000:00/0000:00:16.3' },
+    {
+      name: 'platform-xhci-hcd.0-usb-0:1:1.0-port0',
+      device: 'platform/axi/xhci-hcd.1/usb3/3-1/3-1:1.0/ttyUSB0',
+      stale: true,
+    },
+    {
+      name: 'platform-xhci-hcd.0-usb-0:1:1.0-port1',
+      device: 'platform/axi/xhci-hcd.0/usb1/1-1/1-1:1.0/ttyUSB0',
+      portNumber: '0',
+      stale: true,
+    },
+  ])(
+    'compares the by-path link $name with the device $device',
+    async ({ name, device, portNumber, stale }) => {
+      const path = `/sys/devices/${device}`
+      const tree: Tree = {
+        dirs: { [SYS_TTY]: ['ttyUSB0'], [BY_PATH]: [name] },
+        links: {
+          [`${SYS_TTY}/ttyUSB0/device`]: path,
+          [`${BY_PATH}/${name}`]: '/dev/ttyUSB0',
+        },
+        files: portNumber === undefined ? {} : { [`${path}/port_number`]: `${portNumber}\n` },
+      }
+
+      const ports = await listSerialPorts({ list: noList, ...fakeFs(tree) })
+
+      expect(ports).toStrictEqual([{ path: '/dev/ttyUSB0', locations: stale ? [] : [name] }])
     }
-
-    const ports = await listSerialPorts({ list: noList, ...fakeFs(sysfs, link) })
-
-    expect(ports.find(({ path }) => path === `/dev/${tty}`)?.locations).toEqual([name])
-  })
+  )
 
   test.each([SYS_TTY, BY_PATH])('rejects when %s cannot be read', async (dir) => {
     const fs = fakeFs(sysfs, byPath)
