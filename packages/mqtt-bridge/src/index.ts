@@ -2,6 +2,7 @@ import { inspect } from 'node:util'
 
 import mqtt from 'mqtt'
 
+import { createDeviceAdapters } from './device-adapters.js'
 import { DeviceManager, type DeviceStatusUpdate } from './device-manager.js'
 import { createStatsTimer, DeviceStats } from './device-stats.js'
 import { parseWriteValues, WriteError } from './device-writes.js'
@@ -19,6 +20,8 @@ import type {
   DeviceConfig,
   DataInfo,
 } from './types.js'
+import { findWideUsbPorts, usbPortOf } from './usb-ports.js'
+import { validateDeviceConfig } from './utils/device-validation.js'
 
 interface InternalStatus {
   state: 'starting' | 'running' | 'stopping' | 'stopped' | 'error'
@@ -95,7 +98,7 @@ export function createBridge(
   // Publish function that will be called from polling
   const publishDeviceMessage = (
     deviceId: string,
-    topic: 'data' | 'status' | 'set/result' | 'stats',
+    topic: 'data' | 'status' | 'adapter' | 'set/result' | 'stats',
     fields: Record<string, unknown>
   ): void => {
     if (!bridgeRef) {
@@ -109,8 +112,10 @@ export function createBridge(
       ...fields,
     })
 
-    // Publish to device-specific topic. The status is retained, so a new subscriber gets it.
-    const options: PublishOptions = { qos: 0, ...(topic === 'status' && { retain: true }) }
+    // Publish to device-specific topic. The status and the adapter are retained, so a new
+    // subscriber gets them.
+    const retain = topic === 'status' || topic === 'adapter'
+    const options: PublishOptions = { qos: 0, ...(retain && { retain }) }
     void bridgeRef.publish(`${deviceId}/${topic}`, payload, options).catch((error: Error) => {
       logger.error(`Failed to publish ${topic} for device ${deviceId}:`, error)
     })
@@ -143,6 +148,26 @@ export function createBridge(
     })
   }
 
+  // A device without a USB port in its config has no adapter topic
+  const hasUsbPort = (deviceId: string): boolean => {
+    const connection = deviceManager.getDeviceConfig(deviceId)?.connection
+    return connection !== undefined && usbPortOf(connection) !== undefined
+  }
+  const deviceAdapters = createDeviceAdapters({
+    getAdapter: (deviceId) =>
+      hasUsbPort(deviceId) ? driverLoader.getAdapter(deviceId) : undefined,
+    publish: (deviceId, fields) => publishDeviceMessage(deviceId, 'adapter', fields),
+    logger,
+  })
+  const markWideUsbPorts = (devices: readonly DeviceConfig[]): void => {
+    const connections = devices
+      .filter(({ enabled }) => enabled !== false)
+      .map(({ connection }) => connection)
+    for (const port of findWideUsbPorts(connections)) driverLoader.markAmbiguous(port)
+  }
+  // Before the first device opens its port
+  markWideUsbPorts(config.devices ?? [])
+
   // Remembers the last published data of devices in publish mode on-change
   const publishFilter = new PublishFilter()
 
@@ -152,6 +177,8 @@ export function createBridge(
     data: Record<string, unknown>,
     info: DataInfo
   ): void => {
+    deviceAdapters.update(deviceId)
+
     // Read before the reset below. A device whose port could not be opened is in error state
     // without failed polls.
     const previous = deviceManager.getDevice(deviceId)
@@ -195,6 +222,8 @@ export function createBridge(
       if (logger === console) console.error(error)
       else logger.error(inspect(error))
     }
+
+    deviceAdapters.update(deviceId)
 
     // Same limit after which the polling scheduler switches to retryBackoff
     const maxRetries =
@@ -289,6 +318,7 @@ export function createBridge(
       } finally {
         pollingScheduler.clear()
         deviceStats.clear()
+        deviceAdapters.forget()
       }
 
       // Close all transports managed by the transport manager
@@ -378,7 +408,9 @@ export function createBridge(
           // So may a change of state, and the retained status would stay old
           // Not a device whose driver still loads: addDevice() publishes its first state
           for (const { deviceId, state } of deviceManager.listDevices()) {
-            if (state !== 'connecting') publishDeviceStatus(deviceId)
+            if (state === 'connecting') continue
+            publishDeviceStatus(deviceId)
+            deviceAdapters.update(deviceId, true)
           }
 
           // Start polling scheduler
@@ -594,6 +626,12 @@ export function createBridge(
         )
       }
 
+      const others = deviceManager
+        .listDevices()
+        .map(({ deviceId }) => deviceManager.getDeviceConfig(deviceId))
+        .filter((other) => other !== undefined)
+      validateDeviceConfig(deviceConfig)
+      markWideUsbPorts([...others, deviceConfig])
       await deviceManager.addDevice(deviceConfig)
 
       // Schedule device for polling if enabled
@@ -632,6 +670,8 @@ export function createBridge(
           publishDeviceStatus(deviceConfig.deviceId)
         }
 
+        deviceAdapters.update(deviceConfig.deviceId)
+
         const writeTopic = `${topicPrefix}/${deviceConfig.deviceId}/set`
         subscriptions.set(writeTopic, (message) => {
           void handleWriteMessage(deviceConfig.deviceId, message)
@@ -652,18 +692,23 @@ export function createBridge(
       // keeps mqtt.js from emitting it as an 'error' event.
       if (subscriptions.delete(writeTopic)) client?.unsubscribe(writeTopic, () => undefined)
 
+      const retainedTopics = hasUsbPort(deviceId) ? ['status', 'adapter'] : ['status']
+
       // Remove device (unloads driver)
       await deviceManager.removeDevice(deviceId)
       publishFilter.forget(deviceId)
-      // An empty retained message deletes the retained status of the device on the broker. Not
+      deviceAdapters.forget(deviceId)
+      // An empty retained message deletes the retained message of the device on the broker. Not
       // with bridge.publish(), which fails while the client is offline: mqtt.js keeps this
       // message and sends it at the connect.
-      client?.publish(
-        `${topicPrefix}/${deviceId}/status`,
-        '',
-        { qos: 0, retain: true },
-        () => undefined
-      )
+      for (const topic of retainedTopics) {
+        client?.publish(
+          `${topicPrefix}/${deviceId}/${topic}`,
+          '',
+          { qos: 0, retain: true },
+          () => undefined
+        )
+      }
     },
 
     getDevice(deviceId: string) {

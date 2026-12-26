@@ -507,6 +507,7 @@ For 10 devices @ 9600 baud:
 modbus/bridge/status            # online/offline, retained, with a last-will
 modbus/bridge/status/health     # Overall bridge health (future)
 modbus/{deviceId}/status        # Per-device state, retained
+modbus/{deviceId}/adapter       # USB adapter of the device or the candidates, retained
 modbus/{deviceId}/errors/*      # Per-device errors (future)
 ```
 

@@ -1,3 +1,5 @@
+import type { SerialPort } from '@ya-modbus/transport'
+
 /**
  * Takes the log messages of the bridge. `console` is one. A method gets the text, and for some
  * messages the error as the second argument.
@@ -154,7 +156,13 @@ export type DeviceConnection = RTUConnection | TCPConnection
  */
 export interface RTUConnection {
   type: 'rtu'
-  port: string
+  /**
+   * Path of the serial port, or the USB identity of the adapter:
+   * `{ usb: { vendorId, productId, serialNumber?, location? } }`. The bridge looks for the adapter
+   * each time it opens the port. When several adapters match, it opens none and publishes them on
+   * `{topicPrefix}/{deviceId}/adapter`.
+   */
+  port: SerialPort
   baudRate?: number
   slaveId: number
   parity?: 'none' | 'even' | 'odd'

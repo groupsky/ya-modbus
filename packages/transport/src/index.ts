@@ -21,13 +21,16 @@ export { LastRequest } from './last-request.js'
 export { getSerialNodeWarning } from './serial-node-warning.js'
 export {
   AmbiguousPortError,
+  describeSerialPort,
   PortNotFoundError,
+  type PortResolution,
   type SerialPort,
   type UsbSerialPort,
 } from './serial-port-resolver.js'
 export {
   listSerialPorts,
   matchSerialPorts,
+  normalizeSerialPortMatch,
   type SerialPortInfo,
   type SerialPortMatch,
 } from './serial-ports.js'

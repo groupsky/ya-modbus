@@ -276,7 +276,7 @@ The fields depend on `type`. A field that does not belong to the type is an erro
 **RTU connection:**
 
 - `type: "rtu"` (required)
-- `port` (required) - Serial port path, for example `/dev/ttyUSB0` (Linux) or `COM3` (Windows). Prefer a stable path, see [Unplugging a Serial Adapter](#unplugging-a-serial-adapter)
+- `port` (required) - Serial port path, for example `/dev/ttyUSB0` (Linux) or `COM3` (Windows). Prefer a stable path, see [Unplugging a Serial Adapter](#unplugging-a-serial-adapter). It can also be the USB identity of the adapter, `{ "usb": { "vendorId": "1a86", "productId": "7523" } }`, see [USB Identity of an Adapter](#usb-identity-of-an-adapter)
 - `baudRate` (optional) - Baud rate (e.g., 9600, 19200). Default: from the driver
 - `slaveId` (required) - Modbus slave ID (0-247)
 - `parity` (optional) - Parity: "none", "even", "odd". Default: from the driver
@@ -591,14 +591,15 @@ Error: Invalid configuration: mqtt.url: URL must start with mqtt://, mqtts://, w
 
 All topics start with `topicPrefix` (default: `modbus`).
 
-| Topic                                 | Direction                       | QoS              | Retained | Payload                                                            |
-| ------------------------------------- | ------------------------------- | ---------------- | -------- | ------------------------------------------------------------------ |
-| `{topicPrefix}/bridge/status`         | bridge publishes and subscribes | 0 (last-will: 1) | yes      | `online` or `offline`, see [Bridge Status](#bridge-status)         |
-| `{topicPrefix}/{deviceId}/data`       | bridge publishes                | 0                | no       | JSON, see [Data Messages](#data-messages)                          |
-| `{topicPrefix}/{deviceId}/status`     | bridge publishes                | 0                | yes      | JSON, see [Device States](#device-states)                          |
-| `{topicPrefix}/{deviceId}/stats`      | bridge publishes                | 0                | no       | JSON, only with `statsInterval`, see [Device Stats](#device-stats) |
-| `{topicPrefix}/{deviceId}/set`        | bridge subscribes               | 0 (subscription) | ignored  | JSON, see [Writing Data Points](#writing-data-points)              |
-| `{topicPrefix}/{deviceId}/set/result` | bridge publishes                | 0                | no       | JSON, see [Writing Data Points](#writing-data-points)              |
+| Topic                                 | Direction                       | QoS              | Retained | Payload                                                                                                 |
+| ------------------------------------- | ------------------------------- | ---------------- | -------- | ------------------------------------------------------------------------------------------------------- |
+| `{topicPrefix}/bridge/status`         | bridge publishes and subscribes | 0 (last-will: 1) | yes      | `online` or `offline`, see [Bridge Status](#bridge-status)                                              |
+| `{topicPrefix}/{deviceId}/data`       | bridge publishes                | 0                | no       | JSON, see [Data Messages](#data-messages)                                                               |
+| `{topicPrefix}/{deviceId}/status`     | bridge publishes                | 0                | yes      | JSON, see [Device States](#device-states)                                                               |
+| `{topicPrefix}/{deviceId}/adapter`    | bridge publishes                | 0                | yes      | JSON, only with a USB identity in `port`, see [USB Identity of an Adapter](#usb-identity-of-an-adapter) |
+| `{topicPrefix}/{deviceId}/stats`      | bridge publishes                | 0                | no       | JSON, only with `statsInterval`, see [Device Stats](#device-stats)                                      |
+| `{topicPrefix}/{deviceId}/set`        | bridge subscribes               | 0 (subscription) | ignored  | JSON, see [Writing Data Points](#writing-data-points)                                                   |
+| `{topicPrefix}/{deviceId}/set/result` | bridge publishes                | 0                | no       | JSON, see [Writing Data Points](#writing-data-points)                                                   |
 
 The bridge uses no other topics.
 
@@ -807,6 +808,75 @@ Linux can give the adapter a new name when it is plugged in again (`/dev/ttyUSB0
 `ls -l /dev/serial/by-id/ /dev/serial/by-path/` lists the names and the devices they point to.
 These names are links to the same `/dev/ttyUSB*` and `/dev/ttyACM*` devices, so the systemd unit
 file allows them.
+
+### USB Identity of an Adapter
+
+Instead of a path, `connection.port` can be the USB identity of the adapter. The bridge looks for
+the adapter each time it opens the port, and publishes what it found:
+
+```json
+{
+  "type": "rtu",
+  "port": {
+    "usb": {
+      "vendorId": "1a86",
+      "productId": "7523",
+      "location": "pci-0000:00:14.0-usb-0:1.3:1.0-port0"
+    }
+  },
+  "slaveId": 1
+}
+```
+
+- `vendorId`, `productId` (required) - USB IDs, 1 to 4 hex digits in quotes
+- `serialNumber` (optional) - USB serial number. Use it for adapters that have a unique one. Then the adapter can move to another USB port.
+- `location` (optional) - Name of the adapter in `/dev/serial/by-path/`, which is the physical USB port. Use it when there are several identical adapters without a serial number. Linux only.
+
+Without `serialNumber` and `location`, the bridge uses the only adapter with these IDs. The bridge never guesses between adapters:
+
+- When several adapters match, it opens none of them, publishes them as candidates, and waits. It also does not take the one that is left when the others are unplugged, until the bridge is restarted: after a USB problem the wrong adapter can come back first.
+- When another device in the config has the same IDs and also a `serialNumber` or `location` that this device leaves out, this device is ambiguous too, also when only one adapter is plugged in. Else it could open the adapter of the other device.
+- To solve it, add the `location` or the `serialNumber` of one of the candidates to the config and restart the bridge.
+
+A second identical adapter that you plug in later is not seen while the first one works. When the first one is then missing, the bridge finds the second one. So set `location` or `serialNumber` when you add an identical adapter.
+
+All devices on one bus must have the same `port`. A device with a path and a device with the USB identity of the same adapter cannot share it: the second one cannot open the port.
+
+The bridge publishes the adapter of each such device on `{topicPrefix}/{deviceId}/adapter` (QoS 0, retained): when the device is added, when it changes, and after every connect to the broker. A device with a path in `port`, or with a TCP connection, has no such topic.
+
+```json
+{
+  "deviceId": "meter1",
+  "timestamp": 1760000000000,
+  "state": "ambiguous",
+  "candidates": [
+    {
+      "path": "/dev/ttyUSB0",
+      "vendorId": "1a86",
+      "productId": "7523",
+      "locations": ["pci-0000:00:14.0-usb-0:1.3:1.0-port0"]
+    },
+    {
+      "path": "/dev/ttyUSB1",
+      "vendorId": "1a86",
+      "productId": "7523",
+      "locations": ["pci-0000:00:14.0-usb-0:1.4:1.0-port0"]
+    }
+  ]
+}
+```
+
+| `state`     | Meaning                                                              | Other fields                                                    |
+| ----------- | -------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `resolved`  | One adapter matches                                                  | `adapter`: the adapter                                          |
+| `ambiguous` | Several adapters match, or the one that matches can be the wrong one | `candidates`: the adapters that match                           |
+| `not-found` | No adapter matches                                                   | `candidates`: adapters with the same `vendorId` and `productId` |
+
+An adapter also has `serialNumber` and `manufacturer` when it reports them. The state is from the last time the bridge looked for the adapter. The bridge looks again only when it opens the port, so right after an unplug the state is still `resolved`. The device status (see [Device States](#device-states)) says if the device answers.
+
+`bridge.removeDevice()` deletes the retained message. When you change `port` in the config from a USB identity to a path, delete the old retained message on the broker yourself.
+
+In a container, the bridge sees all serial ports of the host in `/sys`, also the ones that are not passed in, and it has no locations unless `/dev/serial/by-path` is mounted into it.
 
 ## Programmatic Usage
 

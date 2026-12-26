@@ -1,3 +1,4 @@
+import type { SerialPort } from '@ya-modbus/transport'
 import { z } from 'zod'
 
 import { DRIVER_NAME_RULE, isValidDriverName } from '../driver-name.js'
@@ -82,11 +83,52 @@ const pollOrderSchema = z
   .enum(['arrival', 'fixed'], { message: "Poll order must be 'arrival' or 'fixed'" })
   .optional()
 
+const serialPathSchema = z.string(serialPortError).min(1, serialPortError)
+
+const usbIdSchema = (label: string): z.ZodString => {
+  const err = fieldError(label, '1 to 4 hex digits in quotes, for example "1a86"')
+  return z.string(err).regex(/^(?:0x)?[0-9a-f]{1,4}$/i, err)
+}
+const usbSerialNumberError = fieldError('USB serial number', 'a text that is not empty')
+const usbLocationError = fieldError(
+  'USB location',
+  'a name in /dev/serial/by-path, for example "pci-0000:00:14.0-usb-0:1.3:1.0-port0"'
+)
+
+const usbPortSchema = z.strictObject({
+  usb: z
+    .strictObject({
+      vendorId: usbIdSchema('USB vendor ID'),
+      productId: usbIdSchema('USB product ID'),
+      serialNumber: z.string(usbSerialNumberError).min(1, usbSerialNumberError).optional(),
+      location: z
+        .string(usbLocationError)
+        .regex(/^(?:\/dev\/serial\/by-path\/)?[^/]+$/, usbLocationError)
+        .optional(),
+    })
+    .transform(({ serialNumber, location, ...ids }) => ({
+      ...ids,
+      ...(serialNumber !== undefined ? { serialNumber } : {}),
+      ...(location !== undefined ? { location } : {}),
+    })),
+})
+
+// Not z.union(), which gives one general message instead of the messages of the fields
+const serialPortSchema = z.unknown().transform((port, ctx): SerialPort => {
+  const isObject = typeof port === 'object' && port !== null
+  const result = (isObject ? usbPortSchema : serialPathSchema).safeParse(port)
+  if (result.success) return result.data
+  for (const { message, path } of result.error.issues) {
+    ctx.addIssue({ code: 'custom', message, path })
+  }
+  return z.NEVER
+})
+
 // Serial settings that are not set come from the driver when the device is added
 const rtuConnectionSchema = z
   .strictObject({
     type: z.literal('rtu'),
-    port: z.string(serialPortError).min(1, serialPortError),
+    port: serialPortSchema,
     baudRate: z.number(baudRateError).positive(baudRateError).optional(),
     slaveId: slaveIdSchema,
     parity: z

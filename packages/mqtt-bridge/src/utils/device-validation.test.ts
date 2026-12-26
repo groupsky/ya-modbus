@@ -998,4 +998,50 @@ describe('validateDeviceConfig', () => {
       expect(() => validateDeviceConfig(config)).not.toThrow()
     })
   })
+
+  describe('serial port', () => {
+    const device = (port: unknown): object => ({
+      deviceId: 'meter',
+      driver: 'ya-modbus-driver-test',
+      connection: { type: 'rtu', port, baudRate: 9600, slaveId: 1 },
+    })
+    const usb = { vendorId: '1a86', productId: '7523' }
+    const at = 'Invalid device configuration: connection.port'
+
+    it.each([
+      '/dev/ttyUSB0',
+      { usb },
+      { usb: { vendorId: '0x1A86', productId: '403', serialNumber: 'A1' } },
+      { usb: { ...usb, location: 'pci-0000:00:14.0-usb-0:1.3:1.0-port0' } },
+      { usb: { ...usb, location: '/dev/serial/by-path/pci-0000:00:14.0-usb-0:1.3:1.0-port0' } },
+    ])('should accept %j', (port) => {
+      expect(() => validateDeviceConfig(device(port))).not.toThrow()
+    })
+
+    it.each([
+      [undefined, `${at}: Serial port is required`],
+      ['', `${at}: Serial port must be a device path, for example /dev/ttyUSB0`],
+      [3, `${at}: Serial port must be a device path, for example /dev/ttyUSB0`],
+      [null, `${at}: Serial port must be a device path, for example /dev/ttyUSB0`],
+      [{ usb: { productId: '7523' } }, `${at}.usb.vendorId: USB vendor ID is required`],
+      [
+        { usb: { ...usb, productId: 7523 } },
+        `${at}.usb.productId: USB product ID must be 1 to 4 hex digits in quotes, for example "1a86"`,
+      ],
+      [
+        { usb: { ...usb, serialNumber: '' } },
+        `${at}.usb.serialNumber: USB serial number must be a text that is not empty`,
+      ],
+      [
+        { usb: { ...usb, location: '/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0' } },
+        `${at}.usb.location: USB location must be a name in /dev/serial/by-path, for example "pci-0000:00:14.0-usb-0:1.3:1.0-port0"`,
+      ],
+    ])('should reject %j with one message', (port, message) => {
+      expect(() => validateDeviceConfig(device(port))).toThrow(new Error(message))
+    })
+
+    it('should reject an unknown field, such as a location outside usb', () => {
+      expect(() => validateDeviceConfig(device({ usb, location: 'x' }))).toThrow('location')
+    })
+  })
 })

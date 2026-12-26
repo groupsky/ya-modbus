@@ -8,7 +8,13 @@ import type { RTUConfig, TCPConfig, TransportConfig } from './factory.js'
 import { LastRequest } from './last-request.js'
 import { normalizeModbusError, type ModbusError } from './normalize-error.js'
 import { formatSerialSettings, withRequestContext } from './request-context.js'
-import { createPortResolver, describeSerialPort, serialPortKey } from './serial-port-resolver.js'
+import {
+  createPortResolver,
+  describeSerialPort,
+  serialPortKey,
+  type PortResolution,
+  type UsbSerialPort,
+} from './serial-port-resolver.js'
 import { SlaveTransport } from './slave-transport.js'
 
 /**
@@ -99,6 +105,8 @@ export class TransportManager {
   private readonly closing = new Set<Promise<void>>()
   // USB identities that matched several adapters. They stay ambiguous for the life of the manager.
   private readonly ambiguousPorts = new Set<string>()
+  // Result of the last search for each USB identity
+  private readonly portResolutions = new Map<string, PortResolution>()
 
   constructor(private readonly options: TransportManagerOptions = {}) {}
 
@@ -217,6 +225,28 @@ export class TransportManager {
   }
 
   /**
+   * Get the result of the last search for a USB adapter. The adapter is searched at each open, so
+   * the result can be old while the connection works, or while a lost port is not opened yet.
+   *
+   * @param config - Configuration of a transport
+   * @returns The adapter or the candidates. Undefined for a device path or a TCP connection, and
+   *   before the first search
+   */
+  getPortResolution(config: TransportConfig): PortResolution | undefined {
+    return this.isRTUConfig(config) && typeof config.port === 'object'
+      ? this.portResolutions.get(serialPortKey(config.port))
+      : undefined
+  }
+
+  /**
+   * Treat a USB identity as ambiguous from now on, also when one adapter matches. For a program
+   * that knows of another adapter with the same values, for example of another device.
+   */
+  markAmbiguous(port: UsbSerialPort): void {
+    this.ambiguousPorts.add(serialPortKey(port))
+  }
+
+  /**
    * Get statistics about managed connections
    *
    * @returns Transport statistics
@@ -307,7 +337,12 @@ export class TransportManager {
    * It finds a USB adapter again each time.
    */
   private rtuOpener(config: RTUConfig): OpenClient {
-    const findPort = createPortResolver(config.port, this.ambiguousPorts)
+    const findPort = createPortResolver(config.port, {
+      ambiguous: this.ambiguousPorts,
+      onResolution: (resolution) => {
+        this.portResolutions.set(serialPortKey(config.port), resolution)
+      },
+    })
     return async () => this.createRTUClient(await findPort(), config)
   }
 

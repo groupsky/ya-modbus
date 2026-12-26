@@ -9,11 +9,14 @@ import {
 } from '@ya-modbus/driver-loader'
 import type { DeviceDriver, Transport } from '@ya-modbus/driver-types'
 import {
+  describeSerialPort,
   TransportManager,
   type ModbusError,
+  type PortResolution,
   type RetryLogger,
   type RTUConfig,
   type TransportConfig,
+  type UsbSerialPort,
 } from '@ya-modbus/transport'
 
 import { DRIVER_NAME_RULE, getDriverPackageCandidates } from './driver-name.js'
@@ -260,7 +263,7 @@ export class DriverLoader {
         logger: retryLogger(this.logger, device, connection.slaveId),
       }
       this.logger.info(
-        `Device ${device} uses ${connection.port}: baud rate ${config.baudRate}, ` +
+        `Device ${device} uses ${describeSerialPort(connection.port)}: baud rate ${config.baudRate}, ` +
           `data bits ${config.dataBits}, parity ${config.parity}, stop bits ${config.stopBits}, ` +
           `inter-device delay ${config.interDeviceDelay} ms`
       )
@@ -370,6 +373,23 @@ export class DriverLoader {
   getConnectionError(deviceId: string): ModbusError | undefined {
     const config = this.deviceTransportConfigs.get(deviceId)
     return config && this.transportManager.getConnectionError(config)
+  }
+
+  /**
+   * Get the result of the last search for the USB adapter of a device
+   *
+   * @param deviceId - Device identifier
+   * @returns The adapter or the candidates, or undefined for a device whose `port` is not a USB
+   *   identity, or that is not loaded
+   */
+  getAdapter(deviceId: string): PortResolution | undefined {
+    const config = this.deviceTransportConfigs.get(deviceId)
+    return config && this.transportManager.getPortResolution(config)
+  }
+
+  /** Never open this USB identity because only one adapter matches (see findWideUsbPorts) */
+  markAmbiguous(port: UsbSerialPort): void {
+    this.transportManager.markAmbiguous(port)
   }
 
   /**

@@ -93,6 +93,10 @@ describe('A serial port given by its USB identity', () => {
     await transport.readHoldingRegisters(0, 1)
 
     expect(opened).toEqual(['/dev/ttyUSB1', '/dev/ttyUSB0'])
+    expect(manager.getPortResolution(rtu({ usb: { ...usb, location: RIGHT } }))).toEqual({
+      state: 'resolved',
+      adapter: adapter('/dev/ttyUSB0', RIGHT),
+    })
   })
 
   test('opens no port when several adapters match, also when one of them is unplugged later', async () => {
@@ -113,7 +117,7 @@ describe('A serial port given by its USB identity', () => {
     plugged(adapter('/dev/ttyUSB1', RIGHT))
     jest.advanceTimersByTime(1000)
     await expect(transport.readHoldingRegisters(0, 1)).rejects.toThrow(
-      `Only /dev/ttyUSB1 (location ${RIGHT}) matches now, but several serial ports matched before`
+      `Only /dev/ttyUSB1 (location ${RIGHT}) matches now, but it can be the wrong one: other adapters match too`
     )
     expect(opened).toEqual([])
   })
@@ -133,6 +137,21 @@ describe('A serial port given by its USB identity', () => {
     expect(opened).toEqual(['/dev/ttyUSB1'])
   })
 
+  test('is not opened after markAmbiguous, also when one adapter matches', async () => {
+    const config = rtu({ usb })
+    expect(manager.getPortResolution(config)).toBeUndefined()
+    manager.markAmbiguous({ usb: { ...usb, vendorId: '0x1A86' } })
+    plugged(adapter('/dev/ttyUSB0', LEFT))
+
+    await manager.getTransport(config)
+
+    expect(opened).toEqual([])
+    expect(manager.getPortResolution(config)).toEqual({
+      state: 'ambiguous',
+      candidates: [adapter('/dev/ttyUSB0', LEFT)],
+    })
+  })
+
   test('is opened when the missing adapter is plugged in', async () => {
     const other = adapter('/dev/ttyUSB0', LEFT, 'B2')
     plugged(other, { path: '/dev/ttyS0', locations: [] })
@@ -145,6 +164,7 @@ describe('A serial port given by its USB identity', () => {
         `Ports with the same USB IDs: /dev/ttyUSB0 (serial number B2, location ${LEFT})`
     )
     expect(error?.cause).toMatchObject({ name: 'PortNotFoundError', candidates: [other] })
+    expect(manager.getPortResolution(config)).toEqual({ state: 'not-found', candidates: [other] })
 
     plugged(other, adapter('/dev/ttyUSB1', RIGHT, 'A1'))
     jest.advanceTimersByTime(1000)
@@ -234,6 +254,7 @@ describe('A serial port given by its USB identity', () => {
   test('does not list the ports for a device path', async () => {
     await manager.getTransport(rtu('/dev/ttyUSB7'))
     await createTransport(rtu('/dev/ttyUSB8'))
+    expect(manager.getPortResolution(rtu('/dev/ttyUSB7'))).toBeUndefined()
 
     expect(opened).toEqual(['/dev/ttyUSB7', '/dev/ttyUSB8'])
     expect(listSerialPorts).not.toHaveBeenCalled()

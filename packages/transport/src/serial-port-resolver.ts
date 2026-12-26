@@ -79,6 +79,25 @@ const describeCandidate = ({ path, serialNumber, locations }: SerialPortInfo): s
   return details.length ? `${path} (${details.join(', ')})` : path
 }
 
+/** Result of the last search for a USB adapter */
+export type PortResolution =
+  | { state: 'resolved'; adapter: SerialPortInfo }
+  /** Several adapters match, or the one that matches can be the wrong one */
+  | { state: 'ambiguous'; candidates: readonly SerialPortInfo[] }
+  /** No adapter matches. The candidates have the same vendor and product ID. */
+  | { state: 'not-found'; candidates: readonly SerialPortInfo[] }
+
+interface PortResolverOptions {
+  /**
+   * Keys (see serialPortKey) of the ports that are never opened because one adapter matches. The
+   * resolver adds its port when several adapters match. Give the same set to all resolvers of one
+   * program, so that a new resolver does not forget it.
+   */
+  ambiguous?: Set<string>
+  /** Called with the result of each search for a USB adapter */
+  onResolution?: (resolution: PortResolution) => void
+}
+
 /**
  * Make a function that finds the device path of a port. Call it before each open: the path of a
  * USB adapter changes when it is plugged in again.
@@ -88,14 +107,12 @@ const describeCandidate = ({ path, serialNumber, locations }: SerialPortInfo): s
  * left later: after a USB problem the wrong adapter can come back first.
  *
  * @param port - Device path or USB identity
- * @param ambiguous - Keys of the ports that matched several adapters. Give the same set to all
- *   resolvers that open the ports of one program, so that a new resolver does not forget it.
  * @returns Function that rejects with an AmbiguousPortError or a PortNotFoundError
  * @throws Error if the vendor or product ID is not a USB ID
  */
 export function createPortResolver(
   port: SerialPort,
-  ambiguous = new Set<string>()
+  { ambiguous = new Set<string>(), onResolution }: PortResolverOptions = {}
 ): () => Promise<string> {
   if (typeof port === 'string') return () => Promise.resolve(port)
 
@@ -103,36 +120,39 @@ export function createPortResolver(
   const unset = match.serialNumber === undefined ? 'serialNumber or location' : 'location'
   const hint = `. Set ${unset} to select one`
   const key = serialPortKey(port)
+  const names = (candidates: SerialPortInfo[]): string =>
+    candidates.map(describeCandidate).join(', ')
 
   return async () => {
     const ports = await listSerialPorts()
     const matches = matchSerialPorts(ports, match)
-    const names = (candidates: SerialPortInfo[]): string =>
-      candidates.map(describeCandidate).join(', ')
+    const [adapter] = matches
 
-    if (matches.length > 1) {
-      ambiguous.add(key)
-      throw new AmbiguousPortError(
-        `${matches.length} serial ports match: ${names(matches)}${hint}`,
-        matches
-      )
-    }
-    const [found] = matches
-    if (!found) {
+    if (!adapter) {
       const { vendorId, productId } = match
       const candidates = matchSerialPorts(ports, { vendorId, productId })
+      onResolution?.({ state: 'not-found', candidates })
       throw new PortNotFoundError(
         'No serial port matches' +
           (candidates.length ? `. Ports with the same USB IDs: ${names(candidates)}` : ''),
         candidates
       )
     }
+
+    const several = matches.length > 1
+    if (several) ambiguous.add(key)
     if (ambiguous.has(key)) {
+      onResolution?.({ state: 'ambiguous', candidates: matches })
       throw new AmbiguousPortError(
-        `Only ${names(matches)} matches now, but several serial ports matched before${hint}`,
+        (several
+          ? `${matches.length} serial ports match: ${names(matches)}`
+          : `Only ${names(matches)} matches now, but it can be the wrong one: other adapters match too`) +
+          hint,
         matches
       )
     }
-    return found.path
+
+    onResolution?.({ state: 'resolved', adapter })
+    return adapter.path
   }
 }
