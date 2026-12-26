@@ -5,8 +5,8 @@
  * also refuse requests with any exception code, or leave them without an answer.
  */
 
-import { rmSync } from 'node:fs'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { existsSync, rmSync } from 'node:fs'
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import { connect, createServer, type AddressInfo, type Server, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -381,6 +381,35 @@ describe('scan of an emulated device', () => {
       expect(consoleError).toHaveBeenCalledWith(
         expect.stringContaining('left out: holding registers 2. The emulator answers 0 for them')
       )
+    })
+
+    it('writes the file before it prints the table', async () => {
+      const file = join(directory, 'device.yaml')
+      let existedBefore: boolean | undefined
+      log.mockImplementation((text?: string) => {
+        if (text?.includes('Address')) existedBefore = existsSync(file)
+      })
+
+      await profile(`--type coil --end 1 --emulator-config ${file}`)
+
+      expect(existedBefore).toBe(true)
+    })
+
+    // A program that reads both files from named pipes opens the one with the result first
+    it('writes the --output file before the config file', async () => {
+      const [output, file] = ['scan.json', 'device.json'].map((name) => join(directory, name)) as [
+        string,
+        string,
+      ]
+
+      await profile(`--type coil --end 1 --output ${output} --emulator-config ${file}`)
+
+      const [first, second] = [await stat(output), await stat(file)]
+      expect(first.mtimeMs).toBeLessThanOrEqual(second.mtimeMs)
+      expect(consoleError.mock.calls.map(([text]) => String(text).split(' to ')[1])).toEqual([
+        output,
+        file,
+      ])
     })
 
     it('writes no connection details of the device, and warns about sharing', async () => {
