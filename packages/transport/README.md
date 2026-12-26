@@ -249,7 +249,8 @@ request timeouts in a row (each retry counts), the transport drops the connectio
 answer from any slave on the connection starts the count again.
 
 A USB adapter can get a new name when it is plugged in again (`/dev/ttyUSB0` becomes
-`/dev/ttyUSB1`), but the port is opened again with the same path. Use a stable path:
+`/dev/ttyUSB1`), but the port is opened again with the same path. Give the
+[USB identity of the adapter](#open-a-port-by-its-usb-identity), or use a stable path:
 
 - `/dev/serial/by-id/...` for adapters with a unique serial number.
 - `/dev/serial/by-path/...` for adapters without a serial number (many CH340 adapters). This name
@@ -338,6 +339,46 @@ if (matches.length === 1) {
   // matches[0].path is the port to open
 }
 ```
+
+### Open a port by its USB identity
+
+The `port` of an RTU config can be the USB identity of an adapter, with the same fields as `match`
+above. This works with `createTransport()`, `createRTUTransport()` and `TransportManager`:
+
+```typescript
+const transport = await createTransport({
+  port: {
+    usb: {
+      vendorId: '1a86',
+      productId: '7523',
+      location: 'pci-0000:00:1a.0-usb-0:1.3:1.0-port0',
+    },
+  },
+  baudRate: 9600,
+  dataBits: 8,
+  parity: 'none',
+  stopBits: 1,
+  slaveId: 1,
+})
+```
+
+- The adapter is looked up each time the port is opened, also after a loss. So it is found again
+  when it gets a new path.
+- When several adapters match, none is opened and the error is an `AmbiguousPortError`. Its
+  `candidates` are the ports that match. Set `serialNumber` or `location` to select one.
+- After an ambiguous match, the one adapter that is left when the others are unplugged is not
+  opened either. It can be the wrong one: after a USB problem the adapters do not come back at the
+  same time. A `TransportManager` remembers this for its whole life. A new call of
+  `createTransport()` or `createRTUTransport()` does not know about the calls before it.
+- When no adapter matches, the error is a `PortNotFoundError`. Its `candidates` are the ports with
+  the same vendor and product ID.
+- When the connection is lost, or starts lost with `startLost`, these errors are the `cause` of
+  the `ConnectionLostError`.
+- Without `serialNumber` and `location`, any adapter with these IDs is used. Do this only when
+  there is one such adapter. A second one that is plugged in later is found instead when the
+  first one is missing.
+- In a `TransportManager`, devices on one bus must have the same `port`. A USB identity and a
+  device path of the same adapter are two connections, and the second one cannot open the port.
 
 ## License
 

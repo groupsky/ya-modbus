@@ -3,11 +3,12 @@ import { Mutex } from 'async-mutex'
 import ModbusRTU from 'modbus-serial'
 
 import { connectRTU, connectTCP, DEFAULT_TIMEOUT_MS } from './client-config.js'
-import { ModbusConnection } from './connection.js'
+import { ModbusConnection, type OpenClient } from './connection.js'
 import type { RTUConfig, TCPConfig, TransportConfig } from './factory.js'
 import { LastRequest } from './last-request.js'
 import { normalizeModbusError, type ModbusError } from './normalize-error.js'
 import { formatSerialSettings, withRequestContext } from './request-context.js'
+import { createPortResolver, describeSerialPort, serialPortKey } from './serial-port-resolver.js'
 import { SlaveTransport } from './slave-transport.js'
 
 /**
@@ -69,6 +70,8 @@ export interface TransportStats {
  * - A lost connection (USB adapter unplugged, TCP connection closed) drops the client.
  *   The first request after a backoff opens a new client for all devices on the
  *   connection (see ModbusConnection)
+ * - A port given by its USB identity is looked up at every open. Devices with the same
+ *   identity share a connection. It is not compared with a device path of the same adapter
  * - With the `startLost` option, a port that cannot be opened (USB adapter missing at
  *   start) gives a lost connection instead of an error
  * - A connection stays open while a transport on it is not released. releaseTransport()
@@ -94,6 +97,8 @@ export class TransportManager {
   private readonly opening = new Map<string, Promise<ConnectionEntry>>()
   // Connections that close because their last transport was released
   private readonly closing = new Set<Promise<void>>()
+  // USB identities that matched several adapters. They stay ambiguous for the life of the manager.
+  private readonly ambiguousPorts = new Set<string>()
 
   constructor(private readonly options: TransportManagerOptions = {}) {}
 
@@ -177,7 +182,7 @@ export class TransportManager {
     if (this.closing.size > 0) await Promise.all(this.closing)
 
     const isRTU = this.isRTUConfig(config)
-    const open = isRTU ? () => this.createRTUClient(config) : () => this.createTCPClient(config)
+    const open = isRTU ? this.rtuOpener(config) : () => this.createTCPClient(config)
     const target = this.getTarget(config)
 
     let connection: ModbusConnection
@@ -278,7 +283,7 @@ export class TransportManager {
    */
   private getPhysicalConnectionKey(config: TransportConfig): string {
     if (this.isRTUConfig(config)) {
-      return `rtu:${config.port}:${config.baudRate}:${config.dataBits}:${config.parity}:${config.stopBits}`
+      return `rtu:${serialPortKey(config.port)}:${config.baudRate}:${config.dataBits}:${config.parity}:${config.stopBits}`
     }
 
     // TCP config - safe to access host/port because isRTUConfig returned false
@@ -289,23 +294,35 @@ export class TransportManager {
    * Describe a physical connection for error messages
    *
    * @param config - Transport configuration
-   * @returns Serial port path for RTU, host:port for TCP
+   * @returns Serial port path or USB identity for RTU, host:port for TCP
    */
   private getTarget(config: TransportConfig): string {
-    return this.isRTUConfig(config) ? config.port : `${config.host}:${config.port ?? 502}`
+    return this.isRTUConfig(config)
+      ? describeSerialPort(config.port)
+      : `${config.host}:${config.port ?? 502}`
+  }
+
+  /**
+   * Make the function that opens the port of a connection for the first time and after each loss.
+   * It finds a USB adapter again each time.
+   */
+  private rtuOpener(config: RTUConfig): OpenClient {
+    const findPort = createPortResolver(config.port, this.ambiguousPorts)
+    return async () => this.createRTUClient(await findPort(), config)
   }
 
   /**
    * Create and configure an RTU modbus-serial client.
    * Does NOT set slave ID - that's handled by SlaveTransport.
    *
+   * @param path - Device path of the port
    * @param config - RTU configuration
    * @returns Connected ModbusRTU client
    */
-  private async createRTUClient(config: RTUConfig): Promise<ModbusRTU> {
+  private async createRTUClient(path: string, config: RTUConfig): Promise<ModbusRTU> {
     const client = new ModbusRTU()
 
-    await connectRTU(client, config.port, {
+    await connectRTU(client, path, {
       baudRate: config.baudRate,
       dataBits: config.dataBits,
       parity: config.parity,
@@ -341,6 +358,10 @@ export class TransportManager {
    * @returns True if RTU config
    */
   private isRTUConfig(config: TransportConfig): config is RTUConfig {
-    return 'port' in config && typeof config.port === 'string' && !('host' in config)
+    return (
+      'port' in config &&
+      (typeof config.port === 'string' || typeof config.port === 'object') &&
+      !('host' in config)
+    )
   }
 }

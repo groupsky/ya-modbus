@@ -6,13 +6,19 @@ import { ModbusConnection } from './connection.js'
 import { createModbusTransport } from './create-modbus-transport.js'
 import { formatSerialSettings, withRequestContext } from './request-context.js'
 import type { RetryLogger } from './retry.js'
+import { createPortResolver, describeSerialPort, type SerialPort } from './serial-port-resolver.js'
 
 /**
  * RTU transport configuration
  */
 export interface RTUConfig {
-  /** Serial port path (e.g., /dev/ttyUSB0, COM1) */
-  port: string
+  /**
+   * Serial port path (e.g., /dev/ttyUSB0, COM1), or the USB identity of a serial adapter:
+   * `{ usb: { vendorId, productId, serialNumber?, location? } }`. The adapter is looked up each
+   * time the port is opened, so it is found again under a new path. When several adapters match,
+   * none is opened (AmbiguousPortError).
+   */
+  port: SerialPort
   /** Baud rate */
   baudRate: BaudRate
   /** Data bits */
@@ -55,12 +61,16 @@ export interface RTUConfig {
  *
  * @param config - RTU configuration
  * @returns Transport implementation for RTU
+ * @throws AmbiguousPortError or PortNotFoundError when the USB identity in `port` does not match
+ *   exactly one adapter
  */
 export async function createRTUTransport(config: RTUConfig): Promise<Transport> {
+  const target = describeSerialPort(config.port)
+  const findPort = createPortResolver(config.port)
   const open = async (): Promise<ModbusRTU> => {
     const client = new ModbusRTU()
 
-    await connectRTU(client, config.port, {
+    await connectRTU(client, await findPort(), {
       baudRate: config.baudRate,
       dataBits: config.dataBits,
       parity: config.parity,
@@ -71,7 +81,7 @@ export async function createRTUTransport(config: RTUConfig): Promise<Transport> 
     return client
   }
 
-  const connection = new ModbusConnection(await open(), config.port, open)
+  const connection = new ModbusConnection(await open(), target, open)
   return withRequestContext(
     createModbusTransport(
       connection,
@@ -81,6 +91,6 @@ export async function createRTUTransport(config: RTUConfig): Promise<Transport> 
       config.timeout ?? DEFAULT_TIMEOUT_MS,
       config.onLateReplyWait
     ),
-    `${config.port} ${formatSerialSettings(config)}, slave ${config.slaveId}`
+    `${target} ${formatSerialSettings(config)}, slave ${config.slaveId}`
   )
 }

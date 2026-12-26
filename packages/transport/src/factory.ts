@@ -32,8 +32,8 @@ function isTCPConfig(config: TransportConfig): config is TCPConfig {
  */
 export async function createTransport(config: TransportConfig): Promise<Transport> {
   if (isTCPConfig(config)) {
-    // A string `port` is a serial path, which cannot be combined with a TCP host
-    if (typeof config.port === 'string') {
+    // A string or object `port` is a serial port, which cannot be combined with a TCP host
+    if (typeof config.port === 'string' || typeof config.port === 'object') {
       throw new Error('Cannot specify both port (RTU) and host (TCP)')
     }
 
