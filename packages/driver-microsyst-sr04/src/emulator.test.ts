@@ -1,6 +1,7 @@
 /**
  * The driver against an emulated SR04 over a real TCP connection: every data point is read, and
- * the clock is written and read back.
+ * the clock is written and read back. The emulated controller refuses every address that is not in
+ * its list.
  */
 
 import { createServer, type AddressInfo } from 'node:net'
@@ -49,12 +50,32 @@ function controller(): { holding: Record<number, number>; coils: Record<number, 
   holding[127] = 1
   // Sensor error (high byte is not used), ADC2, ADC3, T1-T8
   place(557, [0xff00, word(-12), 345, 523, 547, 2070, 2070, 2070, 2070, 2070, word(-15)])
+  // Not in the manual, like 1, 3 and 5 above. The driver reads them as part of a block (see issue
+  // #1013).
+  for (const address of [7, 8, 9, 10, 11, 37, 44, 46, 47]) holding[address] = 0
   // Clock: Tue 2026-10-20 14:28:59, low byte of 1027 = 0x5a
   place(1024, [0x5928, 0x1403, 0x2010, 0x265a])
+
+  const coils: Record<number, boolean> = {}
+  const placeOff = (first: number, last: number): void => {
+    for (let address = first; address <= last; address++) coils[address] = false
+  }
+  // Coils of the manual
+  placeOff(296, 303)
+  placeOff(352, 353)
+  placeOff(1000, 1003)
+  placeOff(2865, 2865)
+  placeOff(2896, 2903)
+  // Not in the manual, read as part of a block like the holding registers above
+  placeOff(304, 351)
+  placeOff(354, 359)
+  placeOff(2864, 2864)
+  placeOff(2866, 2895)
 
   return {
     holding,
     coils: {
+      ...coils,
       296: true, // boiler low
       302: true, // sensor type
       353: true, // summer / winter
@@ -74,7 +95,7 @@ describe('driver with an emulated SR04', () => {
   beforeEach(async () => {
     const port = await getFreePort()
     emulator = new ModbusEmulator({ transport: 'tcp', host: HOST, port })
-    emulator.addDevice({ slaveId: 1, registers: controller() })
+    emulator.addDevice({ slaveId: 1, refuseUnknownAddresses: true, registers: controller() })
     await emulator.start()
 
     const transport = await createTCPTransport({ host: HOST, port, slaveId: 1, timeout: 2000 })

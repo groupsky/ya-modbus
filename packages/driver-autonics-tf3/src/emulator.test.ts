@@ -1,6 +1,7 @@
 /**
  * The driver against an emulated TF3 over a real TCP connection: every data point is read, and
- * the target temperature is written and read back.
+ * the target temperature is written and read back. The emulated controller refuses every address
+ * that is not in its list.
  */
 
 import { createServer, type AddressInfo } from 'node:net'
@@ -50,6 +51,8 @@ function controllerRegisters(): {
   place(input, 0x03e8, [215, 450, 0, 0, 0, 0, 0, 5, word(-35), 220, 0, 212, 1])
   // Device information: product number (two registers), hardware, software, model
   place(input, 0x0064, [0x0001, 0x0002, 3, 4, ...text('TF33-A', 10)])
+  // Set point, the register that a write of the target temperature goes to
+  holding[0x0000] = 450
   // Input and display setup
   place(holding, 0x0064, [3, 1, 1, 7, 0, word(-5), 10, 0, 25, 1, 2, 1])
   // Control and compressor setup
@@ -94,7 +97,11 @@ describe('driver with an emulated TF3', () => {
     const port = await getFreePort()
     emulator = new ModbusEmulator({ transport: 'tcp', host: HOST, port })
     const { holding, input, coils } = controllerRegisters()
-    emulator.addDevice({ slaveId: 1, registers: { holding, input, coils } })
+    emulator.addDevice({
+      slaveId: 1,
+      refuseUnknownAddresses: true,
+      registers: { holding, input, coils },
+    })
     await emulator.start()
 
     const transport = await createTCPTransport({ host: HOST, port, slaveId: 1, timeout: 2000 })

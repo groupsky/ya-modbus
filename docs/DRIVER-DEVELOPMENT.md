@@ -259,6 +259,8 @@ describe('MyDevice', () => {
 })
 ```
 
+Set `refuseUnknownAddresses: true` on the emulated device, and give it only the registers of the maker's document. The test then fails when the driver reads or writes an address that the device does not have. See: [Refuse Unknown Addresses](../packages/emulator/README.md#refuse-unknown-addresses).
+
 ### Test with Real Device
 
 ```bash

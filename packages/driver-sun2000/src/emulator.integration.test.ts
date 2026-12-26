@@ -1,7 +1,8 @@
 /**
  * The driver reads every data point from an emulated inverter over Modbus TCP.
  *
- * Uses the real TCP transport and modbus-serial, against the emulator.
+ * Uses the real TCP transport and modbus-serial, against the emulator. The emulated inverter refuses
+ * every address that is not in its list.
  */
 
 import { createServer, type AddressInfo } from 'node:net'
@@ -73,6 +74,7 @@ describe('SUN2000 driver against the emulator', () => {
     emulator = new ModbusEmulator({ transport: 'tcp', host: HOST, port })
     emulator.addDevice({
       slaveId: DEFAULT_CONFIG.defaultAddress,
+      refuseUnknownAddresses: true,
       registers: { holding: REGISTERS },
     })
     await emulator.start()
