@@ -46,8 +46,10 @@ export interface TransportManagerOptions {
   startLost?: boolean
 
   /**
-   * Called with an error that is thrown while a connection is closed. closeAll() and
-   * releaseTransport() do not reject. An error that the callback itself throws is ignored.
+   * Called with the error of a port that did not close: when its connection is closed, and also
+   * when it is lost or opens again at that moment. closeAll() and releaseTransport() do not
+   * reject. A port that is closed already is no error. An error that the callback itself throws is
+   * ignored.
    *
    * Default: writes the error to `console.error`.
    */
@@ -175,7 +177,7 @@ export class TransportManager {
       if (entry.transports.size > 0) return
 
       this.connections.delete(key)
-      const closed = this.closeConnection(entry)
+      const closed = entry.connection.close()
       this.closing.add(closed)
       await closed
       this.closing.delete(closed)
@@ -200,10 +202,15 @@ export class TransportManager {
 
     let connection: ModbusConnection
     try {
-      connection = new ModbusConnection(await open(), target, open)
+      connection = new ModbusConnection(await open(), target, open, this.onCloseError)
     } catch (error) {
       if (!this.options.startLost) throw error
-      connection = new ModbusConnection(normalizeModbusError(error), target, open)
+      connection = new ModbusConnection(
+        normalizeModbusError(error),
+        target,
+        open,
+        this.onCloseError
+      )
     }
 
     const entry = {
@@ -316,29 +323,20 @@ export class TransportManager {
     this.connections.clear()
 
     // Also wait for connections that close because their last transport was released
-    await Promise.all([...entries.map((entry) => this.closeConnection(entry)), ...this.closing])
+    await Promise.all([...entries.map((entry) => entry.connection.close()), ...this.closing])
   }
 
-  /**
-   * Close a connection that is no longer in the pool. Errors go to the
-   * `onCloseError` option, so that the other connections close too.
-   *
-   * @param entry - Pool entry of the connection
-   */
-  private async closeConnection(entry: ConnectionEntry): Promise<void> {
+  /** Give the error of a port that did not close to the `onCloseError` option. Never throws. */
+  private readonly onCloseError = (error: unknown): void => {
+    const { onCloseError } = this.options
+    if (!onCloseError) {
+      console.error('Error closing connection:', error)
+      return
+    }
     try {
-      await entry.connection.close()
-    } catch (error) {
-      const { onCloseError } = this.options
-      if (!onCloseError) {
-        console.error('Error closing connection:', error)
-        return
-      }
-      try {
-        onCloseError(error)
-      } catch {
-        // The other connections must close too, and a later getTransport() waits for this close
-      }
+      onCloseError(error)
+    } catch {
+      // The other connections must close too, and a later getTransport() waits for this close
     }
   }
 
@@ -385,6 +383,7 @@ export class TransportManager {
       onResolution: (resolution) => {
         this.portResolutions.set(serialPortKey(port), resolution)
       },
+      onCloseError: this.onCloseError,
     })
   }
 

@@ -15,12 +15,17 @@ import {
  *
  * @param port - Device path or USB identity
  * @param open - Opens a new client on a device path
+ * @param options - Options of the search. `onCloseError` is called with the error of a port that
+ *   was opened on the wrong adapter and did not close. It must not throw.
  * @throws Error if the vendor or product ID is not a USB ID
  */
 export function createPortOpener(
   port: SerialPort,
   open: (path: string) => Promise<ModbusRTU>,
-  options?: PortResolverOptions
+  {
+    onCloseError,
+    ...options
+  }: PortResolverOptions & { onCloseError?: (error: unknown) => void } = {}
 ): OpenClient {
   if (typeof port === 'string') return () => open(port)
 
@@ -36,7 +41,7 @@ export function createPortOpener(
         throw new Error(`The adapter moved from ${path} to ${pathNow} while its port was opened`)
       }
     } catch (error) {
-      await new Promise<void>((resolve) => closeClient(client, () => resolve()))
+      await closeClient(client).catch((closeError: unknown) => onCloseError?.(closeError))
       throw error
     }
     return client
