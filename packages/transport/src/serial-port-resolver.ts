@@ -147,7 +147,7 @@ export function createPortResolver(
     listPorts = listSerialPorts,
     isTaken,
     onResolution,
-  }: PortResolverOptions = {}
+  }: PortResolverOptions
 ): () => Promise<string> {
   const match = normalizeSerialPortMatch(port.usb)
   const unset = match.serialNumber === undefined ? 'serialNumber or location' : 'location'
