@@ -1,5 +1,4 @@
 import {
-  listSerialPorts,
   matchSerialPorts,
   serialPortKey,
   type SerialPortInfo,
@@ -20,7 +19,8 @@ export function withSelection(
   if (!port || !selection || connection.type !== 'rtu') return connection
   // The selected adapter can be in another USB port than the one in the config
   const { location: _, ...identity } = port.usb
-  return { ...connection, port: { usb: { ...identity, ...selection.selected } } }
+  // The serial number of the config wins, also over a state file that somebody edited
+  return { ...connection, port: { usb: { ...selection.selected, ...identity } } }
 }
 
 const text = z.string().min(1)
@@ -90,26 +90,31 @@ function identify(
   )
 }
 
-interface AdapterSelectionOptions {
+interface AdapterSelectionOptions<Device extends { config: DeviceConfig }> {
   selections: AdapterSelections
-  /** The config of a device that is added */
-  getConfig: (deviceId: string) => DeviceConfig | undefined
-  /** Use this connection for the device from now on. When it fails, the device keeps its old one. */
-  connect: (config: DeviceConfig, connection: DeviceConnection) => Promise<void>
+  listPorts: () => Promise<SerialPortInfo[]>
+  /** A device that is added now. The same device ID gives another object after it is added again. */
+  getDevice: (deviceId: string) => Device | undefined
+  /**
+   * Use this connection for the device from now on. Calls `save` when it works. When something
+   * fails, also `save`, the device keeps its old connection.
+   */
+  connect: (device: Device, connection: DeviceConnection, save: () => void) => Promise<void>
   logger: Logger
 }
 
 /** Selects the USB adapters of devices, one change at a time */
-export function createAdapterSelection({
+export function createAdapterSelection<Device extends { config: DeviceConfig }>({
   selections,
-  getConfig,
+  listPorts,
+  getDevice,
   connect,
   logger,
-}: AdapterSelectionOptions): {
+}: AdapterSelectionOptions<Device>): {
   /** The connection to use for a device: the config with the selected adapter */
   connectionOf: (config: DeviceConfig) => DeviceConnection
-  /** Log that the port in the config changed after an adapter was selected for the device */
-  warnIfOutdated: (config: DeviceConfig) => void
+  /** Delete the selection of a device when the port in the config changed after it was made */
+  dropOutdated: (config: DeviceConfig) => void
   /** Select an adapter, or go back to the config with `null` */
   select: (deviceId: string, selector: AdapterSelector | null) => Promise<void>
 } {
@@ -118,35 +123,31 @@ export function createAdapterSelection({
     deviceId,
     connection,
   }: DeviceConfig): AdapterSelection | undefined => {
-    const selection = selections.get(deviceId)
     const port = usbPortOf(connection)
-    return port && selection?.configured === serialPortKey(port) ? selection : undefined
+    // The state file is not read for a device without a USB port
+    const selection = port && selections.get(deviceId)
+    return selection?.configured === (port && serialPortKey(port)) ? selection : undefined
   }
 
   const change = async (deviceId: string, value: AdapterSelector | null): Promise<void> => {
     const selector = value === null ? null : parseSelector(value)
-    const config = getConfig(deviceId)
-    if (!config) throw new Error(`Device ${deviceId} not found`)
+    const device = getDevice(deviceId)
+    if (!device) throw new Error(`Device ${deviceId} not found`)
+    const { config } = device
     if (config.enabled === false) throw new Error(`Device ${deviceId} is disabled`)
     const port = usbPortOf(config.connection)
     if (!port) throw new Error(`Device ${deviceId} has no USB identity in connection.port`)
 
     let selection: AdapterSelection | undefined
     if (selector) {
-      const ports = await listSerialPorts()
+      const ports = await listPorts()
       const adapter = findAdapter(ports, port, selector)
       selection = { configured: serialPortKey(port), selected: identify(adapter, ports, selector) }
     }
 
-    // Stored first: a selection that is lost at the next start would be a surprise
-    const previous = selections.get(deviceId)
-    selections.set(deviceId, selection)
-    try {
-      await connect(config, withSelection(config.connection, selection))
-    } catch (error) {
-      selections.set(deviceId, previous)
-      throw error
-    }
+    await connect(device, withSelection(config.connection, selection), () =>
+      selections.set(deviceId, selection)
+    )
 
     logger.info(
       `Device ${deviceId} uses ` +
@@ -160,13 +161,18 @@ export function createAdapterSelection({
   let last: Promise<unknown> = Promise.resolve()
   return {
     connectionOf: (config) => withSelection(config.connection, currentSelection(config)),
-    warnIfOutdated(config) {
+    dropOutdated(config) {
       if (!usbPortOf(config.connection) || currentSelection(config)) return
       if (!selections.get(config.deviceId)) return
       logger.warn(
         `The port of device ${config.deviceId} changed in the config, so its selected adapter ` +
           'is not used any more'
       )
+      try {
+        selections.set(config.deviceId, undefined)
+      } catch (error) {
+        logger.warn(`Cannot delete the selected adapter: ${(error as Error).message}`)
+      }
     },
     select(deviceId, selector) {
       const result = last.then(() => change(deviceId, selector))

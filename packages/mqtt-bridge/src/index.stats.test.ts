@@ -84,6 +84,7 @@ describe('createBridge device stats', () => {
         clear: jest.fn(),
         scheduleDevice: jest.fn(),
         unscheduleDevice: jest.fn(),
+        pollOrderOn: jest.fn(),
       } as any
     })
 

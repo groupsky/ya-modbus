@@ -8,6 +8,7 @@ import type {
   DataCallback,
   DataInfo,
   DeviceConfig,
+  DeviceConnection,
   ErrorCallback,
   Logger,
   ReadCallback,
@@ -84,10 +85,15 @@ export class PollingScheduler {
 
   /**
    * Schedule a device for polling. On a line with `connection.pollOrder: 'fixed'` the device takes
-   * its turn after the devices that are already scheduled; a device that is scheduled again moves
-   * to the end of the order.
+   * its turn after the devices that are already scheduled, but in front of those in `before`. A
+   * device that is scheduled again without `before` moves to the end of the order.
    */
-  scheduleDevice(deviceId: string, config: DeviceConfig, driver: DeviceDriver): void {
+  scheduleDevice(
+    deviceId: string,
+    config: DeviceConfig,
+    driver: DeviceDriver,
+    before?: readonly string[]
+  ): void {
     const interval = config.polling?.interval ?? DEFAULT_POLLING_INTERVAL
 
     if (!isValidTimerDelay(interval)) {
@@ -145,11 +151,20 @@ export class PollingScheduler {
       lastFailureCount: 0,
       readInFlight: false,
     })
-    if (config.connection.pollOrder === 'fixed') this.fixedLines.add(key, deviceId)
+    if (config.connection.pollOrder === 'fixed') {
+      this.fixedLines.add(key, deviceId, before)
+    }
 
     if (this.running) {
       this.startDevicePolling(deviceId)
     }
+  }
+
+  /** The poll order of the devices on the line of a connection, undefined without a device */
+  pollOrderOn(connection: DeviceConnection): 'arrival' | 'fixed' | undefined {
+    const key = connectionKey(connection)
+    const device = [...this.devices.values()].find((other) => other.connectionKey === key)
+    return device && (device.config.connection.pollOrder ?? 'arrival')
   }
 
   /**

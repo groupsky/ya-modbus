@@ -5,7 +5,7 @@ import {
   openSync,
   readFileSync,
   renameSync,
-  writeSync,
+  writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
 
@@ -72,7 +72,7 @@ function writeState(dir: string, selections: ReadonlyMap<string, AdapterSelectio
   const file = openSync(temporary, 'w')
   try {
     const state = { version: 1, adapters: Object.fromEntries(selections) }
-    writeSync(file, `${JSON.stringify(state, null, 2)}\n`)
+    writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`)
     fsyncSync(file)
   } finally {
     closeSync(file)

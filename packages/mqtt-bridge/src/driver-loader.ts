@@ -15,6 +15,7 @@ import {
   type PortResolution,
   type RetryLogger,
   type RTUConfig,
+  type SerialPortInfo,
   type TransportConfig,
   type UsbSerialPort,
 } from '@ya-modbus/transport'
@@ -385,6 +386,11 @@ export class DriverLoader {
   getAdapter(deviceId: string): PortResolution | undefined {
     const config = this.deviceTransportConfigs.get(deviceId)
     return config && this.transportManager.getPortResolution(config)
+  }
+
+  /** List the serial ports, see TransportManager.listPorts() */
+  listPorts(): Promise<SerialPortInfo[]> {
+    return this.transportManager.listPorts()
   }
 
   /** Set the USB identities of all devices, so that no device opens the adapter of another one */

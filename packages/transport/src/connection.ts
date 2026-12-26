@@ -150,6 +150,8 @@ export class ModbusConnection {
   private reopening: Promise<ModbusRTU> | undefined
   private closed = false
   private closing: Promise<void> | undefined
+  // Resolves when the port of the last lost client is closed
+  private lostClientClosed: Promise<void> = Promise.resolve()
   private readonly inFlight = new Set<(error: ModbusError) => void>()
 
   /**
@@ -239,9 +241,11 @@ export class ModbusConnection {
    * later request opens it again.
    *
    * @param cause - Why the connection must not be used any more
+   * @returns Resolves when the port is closed, so that another connection can open it
    */
-  drop(cause: Error): void {
+  drop(cause: Error): Promise<void> {
     if (this.state.client) this.lose(this.state.client, cause)
+    return this.lostClientClosed
   }
 
   /**
@@ -311,7 +315,9 @@ export class ModbusConnection {
     for (const reject of this.inFlight) reject(lostError)
     // serialport closes the port on a disconnect. A port that is still open keeps
     // its lock, and the reopen would fail.
-    if (client.isOpen) closeClient(client, () => undefined)
+    if (client.isOpen) {
+      this.lostClientClosed = new Promise((resolve) => closeClient(client, () => resolve()))
+    }
   }
 
   /** Set the time of the next reopen attempt, and wait longer after that one */

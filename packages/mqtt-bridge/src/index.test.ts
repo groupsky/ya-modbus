@@ -126,6 +126,7 @@ describe('createBridge', () => {
       return {
         scheduleDevice: jest.fn(),
         unscheduleDevice: jest.fn(),
+        pollOrderOn: jest.fn(),
         start: jest.fn(),
         stop: jest.fn(),
         clear: jest.fn(),
@@ -1404,6 +1405,7 @@ describe('createBridge', () => {
         return {
           scheduleDevice: jest.fn(),
           unscheduleDevice: jest.fn(),
+          pollOrderOn: jest.fn(),
           start: jest.fn(),
           stop: jest.fn(),
           clear: jest.fn(),
@@ -1467,6 +1469,7 @@ describe('createBridge', () => {
         return {
           scheduleDevice: jest.fn(),
           unscheduleDevice: jest.fn(),
+          pollOrderOn: jest.fn(),
           start: jest.fn(),
           stop: jest.fn(),
           clear: jest.fn(),
@@ -1515,6 +1518,7 @@ describe('createBridge', () => {
           return {
             scheduleDevice: jest.fn(),
             unscheduleDevice: jest.fn(),
+            pollOrderOn: jest.fn(),
             start: jest.fn(),
             stop: jest.fn(),
             clear: jest.fn(),
@@ -1588,6 +1592,7 @@ describe('createBridge', () => {
         return {
           scheduleDevice: jest.fn(),
           unscheduleDevice: jest.fn(),
+          pollOrderOn: jest.fn(),
           start: jest.fn(),
           stop: jest.fn(),
           clear: jest.fn(),
@@ -1784,6 +1789,7 @@ describe('createBridge', () => {
         return {
           scheduleDevice: jest.fn(),
           unscheduleDevice: jest.fn(),
+          pollOrderOn: jest.fn(),
           start: jest.fn(),
           stop: jest.fn(),
           clear: jest.fn(),

@@ -27,6 +27,7 @@ describe('createDeviceReconnect', () => {
       pollingScheduler: {
         unscheduleDevice: jest.fn(),
         scheduleDevice,
+        pollOrderOn: () => undefined,
       } as unknown as PollingScheduler,
       knownPorts: { set: () => restorePorts, remove: jest.fn(), reset: jest.fn() },
       logger,
@@ -37,9 +38,10 @@ describe('createDeviceReconnect', () => {
     loadDriver.mockResolvedValue(driver)
   })
 
-  test('refuses a device that is not there', async () => {
-    await expect(create().move('meter1', connection('new'))).rejects.toThrow(
-      'Device meter1 not found'
+  test('refuses a device that was removed', async () => {
+    const device = { config, connection: config.connection }
+    await expect(create().move(device, connection('new'), jest.fn())).rejects.toThrow(
+      'Device meter1 was removed'
     )
     expect(unloadDriver).not.toHaveBeenCalled()
   })
@@ -51,13 +53,13 @@ describe('createDeviceReconnect', () => {
       const devices = create()
       devices.add(config, config.connection)
 
-      await devices.move('meter1', connection('new'))
+      await devices.move(devices.getDevice('meter1')!, connection('new'), jest.fn())
 
       expect(logger.warn).toHaveBeenCalledWith(
         'Driver of device meter1 failed to unload: no answer'
       )
       expect(scheduleDevice.mock.calls).toEqual([
-        ['meter1', { ...config, connection: connection('new') }, driver],
+        ['meter1', { ...config, connection: connection('new') }, driver, []],
       ])
       expect(restorePorts).not.toHaveBeenCalled()
     }
@@ -66,15 +68,17 @@ describe('createDeviceReconnect', () => {
   test('goes back to the connection of the last move that worked', async () => {
     const devices = create()
     devices.add(config, config.connection)
-    await devices.move('meter1', connection('second'))
+    const device = devices.getDevice('meter1')!
+    await devices.move(device, connection('second'), jest.fn())
     loadDriver.mockRejectedValueOnce(new Error('broken'))
 
-    await expect(devices.move('meter1', connection('third'))).rejects.toThrow('broken')
+    await expect(devices.move(device, connection('third'), jest.fn())).rejects.toThrow('broken')
 
     expect(scheduleDevice).toHaveBeenLastCalledWith(
       'meter1',
       { ...config, connection: connection('second') },
-      driver
+      driver,
+      []
     )
     expect(restorePorts).toHaveBeenCalledTimes(1)
   })

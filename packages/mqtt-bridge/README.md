@@ -895,10 +895,11 @@ await bridge.setDeviceAdapter('meter1', null)
 - The device must be added and enabled, and must have a USB identity in `connection.port`.
 - Only an adapter that is plugged in now and has the `vendorId`, the `productId` and the `serialNumber` of the config can be selected. A selected adapter replaces the `location` of the config.
 - The bridge remembers the `location` of the adapter, not its path. For an adapter without a location it remembers the serial number, when no other listed adapter has the same one. An adapter with neither cannot be selected. In a container, mount `/dev/serial/by-path`.
-- The device is loaded again on the new adapter. When that fails, or when the selection cannot be saved, the promise rejects and the device goes back to its old adapter.
+- The device is loaded again on the new adapter. When that fails, when the port does not open, or when the selection cannot be saved, the promise rejects and the device goes back to its old adapter. `null` also works when the adapter of the config is missing.
+- When the devices that are already on the bus of the selected adapter have another `pollOrder`, the device uses their order, and the bridge logs a warning.
 - Other devices do not change. Select the adapter for each device on the bus. Until then, a device with the same IDs and no `location` or `serialNumber` cannot open the selected adapter, because it belongs to a more precise device.
 
-The selections are kept in `bridge-state.json` in the folder `stateDir`. Without `stateDir` they are lost when the process ends. When you change `port` of a device in the config, its selection is not used any more. When the file is damaged, the bridge logs a warning and starts without the selections. To forget all selections, stop the bridge and delete the file.
+The selections are kept in `bridge-state.json` in the folder `stateDir`. Without `stateDir` they are lost when the process ends. When you change the USB identity in `port` of a device in the config, the bridge deletes its selection at the next start. When the file is damaged, the bridge logs a warning and starts without the selections. To forget all selections, stop the bridge and delete the file.
 
 ## Programmatic Usage
 

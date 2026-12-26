@@ -187,14 +187,22 @@ export function createBridge(
   })
   const adapterSelection = createAdapterSelection({
     selections: createAdapterSelections(config.stateDir, logger),
-    getConfig: (deviceId) => deviceReconnect.getConfig(deviceId),
-    connect: async ({ deviceId }, connection) => {
+    listPorts: () => driverLoader.listPorts(),
+    getDevice: (deviceId) => deviceReconnect.getDevice(deviceId),
+    connect: async (device, connection, save) => {
+      const { deviceId } = device.config
       const result = await deviceReconnect
-        .move(deviceId, connection)
+        .move(device, connection, () => {
+          // An adapter that does not open now must not replace one that works. The connection of
+          // the config is what the caller wants back, also when its adapter is missing.
+          const connectionError = driverLoader.getConnectionError(deviceId)
+          if (connectionError && connection !== device.config.connection) throw connectionError
+          save()
+        })
         .then(() => undefined)
         .catch((error: Error) => error)
       // Also when it failed: the device may be back on its old adapter. Not for a removed device.
-      if (deviceReconnect.getConfig(deviceId)) {
+      if (deviceReconnect.getDevice(deviceId) === device) {
         publishFilter.forget(deviceId)
         reportConnection(deviceId)
         if (result && !driverLoader.getDriver(deviceId)) {
@@ -207,10 +215,11 @@ export function createBridge(
   })
   // Before the first device opens its port
   const knownPorts = createKnownPorts(
-    (config.devices ?? []).map((device) => ({
-      ...device,
-      connection: adapterSelection.connectionOf(device),
-    })),
+    () =>
+      (config.devices ?? []).map((device) => ({
+        ...device,
+        connection: adapterSelection.connectionOf(device),
+      })),
     (ports) => driverLoader.setKnownPorts(ports)
   )
 
@@ -385,7 +394,7 @@ export function createBridge(
     try {
       pollingScheduler.scheduleDevice(
         deviceConfig.deviceId,
-        { ...deviceConfig, connection },
+        { ...deviceConfig, connection: deviceReconnect.fitPollOrder(deviceConfig, connection) },
         driver
       )
     } catch (error) {
@@ -741,7 +750,7 @@ export function createBridge(
       if (!deviceManager.getDevice(deviceConfig.deviceId)) {
         validateDeviceConfig(deviceConfig)
         // The adapter of this device must not be open for another one
-        adapterSelection.warnIfOutdated(deviceConfig)
+        adapterSelection.dropOutdated(deviceConfig)
         connection = adapterSelection.connectionOf(deviceConfig)
         forgetPort = knownPorts.set(deviceConfig.deviceId, connection)
       }

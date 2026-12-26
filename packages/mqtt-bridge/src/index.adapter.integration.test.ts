@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -67,6 +67,8 @@ describe('Bridge with the USB identity of an adapter', () => {
   let broker: TestBroker
   let bridge: MqttBridge
   let opened: string[]
+  let locked: string[]
+  let reads: { path: string; slaveId: number }[]
   let clients: (EventEmitter & { isOpen: boolean })[]
   let messages: Message[]
   let changed: EventEmitter
@@ -99,6 +101,8 @@ describe('Bridge with the USB identity of an adapter', () => {
   beforeEach(async () => {
     jest.mocked(listSerialPorts).mockReset()
     opened = []
+    locked = []
+    reads = []
     clients = []
     messages = []
     changed = new EventEmitter()
@@ -106,19 +110,28 @@ describe('Bridge with the USB identity of an adapter', () => {
     jest.spyOn(console, 'warn').mockImplementation(() => undefined)
     jest.spyOn(console, 'error').mockImplementation(() => undefined)
     jest.requireMock<jest.Mock>('modbus-serial').mockImplementation(() => {
+      let port = ''
+      let slaveId = 0
       const client = Object.assign(new EventEmitter(), {
         isOpen: true,
         connectRTUBuffered: (path: string) => {
+          if (locked.includes(path)) return Promise.reject(new Error(`Cannot lock port ${path}`))
           opened.push(path)
+          port = path
           return Promise.resolve()
         },
-        setID: jest.fn(),
+        setID: (id: number) => {
+          slaveId = id
+        },
         setTimeout: jest.fn(),
         close: (callback: () => void) => {
           client.isOpen = false
           callback()
         },
-        readHoldingRegisters: () => Promise.resolve({ buffer: Buffer.from([0, 42]) }),
+        readHoldingRegisters: () => {
+          reads.push({ path: port, slaveId })
+          return Promise.resolve({ buffer: Buffer.from([0, 42]) })
+        },
       })
       clients.push(client)
       return client
@@ -422,6 +435,12 @@ describe('Bridge with the USB identity of an adapter', () => {
       expect(console.warn).toHaveBeenCalledWith(
         'The port of device meter1 changed in the config, so its selected adapter is not used any more'
       )
+
+      // Also when the port is changed back later
+      await restart()
+      await bridge.addDevice(meter1)
+      await waitForAdapter('meter1', 'ambiguous')
+      expect(opened).toEqual([])
     })
 
     test('keeps the serial number of an adapter without a location', async () => {
@@ -507,12 +526,14 @@ describe('Bridge with the USB identity of an adapter', () => {
       stateDir = join(stateDir, 'file')
       writeFileSync(stateDir, '')
       await start()
-      await bridge.addDevice(meter1)
+      await bridge.addDevice(meter('meter1', { ...usb, location: LEFT }))
 
-      await expect(bridge.setDeviceAdapter('meter1', { location: RIGHT })).rejects.toThrow()
+      await expect(bridge.setDeviceAdapter('meter1', { location: RIGHT })).rejects.toThrow('EEXIST')
 
-      expect(opened).toEqual([])
-      expect(bridge.getDevice('meter1')?.state).toBe('error')
+      messages = []
+      reads = []
+      await waitForData()
+      expect(reads[0]?.path).toBe('/dev/ttyUSB0')
     })
 
     describe('when the driver does not load again', () => {
@@ -534,7 +555,7 @@ describe('Bridge with the USB identity of an adapter', () => {
         messages = []
         await waitForData()
         expect(opened).toEqual(['/dev/ttyUSB0', '/dev/ttyUSB0'])
-        expect(storedAdapters()).toEqual({})
+        expect(() => storedAdapters()).toThrow('ENOENT')
         expect(bridge.getDevice('meter1')?.state).toBe('connected')
       })
 
@@ -590,6 +611,183 @@ describe('Bridge with the USB identity of an adapter', () => {
         expect(opened).toHaveLength(count)
         expect(clients.filter(({ isOpen }) => isOpen)).toEqual([])
       })
+    })
+
+    test('starts when the outdated selection cannot be deleted', async () => {
+      await start()
+      await bridge.addDevice(meter1)
+      await bridge.setDeviceAdapter('meter1', { location: RIGHT })
+      await bridge.stop()
+      // A folder with the name of the temporary file
+      mkdirSync(`${file}.tmp`)
+      await start()
+
+      await bridge.addDevice(meter('meter1', { ...usb, location: LEFT }))
+
+      await waitForData()
+      expect(console.warn).toHaveBeenCalledWith(
+        expect.stringContaining('Cannot delete the selected adapter: EISDIR')
+      )
+    })
+
+    test('does not read the state file for a device with a path', async () => {
+      writeFileSync(file, 'damaged')
+      const device = meter('meter1', '/dev/ttyUSB9')
+      await start({ devices: [device] })
+
+      await bridge.addDevice(device)
+
+      await waitForData()
+      expect(console.warn).not.toHaveBeenCalled()
+    })
+
+    test('does not use a serial number that is not the one of the config', async () => {
+      const serial = (path: string, serialNumber: string): SerialPortInfo => ({
+        path,
+        ...usb,
+        serialNumber,
+        locations: [],
+      })
+      plugged(serial('COM3', 'A1'), serial('COM4', 'B2'))
+      const device = meter('meter1', { ...usb, serialNumber: 'A1' })
+      await start()
+      await bridge.addDevice(device)
+      await bridge.setDeviceAdapter('meter1', { path: 'COM3' })
+      writeFileSync(
+        file,
+        readFileSync(file, 'utf8').replace('"serialNumber": "A1"', '"serialNumber": "B2"')
+      )
+
+      await restart()
+      await bridge.addDevice(device)
+
+      await waitForData()
+      expect(opened).toEqual(['COM3'])
+    })
+
+    test('keeps a selected adapter for its device after a stop and a new start', async () => {
+      const meter2 = meter('meter2', { ...usb, location: LEFT })
+      await start({ devices: [meter1, meter2] })
+      await bridge.addDevice(meter2)
+      await bridge.setDeviceAdapter('meter2', { location: RIGHT })
+      await bridge.stop()
+      opened = []
+      plugged(right)
+      messages = []
+      await bridge.start()
+
+      // meter2 is not added yet
+      await bridge.addDevice(meter1)
+
+      await waitForAdapter('meter1', 'ambiguous')
+      expect(opened).toEqual([])
+    })
+
+    test('does not guess an adapter when it goes back', async () => {
+      plugged(left)
+      await start()
+      await bridge.addDevice(meter1)
+      await waitForData()
+      plugged(left, right)
+      jest.mocked(loadDriver).mockImplementationOnce(() => {
+        plugged(right)
+        return Promise.reject(new Error('broken driver'))
+      })
+
+      await expect(bridge.setDeviceAdapter('meter1', { location: RIGHT })).rejects.toThrow(
+        'broken driver'
+      )
+
+      await waitForAdapter('meter1', 'ambiguous')
+      expect(opened).toEqual(['/dev/ttyUSB0'])
+    })
+
+    test('goes back when the port of the selected adapter does not open', async () => {
+      await start()
+      await bridge.addDevice(meter('meter1', { ...usb, location: LEFT }))
+      await waitForData()
+      locked = ['/dev/ttyUSB1']
+
+      await expect(bridge.setDeviceAdapter('meter1', { location: RIGHT })).rejects.toThrow(
+        'Cannot lock port /dev/ttyUSB1'
+      )
+
+      messages = []
+      await waitForData()
+      expect(reads.at(-1)?.path).toBe('/dev/ttyUSB0')
+      expect(() => storedAdapters()).toThrow('ENOENT')
+    })
+
+    test('does not change a device that is added again with the same ID', async () => {
+      await start()
+      await bridge.addDevice(meter1)
+      let list: () => void = () => undefined
+      const listing = new Promise<void>((started) => {
+        jest.mocked(listSerialPorts).mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              list = () => resolve([left, right])
+              started()
+            })
+        )
+      })
+      const failure = bridge.setDeviceAdapter('meter1', { location: RIGHT }).then(
+        () => 'no error',
+        (error: Error) => error.message
+      )
+      await listing
+      await bridge.removeDevice('meter1')
+      await bridge.addDevice(meter('meter1', '/dev/ttyUSB9'))
+
+      list()
+
+      expect(await failure).toBe('Device meter1 was removed while its adapter changed')
+      expect(opened).toEqual(['/dev/ttyUSB9'])
+      expect(() => storedAdapters()).toThrow('ENOENT')
+    })
+
+    test('keeps the place of the device in a fixed poll order', async () => {
+      await start()
+      const device = (slaveId: number): DeviceConfig => {
+        const { connection, ...config } = meter(`meter${slaveId}`, { ...usb, location: LEFT })
+        return { ...config, connection: { ...connection, slaveId, pollOrder: 'fixed' } }
+      }
+      for (const slaveId of [1, 2, 3]) await bridge.addDevice(device(slaveId))
+      await waitForData('meter3')
+      jest.mocked(loadDriver).mockRejectedValueOnce(new Error('broken driver'))
+      await expect(bridge.setDeviceAdapter('meter2', { location: RIGHT })).rejects.toThrow('broken')
+
+      messages = []
+      reads = []
+      await waitForData('meter2')
+      await waitFor(() => reads.length > 9)
+
+      const order = reads.map(({ slaveId }) => slaveId).join('')
+      expect('123123123123123'.repeat(5)).toContain(order.slice(-6))
+    })
+
+    test('takes the poll order of the devices on the bus of the selected adapter', async () => {
+      const fixed = meter('meter2', { ...usb, location: RIGHT })
+      fixed.connection = { ...fixed.connection, pollOrder: 'fixed', slaveId: 2 }
+      await start()
+      await bridge.addDevice(meter1)
+      await bridge.addDevice(fixed)
+
+      await bridge.setDeviceAdapter('meter1', { location: RIGHT })
+      await waitForData('meter1')
+      expect(console.warn).toHaveBeenCalledWith(
+        `Device meter1 uses pollOrder 'fixed', as the other devices on rtu:USB adapter 1a86:7523 (location ${RIGHT})`
+      )
+
+      // The config is valid, so a restart must work too, in this order
+      await restart()
+      await bridge.addDevice(meter1)
+      await bridge.addDevice(fixed)
+      await waitForData('meter1')
+      await waitForData('meter2')
+      expect(console.warn).toHaveBeenCalledWith(
+        expect.stringContaining("Device meter2 uses pollOrder 'arrival'")
+      )
     })
 
     test('each device on a bus needs its own selection', async () => {

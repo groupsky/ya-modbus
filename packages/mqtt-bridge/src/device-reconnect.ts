@@ -1,4 +1,5 @@
 import type { DriverLoader } from './driver-loader.js'
+import { connectionKey } from './poll-lines.js'
 import type { PollingScheduler } from './polling-scheduler.js'
 import type { DeviceConfig, DeviceConnection, Logger } from './types.js'
 import type { createKnownPorts } from './usb-ports.js'
@@ -8,6 +9,13 @@ interface DeviceReconnectOptions {
   pollingScheduler: PollingScheduler
   knownPorts: ReturnType<typeof createKnownPorts>
   logger: Logger
+}
+
+/** A device that is ready. An ID that is removed and added again gets a new one. */
+export interface ReadyDevice {
+  config: DeviceConfig
+  /** The connection in use: the one in the config, or one with a selected adapter */
+  connection: DeviceConnection
 }
 
 const reasonOf = (error: unknown): string =>
@@ -29,19 +37,23 @@ export function createDeviceReconnect({
   add: (config: DeviceConfig, connection: DeviceConnection) => void
   /** Without an ID, removes all devices */
   remove: (deviceId?: string) => void
-  /** The config of a device that is ready */
-  getConfig: (deviceId: string) => DeviceConfig | undefined
-  /** On failure the device goes back to its old connection, and the promise rejects */
-  move: (deviceId: string, connection: DeviceConnection) => Promise<void>
+  getDevice: (deviceId: string) => ReadyDevice | undefined
+  /**
+   * The connection with a poll order that fits the other devices on its line. The config is
+   * checked for this, but a selected adapter can bring devices of two lines together.
+   */
+  fitPollOrder: (config: DeviceConfig, connection: DeviceConnection) => DeviceConnection
+  /**
+   * Calls `finish` when the driver is loaded. On failure, also of `finish`, the device goes back
+   * to its old connection, and the promise rejects.
+   */
+  move: (device: ReadyDevice, connection: DeviceConnection, finish: () => void) => Promise<void>
 } {
-  interface Entry {
-    config: DeviceConfig
-    connection: DeviceConnection
-  }
-  const devices = new Map<string, Entry>()
+  const devices = new Map<string, ReadyDevice>()
 
-  const checkCurrent = (deviceId: string, entry: Entry): void => {
-    if (devices.get(deviceId) !== entry) {
+  const checkCurrent = (device: ReadyDevice): void => {
+    const { deviceId } = device.config
+    if (devices.get(deviceId) !== device) {
       throw new Error(`Device ${deviceId} was removed while its adapter changed`)
     }
   }
@@ -56,16 +68,43 @@ export function createDeviceReconnect({
     }
   }
 
+  const fitPollOrder = (config: DeviceConfig, connection: DeviceConnection): DeviceConnection => {
+    const pollOrder = pollingScheduler.pollOrderOn(connection)
+    if (!pollOrder || pollOrder === (connection.pollOrder ?? 'arrival')) return connection
+    const line = connectionKey(connection)
+    const hasSelection =
+      connection !== config.connection ||
+      [...devices.values()].some(
+        (other) =>
+          other.connection !== other.config.connection && connectionKey(other.connection) === line
+      )
+    // Without a selection the config is wrong, and scheduleDevice() refuses it
+    if (!hasSelection) return connection
+    logger.warn(
+      `Device ${config.deviceId} uses pollOrder '${pollOrder}', as the other devices on ${line}`
+    )
+    return { ...connection, pollOrder }
+  }
+
   const load = async (
-    deviceId: string,
-    entry: Entry,
-    connection: DeviceConnection
+    device: ReadyDevice,
+    connection: DeviceConnection,
+    finish?: () => void
   ): Promise<void> => {
-    checkCurrent(deviceId, entry)
-    const { config } = entry
+    checkCurrent(device)
+    const { config } = device
+    const { deviceId } = config
     const driver = await driverLoader.loadDriver(config.driver, connection, deviceId, config.device)
-    checkCurrent(deviceId, entry)
-    pollingScheduler.scheduleDevice(deviceId, { ...config, connection }, driver)
+    checkCurrent(device)
+    finish?.()
+    // With a fixed poll order the devices take turns in the order they were added
+    const ids = [...devices.keys()]
+    pollingScheduler.scheduleDevice(
+      deviceId,
+      { ...config, connection: fitPollOrder(config, connection) },
+      driver,
+      ids.slice(ids.indexOf(deviceId) + 1)
+    )
   }
 
   return {
@@ -76,24 +115,25 @@ export function createDeviceReconnect({
       if (deviceId === undefined) devices.clear()
       else devices.delete(deviceId)
     },
-    getConfig: (deviceId) => devices.get(deviceId)?.config,
-    async move(deviceId, connection) {
-      const entry = devices.get(deviceId)
-      if (!entry) throw new Error(`Device ${deviceId} not found`)
+    getDevice: (deviceId) => devices.get(deviceId),
+    fitPollOrder,
+    async move(device, connection, finish) {
+      checkCurrent(device)
+      const { deviceId } = device.config
 
       const restorePorts = knownPorts.set(deviceId, connection)
       await unload(deviceId)
       try {
-        await load(deviceId, entry, connection)
-        entry.connection = connection
+        await load(device, connection, finish)
+        device.connection = connection
       } catch (error) {
-        checkCurrent(deviceId, entry)
+        checkCurrent(device)
         restorePorts()
         await unload(deviceId)
         try {
-          await load(deviceId, entry, entry.connection)
+          await load(device, device.connection)
         } catch (restoreError) {
-          checkCurrent(deviceId, entry)
+          checkCurrent(device)
           throw new Error(
             `${reasonOf(error)}. The device is not polled now, because it could not go back to ` +
               `its old adapter: ${reasonOf(restoreError)}`,
