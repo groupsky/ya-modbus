@@ -337,6 +337,28 @@ describe('A serial port given by its USB identity', () => {
     expect(opened).toEqual(['/dev/ttyUSB0'])
   })
 
+  // Devices with the same identity and other serial settings do not share a connection
+  test('keeps its adapter when another connection finds several adapters', async () => {
+    const works = rtu({ usb })
+    const waits = { ...rtu({ usb }), baudRate: 4800 }
+    plugged(adapter('/dev/ttyUSB0', LEFT))
+    await manager.getTransport(works)
+
+    plugged(adapter('/dev/ttyUSB0', LEFT), adapter('/dev/ttyUSB1', RIGHT))
+    await manager.getTransport(waits)
+
+    expect(manager.getConnectionError(works)).toBeUndefined()
+    expect(manager.getPortResolution(works)).toEqual({
+      state: 'resolved',
+      adapter: adapter('/dev/ttyUSB0', LEFT),
+    })
+    expect(manager.getPortResolution(waits)?.state).toBe('ambiguous')
+
+    // The adapter of the first one is still known, so another device can take it
+    manager.setKnownPorts([{ usb }, { usb: { ...usb, location: LEFT } }])
+    expect(manager.getConnectionError(works)?.message).toContain('belongs to another device')
+  })
+
   test('is looked up again by createTransport after a loss', async () => {
     plugged(adapter('/dev/ttyUSB0', LEFT))
     const transport = await createTransport(rtu({ usb: { ...usb, location: LEFT } }))
