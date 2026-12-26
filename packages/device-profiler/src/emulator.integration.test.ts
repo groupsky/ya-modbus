@@ -5,7 +5,7 @@
  * also refuse requests with any exception code, or leave them without an answer.
  */
 
-import { rmSync } from 'node:fs'
+import { existsSync, rmSync } from 'node:fs'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { connect, createServer, type AddressInfo, type Server, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -381,6 +381,24 @@ describe('scan of an emulated device', () => {
       expect(consoleError).toHaveBeenCalledWith(
         expect.stringContaining('left out: holding registers 2. The emulator answers 0 for them')
       )
+    })
+
+    // The table can take long. A program that reads the result and the config from two pipes gets
+    // the result first.
+    it.each([
+      { format: 'table', order: 'before', existed: true },
+      { format: 'json', order: 'after', existed: false },
+    ])('writes the file $order the $format result', async ({ format, existed }) => {
+      const file = join(directory, 'device.yaml')
+      let existedAtResult: boolean | undefined
+      log.mockImplementation((text?: string) => {
+        if (text?.match(/address/i)) existedAtResult = existsSync(file)
+      })
+
+      await profile(`--type coil --end 1 --format ${format} --emulator-config ${file}`)
+
+      expect(existedAtResult).toBe(existed)
+      expect(existsSync(file)).toBe(true)
     })
 
     it('writes no connection details of the device, and warns about sharing', async () => {
