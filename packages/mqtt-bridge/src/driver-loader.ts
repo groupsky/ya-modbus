@@ -260,7 +260,7 @@ export class DriverLoader {
         logger: retryLogger(this.logger, device, connection.slaveId),
       }
       this.logger.info(
-        `Device ${device} uses ${config.port}: baud rate ${config.baudRate}, ` +
+        `Device ${device} uses ${connection.port}: baud rate ${config.baudRate}, ` +
           `data bits ${config.dataBits}, parity ${config.parity}, stop bits ${config.stopBits}, ` +
           `inter-device delay ${config.interDeviceDelay} ms`
       )

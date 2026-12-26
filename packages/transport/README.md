@@ -365,9 +365,10 @@ const transport = await createTransport({
   when it gets a new path.
 - When several adapters match, none is opened and the error is an `AmbiguousPortError`. Its
   `candidates` are the ports that match. Set `serialNumber` or `location` to select one.
-- After an ambiguous match, the transport also does not open the one adapter that is left when the
-  others are unplugged. It can be the wrong one: after a USB problem the adapters do not come back
-  at the same time.
+- After an ambiguous match, the one adapter that is left when the others are unplugged is not
+  opened either. It can be the wrong one: after a USB problem the adapters do not come back at the
+  same time. A `TransportManager` remembers this for its whole life. A new call of
+  `createTransport()` or `createRTUTransport()` does not know about the calls before it.
 - When no adapter matches, the error is a `PortNotFoundError`. Its `candidates` are the ports with
   the same vendor and product ID.
 - When the connection is lost, or starts lost with `startLost`, these errors are the `cause` of

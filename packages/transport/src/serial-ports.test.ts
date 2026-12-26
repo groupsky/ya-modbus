@@ -142,6 +142,40 @@ describe('listSerialPorts', () => {
     ])
   })
 
+  // After a USB problem, until udev updates the links. A stale link would select another bus.
+  test.each([
+    ['of another USB port', 'pci-0000:00:1a.0-usb-0:1.3:1.0-port0'],
+    ['of another interface', 'pci-0000:00:1a.0-usb-0:1.4:1.1-port0'],
+    ['of another USB controller', 'pci-0000:00:14.0-usb-0:1.4:1.0-port0'],
+  ])('leaves out a by-path link %s than the port has now', async (_, name) => {
+    const stale: Tree = {
+      dirs: { [BY_PATH]: [name] },
+      links: { [`${BY_PATH}/${name}`]: '/dev/ttyUSB1' },
+    }
+
+    const ports = await listSerialPorts({ list: noList, ...fakeFs(sysfs, stale) })
+
+    expect(ports.map((port) => port.locations)).toEqual([[], [], [], []])
+  })
+
+  test.each([
+    // The tty device of a CDC ACM adapter is the USB interface itself
+    ['ttyACM0', 'pci-0000:00:14.0-usb-0:2:1.0'],
+    // As on a Raspberry Pi
+    ['ttyUSB1', 'platform-fd500000.pcie-pci-0000:01:00.0-usb-0:1.4:1.0-port0'],
+    ['ttyUSB1', 'another-form-of-name'],
+    ['ttyS0', 'pci-0000:00:16.3'],
+  ])('keeps the by-path link of %s with the name %s', async (tty, name) => {
+    const link: Tree = {
+      dirs: { [BY_PATH]: [name] },
+      links: { [`${BY_PATH}/${name}`]: `/dev/${tty}` },
+    }
+
+    const ports = await listSerialPorts({ list: noList, ...fakeFs(sysfs, link) })
+
+    expect(ports.find(({ path }) => path === `/dev/${tty}`)?.locations).toEqual([name])
+  })
+
   test.each([SYS_TTY, BY_PATH])('rejects when %s cannot be read', async (dir) => {
     const fs = fakeFs(sysfs, byPath)
     const readdir = (path: string): Promise<string[]> =>

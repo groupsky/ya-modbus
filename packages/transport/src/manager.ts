@@ -97,6 +97,8 @@ export class TransportManager {
   private readonly opening = new Map<string, Promise<ConnectionEntry>>()
   // Connections that close because their last transport was released
   private readonly closing = new Set<Promise<void>>()
+  // USB identities that matched several adapters. They stay ambiguous for the life of the manager.
+  private readonly ambiguousPorts = new Set<string>()
 
   constructor(private readonly options: TransportManagerOptions = {}) {}
 
@@ -305,7 +307,7 @@ export class TransportManager {
    * It finds a USB adapter again each time.
    */
   private rtuOpener(config: RTUConfig): OpenClient {
-    const findPort = createPortResolver(config.port)
+    const findPort = createPortResolver(config.port, this.ambiguousPorts)
     return async () => this.createRTUClient(await findPort(), config)
   }
 

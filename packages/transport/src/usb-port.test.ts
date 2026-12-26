@@ -118,6 +118,21 @@ describe('A serial port given by its USB identity', () => {
     expect(opened).toEqual([])
   })
 
+  test('stays ambiguous for a new device after an open that failed', async () => {
+    manager = new TransportManager()
+    plugged(adapter('/dev/ttyUSB0', LEFT), adapter('/dev/ttyUSB1', RIGHT))
+    await expect(manager.getTransport(rtu({ usb }))).rejects.toThrow('2 serial ports match')
+
+    plugged(adapter('/dev/ttyUSB1', RIGHT))
+    await expect(manager.getTransport(rtu({ usb }))).rejects.toMatchObject({
+      name: 'AmbiguousPortError',
+      candidates: [adapter('/dev/ttyUSB1', RIGHT)],
+    })
+    // The location selects it
+    await manager.getTransport(rtu({ usb: { ...usb, location: RIGHT } }))
+    expect(opened).toEqual(['/dev/ttyUSB1'])
+  })
+
   test('is opened when the missing adapter is plugged in', async () => {
     const other = adapter('/dev/ttyUSB0', LEFT, 'B2')
     plugged(other, { path: '/dev/ttyS0', locations: [] })

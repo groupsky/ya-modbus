@@ -54,6 +54,8 @@ export interface ListedSerialPort {
   productId?: string | undefined
   serialNumber?: string | undefined
   manufacturer?: string | undefined
+  /** Path of the device in sysfs, which contains the physical USB port */
+  sysfsDevice?: string | undefined
 }
 
 /** System access of {@link listSerialPorts}, replaced in tests */
@@ -89,7 +91,29 @@ export async function listSerialPorts(
 ): Promise<SerialPortInfo[]> {
   const system = { ...systemDeps, ...deps }
   const [ports, locations] = await Promise.all([listPorts(system), readLocations(system)])
-  return ports.map((port) => toPortInfo(port, locations.get(port.path) ?? []))
+  return ports.map((port) => {
+    const names = locations.get(port.path) ?? []
+    return toPortInfo(
+      port,
+      names.filter((name) => isAtLocation(port.sysfsDevice, name))
+    )
+  })
+}
+
+/**
+ * Check that a by-path link belongs to the device that has the path of the link's target now
+ *
+ * After a USB problem the adapters can swap their paths. Until udev updates the links, an old link
+ * points to another adapter. The name `pci-0000:00:1a.0-usb-0:1.3:1.0-port0` must fit the device
+ * `/sys/devices/pci0000:00/0000:00:1a.0/usb1/1-1/1-1.3/1-1.3:1.0/ttyUSB0`: the same PCI device, and
+ * the same USB port and interface (`1.3:1.0`). A name or device in another form is not checked.
+ */
+function isAtLocation(device: string | undefined, name: string): boolean {
+  const usbPort = device?.match(/\/\d+-([\d.]+:\d+\.\d+)(?:\/|$)/)?.[1]
+  const link = name.match(/^(?:pci-(.+?)-)?.*?usb(?:v\d+)?-\d+:([\d.]+:\d+\.\d+)(?:-|$)/)
+  if (device === undefined || usbPort === undefined || !link) return true
+  const [, pciDevice, linkPort] = link
+  return linkPort === usbPort && (pciDevice === undefined || device.includes(`/${pciDevice}/`))
 }
 
 /**
@@ -214,7 +238,11 @@ async function listSysfsPorts(system: SerialPortsDeps): Promise<ListedSerialPort
       const device = await system.realpath(join(SYS_TTY_DIR, name, 'device')).catch(() => undefined)
       return device === undefined
         ? undefined
-        : { path: join('/dev', name), ...(await readUsbIdentity(system, device)) }
+        : {
+            path: join('/dev', name),
+            sysfsDevice: device,
+            ...(await readUsbIdentity(system, device)),
+          }
     })
   )
   return ports.filter((port) => port !== undefined)
@@ -224,7 +252,7 @@ async function listSysfsPorts(system: SerialPortsDeps): Promise<ListedSerialPort
 async function readUsbIdentity(
   system: SerialPortsDeps,
   device: string
-): Promise<Omit<ListedSerialPort, 'path'>> {
+): Promise<Omit<ListedSerialPort, 'path' | 'sysfsDevice'>> {
   for (let dir = device; dir !== dirname(dir); dir = dirname(dir)) {
     const vendorId = await readAttribute(system, dir, 'idVendor')
     if (vendorId === undefined) continue
