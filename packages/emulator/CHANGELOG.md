@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.21.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.20.1...@ya-modbus/emulator@0.21.0) (2026-12-27)
+
+### Features
+
+* **emulator:** refuse registers that are not in the config ([#1008](https://github.com/groupsky/ya-modbus/issues/1008)) ([b251db4](https://github.com/groupsky/ya-modbus/commit/b251db4584aefcaf50fa82cbb32c5cd5cbccf0db)), closes [#992](https://github.com/groupsky/ya-modbus/issues/992)
+
 ## [0.20.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.20.0...@ya-modbus/emulator@0.20.1) (2026-12-26)
 
 ### Bug Fixes

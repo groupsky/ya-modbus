@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.15.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.14.0...@ya-modbus/device-profiler@0.15.0) (2026-12-27)
+
+### Bug Fixes
+
+* **device-profiler:** print the table of a large scan in seconds ([#1009](https://github.com/groupsky/ya-modbus/issues/1009)) ([448b8fc](https://github.com/groupsky/ya-modbus/commit/448b8fc51429d39793045ef57f6d073dca5291b1)), closes [#993](https://github.com/groupsky/ya-modbus/issues/993)
+
+### Features
+
+* **emulator:** refuse registers that are not in the config ([#1008](https://github.com/groupsky/ya-modbus/issues/1008)) ([b251db4](https://github.com/groupsky/ya-modbus/commit/b251db4584aefcaf50fa82cbb32c5cd5cbccf0db)), closes [#992](https://github.com/groupsky/ya-modbus/issues/992)
+
 # [0.14.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.13.2...@ya-modbus/device-profiler@0.14.0) (2026-12-26)
 
 ### Bug Fixes

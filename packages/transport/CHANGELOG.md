@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.19.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.19.0...@ya-modbus/transport@0.19.1) (2026-12-27)
+
+### Bug Fixes
+
+* **transport:** keep the USB adapter of a connection when another connection searches ([#1007](https://github.com/groupsky/ya-modbus/issues/1007)) ([119bbea](https://github.com/groupsky/ya-modbus/commit/119bbea05859193fc9d9673f44564a480d8804e6))
+* **transport:** report the errors of a serial port that does not close ([#1004](https://github.com/groupsky/ya-modbus/issues/1004)) ([79161e7](https://github.com/groupsky/ya-modbus/commit/79161e71e7f91fca430c6adae6ca7563e766eefe)), closes [#999](https://github.com/groupsky/ya-modbus/issues/999)
+
 # [0.19.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.18.3...@ya-modbus/transport@0.19.0) (2026-12-26)
 
 ### Features

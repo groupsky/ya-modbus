@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.41.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.40.0...@ya-modbus/mqtt-bridge@0.41.0) (2026-12-27)
+
+### Features
+
+* **mqtt-bridge:** find the USB adapter of a device with a read on each free adapter ([#1005](https://github.com/groupsky/ya-modbus/issues/1005)) ([c994605](https://github.com/groupsky/ya-modbus/commit/c9946053b34f8df9a2d9592c241ea0bde3e3d232))
+* **mqtt-bridge:** look for the USB adapter of a device by itself with port.probe ([#1006](https://github.com/groupsky/ya-modbus/issues/1006)) ([f6e1cd9](https://github.com/groupsky/ya-modbus/commit/f6e1cd9efff9d7ba90044b2a397f5634ef0dff21)), closes [#534](https://github.com/groupsky/ya-modbus/issues/534)
+
 # [0.40.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.39.11...@ya-modbus/mqtt-bridge@0.40.0) (2026-12-26)
 
 ### Bug Fixes
