@@ -9,7 +9,7 @@
 
 ## Features
 
-- **Automatic bus collision prevention** - Zero-config async-mutex for RTU serial buses
+- **Automatic bus collision prevention** - Zero-config async-mutex per connection (RTU serial bus or TCP host and port)
 - **Adaptive polling** - Different rates for dynamic vs static registers (60-80% traffic reduction)
 - **Device discovery** - Auto-detect devices, baud rate, parity, and slave ID
 - **Multi-register optimization** - Batch adjacent registers (70-90% fewer operations)
@@ -130,7 +130,7 @@ await device2.read() // Waits for mutex, then executes
                          │
 ┌────────────────────────▼────────────────────────────────┐
 │          Adaptive Polling Engine                        │
-│  Dynamic/static/on-demand, multi-register optimization  │
+│  Dynamic/static polling, multi-register optimization    │
 └────────────────────────┬────────────────────────────────┘
                          │
 ┌────────────────────────▼────────────────────────────────┐
@@ -139,8 +139,8 @@ await device2.read() // Waits for mutex, then executes
 └────────────────────────┬────────────────────────────────┘
                          │
 ┌────────────────────────▼────────────────────────────────┐
-│         Mutex Layer (RTU only)                          │
-│  Prevents simultaneous serial bus access                │
+│         Mutex Layer (one per connection)                │
+│  One request at a time per bus or TCP connection        │
 └────────────────────────┬────────────────────────────────┘
                          │
 ┌────────────────────────▼────────────────────────────────┐
@@ -169,11 +169,11 @@ See [ARCHITECTURE.md](./docs/ARCHITECTURE.md) for details.
 #### Solar Inverters
 
 - **SUN2000** - Huawei solar inverter
-- **MICROSYST-SR04** - Microsyst SR04 solar heater controller
 
 #### HVAC
 
 - **BAC002** - Climate controller
+- **MICROSYST-SR04** - Microsyst SR04 solar heater controller
 - **TF3** - Autonics temperature controller
 
 #### Sensors
@@ -325,7 +325,8 @@ Every topic, with QoS, retain and full message examples: [MQTT Topics](packages/
 
 ### TCP Performance
 
-- Concurrent device polling (no mutex)
+- Devices on different TCP connections are polled in parallel
+- Devices on the same host and port share one connection and take turns
 - 100+ polls/second per device
 - Limited by network bandwidth and CPU
 
@@ -358,7 +359,7 @@ Contributions welcome! See [CONTRIBUTING.md](./CONTRIBUTING.md) for:
 
 - Inspired by [zigbee2mqtt](https://www.zigbee2mqtt.io/) architecture
 - Uses [modbus-serial](https://github.com/yaacov/node-modbus-serial) for Modbus protocol implementation
-- Uses [async-mutex](https://github.com/DirtyHairy/async-mutex) for RTU bus locking
+- Uses [async-mutex](https://github.com/DirtyHairy/async-mutex) for per-connection locking
 
 ## Roadmap
 
