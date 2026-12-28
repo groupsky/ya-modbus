@@ -67,7 +67,7 @@ JSON
   run timeout -k 5 20 node "$BRIDGE_BIN" run --config "$BATS_TEST_TMPDIR/config.json"
   assert_failure
   assert_output_contains "Error:"
-  assert_output_contains "JSON"
+  assert_output_contains "config file $BATS_TEST_TMPDIR/config.json is not valid JSON: "
   assert_output_not_contains "Bridge started successfully"
 }
 
@@ -114,13 +114,14 @@ JSON
   assert_output_contains "Slave ID"
 }
 
-@test "mqtt-bridge fails with a clear error when the MQTT broker is unreachable" {
+# The first connection is not retried: a supervisor starts the bridge again (README, "Broker
+# Down at Start")
+@test "mqtt-bridge exits with a clear error when the MQTT broker is unreachable at start" {
   write_config "mqtt://127.0.0.1:9999" "[]"
 
   # A timeout of 20 s keeps a bridge that retries forever from hanging the test
   run timeout -k 5 20 node "$BRIDGE_BIN" run --config "$BATS_TEST_TMPDIR/config.json"
-  assert_failure
-  [ "$status" -ne 124 ]
+  [ "$status" -eq 1 ]
   assert_output_contains "connecting to mqtt://127.0.0.1:9999"
   assert_output_contains "ECONNREFUSED"
   assert_output_not_contains "Bridge started successfully"

@@ -18,6 +18,9 @@ export const MAX_REOPEN_DELAY_MS = 60_000
 /** Request timeouts in a row after which a TCP connection is replaced */
 const MAX_TCP_TIMEOUTS = 10
 
+/** Message of the error that serialport gives when it closes a port that is not open */
+const PORT_CLOSED_MESSAGE = 'Port is not open'
+
 /**
  * Opens a new connected and configured client
  */
@@ -39,13 +42,25 @@ export function isConnectionLostError(error: unknown): error is ModbusError {
  * modbus-serial stops forwarding the 'error' events of its port when the client
  * closes. An error that the port emits after that (for example from an unplugged
  * adapter) would have no listener, so the port keeps one that ignores it.
+ *
+ * @param onCloseError - Called with the error of a port that did not close. It must not throw.
+ * @returns Resolves when the port is closed, also when it was closed already (for example because
+ *   its adapter was unplugged), and when it did not close. Rejects only when the call throws.
  */
-function closeClient(client: ModbusRTU, callback: () => void): void {
+export async function closeClient(
+  client: ModbusRTU,
+  onCloseError?: (error: unknown) => void
+): Promise<void> {
   const port: unknown = Reflect.get(client, '_port')
   if (port instanceof EventEmitter) port.on('error', () => undefined)
-  client.close(callback)
-  // TCP close only sends FIN. A silent peer can keep the socket open indefinitely.
-  tcpSocket(port)?.destroy()
+  await new Promise<void>((resolve) => {
+    client.close((error?: Error | null) => {
+      if (error && error.message !== PORT_CLOSED_MESSAGE) onCloseError?.(error)
+      resolve()
+    })
+    // TCP close only sends FIN. A silent peer can keep the socket open indefinitely.
+    tcpSocket(port)?.destroy()
+  })
 }
 
 function tcpSocket(port: unknown): Socket | undefined {
@@ -150,26 +165,41 @@ export class ModbusConnection {
   private reopening: Promise<ModbusRTU> | undefined
   private closed = false
   private closing: Promise<void> | undefined
+  // Resolves when the port of the last lost client is closed
+  private lostClientClosed: Promise<void> = Promise.resolve()
   private readonly inFlight = new Set<(error: ModbusError) => void>()
 
   /**
    * @param client - Connected modbus-serial client
    * @param target - Port path or host:port, used in error messages
    * @param open - Opens a new client after the connection is lost
+   * @param onCloseError - Called with the error of a port that did not close. It must not throw.
    */
-  constructor(client: ModbusRTU, target?: string, open?: OpenClient)
+  constructor(
+    client: ModbusRTU,
+    target?: string,
+    open?: OpenClient,
+    onCloseError?: (error: unknown) => void
+  )
   /**
    * @param openError - Error of a failed attempt to open the port. The connection starts
    *   lost: requests reject with a ConnectionLostError, and the first request after
    *   REOPEN_DELAY_MS calls `open`.
    * @param target - Port path or host:port, used in error messages
    * @param open - Opens a new client
+   * @param onCloseError - Called with the error of a port that did not close. It must not throw.
    */
-  constructor(openError: Error, target: string | undefined, open: OpenClient)
+  constructor(
+    openError: Error,
+    target: string | undefined,
+    open: OpenClient,
+    onCloseError?: (error: unknown) => void
+  )
   constructor(
     client: ModbusRTU | Error,
     private readonly target?: string,
-    private readonly open?: OpenClient
+    private readonly open?: OpenClient,
+    private readonly onCloseError?: (error: unknown) => void
   ) {
     if (client instanceof Error) {
       this.state = { client: undefined, lostError: connectionLostError(target, client, false) }
@@ -235,8 +265,22 @@ export class ModbusConnection {
   }
 
   /**
+   * Treat a connection that works as lost: its port is closed, requests in flight reject, and a
+   * later request opens it again.
+   *
+   * @param cause - Why the connection must not be used any more
+   * @returns Resolves when the port is closed, so that another connection can open it
+   */
+  drop(cause: Error): Promise<void> {
+    if (this.state.client) this.lose(this.state.client, cause)
+    return this.lostClientClosed
+  }
+
+  /**
    * Close the client and stop reopening it. Requests in flight reject at once. Resolves when
-   * the port is closed, also when a request was opening it again.
+   * the port is closed, also when a request was opening it again, and when the port did not
+   * close: `onCloseError` gets the error. Rejects only when the call to close throws and there is
+   * no `onCloseError`.
    */
   close(): Promise<void> {
     // The TCP port stores only one close callback. Share it across callers while it runs. The
@@ -259,10 +303,17 @@ export class ModbusConnection {
     // calls back when it closes a TCP client whose socket is closed.
     if (state.lostError !== undefined || !state.client.isOpen) return
 
-    const { client } = state
-    await new Promise<void>((resolve) => {
-      closeClient(client, () => resolve())
-    })
+    await this.closePort(state.client)
+  }
+
+  /** Close a client. An error goes to onCloseError. Rejects only when that is not set. */
+  private async closePort(client: ModbusRTU): Promise<void> {
+    try {
+      await closeClient(client, this.onCloseError)
+    } catch (error) {
+      if (!this.onCloseError) throw error
+      this.onCloseError(error)
+    }
   }
 
   private watch(client: ModbusRTU): void {
@@ -301,7 +352,7 @@ export class ModbusConnection {
     for (const reject of this.inFlight) reject(lostError)
     // serialport closes the port on a disconnect. A port that is still open keeps
     // its lock, and the reopen would fail.
-    if (client.isOpen) closeClient(client, () => undefined)
+    if (client.isOpen) this.lostClientClosed = this.closePort(client)
   }
 
   /** Set the time of the next reopen attempt, and wait longer after that one */
@@ -347,9 +398,7 @@ export class ModbusConnection {
     }
     if (this.closed) {
       // close() was called while the client was opening, and waits until the port is closed
-      await new Promise<void>((resolve) => {
-        closeClient(client, () => resolve())
-      })
+      await this.closePort(client)
       throw lostError
     }
 

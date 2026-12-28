@@ -2,7 +2,7 @@
  * Tests for the BAC-002 room thermostat driver
  *
  * The driver talks to a Modbus emulator over TCP, so every read and write goes through the
- * real Modbus protocol.
+ * real Modbus protocol. The emulated thermostat refuses every address that is not in its list.
  */
 
 import { createServer, type AddressInfo } from 'node:net'
@@ -57,7 +57,11 @@ describe('BAC-002 driver with an emulated device', () => {
   beforeEach(async () => {
     const port = await getFreePort()
     emulator = new ModbusEmulator({ transport: 'tcp', host: '127.0.0.1', port })
-    emulator.addDevice({ slaveId: SLAVE_ID, registers: { holding: { ...SAMPLE_REGISTERS } } })
+    emulator.addDevice({
+      slaveId: SLAVE_ID,
+      refuseUnknownAddresses: true,
+      registers: { holding: { ...SAMPLE_REGISTERS } },
+    })
     await emulator.start()
     transport = await createTCPTransport({
       host: '127.0.0.1',

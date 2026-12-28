@@ -2,7 +2,7 @@
 
 ## Overview
 
-This repository is configured with GitHub Dependabot for automated dependency management, including grouped updates, verification workflows, and automatic approval of safe updates. Dependabot PRs are merged by a maintainer after CI passes.
+This repository is configured with GitHub Dependabot for automated dependency management, including grouped updates and a workflow that verifies the configuration. A maintainer reviews and merges Dependabot PRs after CI passes.
 
 ## Configuration Files
 
@@ -12,12 +12,17 @@ Main Dependabot configuration with:
 
 - **Versioning strategy**: `widen` (library-friendly, broadens version ranges)
 - **GitHub Actions updates**: Weekly grouped updates for all action versions
-- **npm dependencies**: Organized into semantic groups:
-  - `npm-production`: Production dependencies (grouped patch/minor updates)
-  - `npm-dev-tooling`: ESLint, Prettier, Husky, lint-staged
-  - `npm-typescript`: TypeScript and related tools
-  - `npm-testing`: Jest and testing utilities
-  - `npm-types`: All @types/\* packages
+- **npm dependencies**: Minor and patch updates in groups:
+  - `npm-production`: Production dependencies
+  - `npm-eslint-ecosystem`: ESLint and typescript-eslint
+  - `npm-typescript`: TypeScript, ts-node, ts-jest
+  - `npm-testing`: Jest and its types
+  - `npm-git-hooks`: Husky, lint-staged
+  - `npm-formatting`: Prettier
+  - `npm-types`: Other @types/\* packages
+  - `npm-release`: semantic-release
+  - `npm-lerna`: Lerna-Lite packages
+  - `npm-yaml`: js-yaml and its types
   - Security updates: Not grouped (immediate individual PRs)
 
 The `npm` entry for `/` covers the root and all workspace packages.
@@ -35,7 +40,7 @@ This repository contains library packages that will be published and consumed by
 
 For comparison, `increase-if-necessary` is better for applications, while `widen` is recommended for libraries.
 
-### Workflows
+### Workflow
 
 #### `dependabot-verify.yml`
 
@@ -48,36 +53,13 @@ Validates Dependabot configuration coverage:
 
 **Triggers**: On push to main, PR changes to dependabot.yml or package.json files, weekly schedule, manual dispatch
 
-#### `dependabot-auto-merge.yml`
-
-Automated approval and review requests for Dependabot PRs. It never merges.
-
-**Auto-approved**:
-
-- ✅ Patch and minor updates (any dependency)
-
-**Manual review required**:
-
-- ⚠️ Major version updates (any dependency)
-- ⚠️ Production dependency updates (any version)
-
-Patch and minor production updates are both approved and flagged for manual review.
-
-**Features**:
-
-- Fetches Dependabot metadata (dependency type, update type)
-- Automatically approves patch and minor updates
-- Adds labels: `dependabot-approved`, `dependabot-manual-review`
-- Comments on PRs requiring manual review with checklist
-- Requests review from the repository owner on PRs requiring manual review
-
 ## Usage
 
 ### Testing Dependabot Configuration
 
 ```bash
-# Verify all packages are covered
-npm run test
+# Check the configuration on main
+gh workflow run dependabot-verify.yml
 
 # Check workflow runs
 gh run list --workflow=dependabot-verify.yml
@@ -87,16 +69,9 @@ gh run list --workflow=dependabot-verify.yml
 
 Every Dependabot PR is merged by a maintainer, only after all CI checks pass. Open Dependabot PRs are checked weekly, after the Monday run.
 
-**Patch/Minor Updates**:
+**Patch and minor updates**: read the changelog of production dependencies, merge after CI passes.
 
-- Automatically approved
-- Merge after CI passes
-
-**Major Updates & Production Deps**:
-
-- Comment added with review checklist
-- Repository owner review requested
-- Manual approval and merge required
+**Major updates**: read the changelog and the migration guide, and test the affected packages before the merge.
 
 ### Manual Dependabot Triggers
 
@@ -107,14 +82,6 @@ gh api -X POST /repos/{owner}/{repo}/dependabot/updates
 # View Dependabot alerts
 gh api /repos/{owner}/{repo}/dependabot/alerts
 ```
-
-### Customizing Approval and Review Behavior
-
-Edit `.github/workflows/dependabot-auto-merge.yml` to adjust:
-
-- Update types that are auto-approved
-- Update types and dependency types that require manual review
-- Labels applied to PRs
 
 ## Best Practices
 
@@ -132,13 +99,6 @@ Edit `.github/workflows/dependabot-auto-merge.yml` to adjust:
 2. Verify schedule configuration
 3. Check if updates are already at latest version
 4. Review Dependabot logs in Security > Dependabot
-
-### Approval or review comment missing
-
-1. Check the `Dependabot PR Triage` workflow run for the PR
-2. Verify the PR author is `dependabot[bot]`
-3. Verify GitHub token permissions (read for contents, write for PRs)
-4. Review workflow run logs
 
 ### Too many PRs
 
@@ -158,6 +118,5 @@ Edit `.github/workflows/dependabot-auto-merge.yml` to adjust:
 
 - [ ] Multi-ecosystem groups (when stable)
 - [ ] Custom merge strategies per dependency
-- [ ] Slack/email notifications for manual review PRs
 - [ ] Automated changelog generation from Dependabot PRs
 - [ ] Performance metrics tracking for dependency updates

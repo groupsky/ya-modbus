@@ -4,7 +4,9 @@
 
 import { describe, it, expect, beforeEach } from '@jest/globals'
 
+import type { EmulatedDevice as EmulatedDeviceClass } from './device.js'
 import { ModbusEmulator } from './emulator.js'
+import type { DeviceConfig } from './types/config.js'
 import type { EmulatedDevice } from './types/device.js'
 
 describe('EmulatedDevice register storage', () => {
@@ -206,4 +208,56 @@ describe('EmulatedDevice register storage', () => {
       )
     })
   })
+})
+
+describe('slave ID', () => {
+  it.each([1, 247])('accepts %d', (slaveId) => {
+    expect(new ModbusEmulator({ transport: 'memory' }).addDevice({ slaveId }).slaveId).toBe(slaveId)
+  })
+
+  it.each([
+    [0, '0'],
+    [248, '248'],
+    [300, '300'],
+    [-1, '-1'],
+    [1.5, '1.5'],
+    [NaN, 'NaN'],
+    ['1', '"1"'],
+    [undefined, 'undefined'],
+    [null, 'null'],
+  ])('rejects %p', (slaveId, shown) => {
+    const emulator = new ModbusEmulator({ transport: 'memory' })
+    expect(() => emulator.addDevice({ slaveId: slaveId as number })).toThrow(
+      `Slave ID must be a whole number from 1 to 247, got ${shown}`
+    )
+  })
+})
+
+describe('refuseUnknownAddresses', () => {
+  const addDevice = (refuseUnknownAddresses: unknown): EmulatedDeviceClass =>
+    new ModbusEmulator({ transport: 'memory' }).addDevice({
+      slaveId: 1,
+      refuseUnknownAddresses,
+    } as DeviceConfig)
+
+  it.each([
+    ['yes', '"yes"'],
+    ['true', '"true"'],
+    [1, '1'],
+  ])('throws for refuseUnknownAddresses %j', (refuseUnknownAddresses, shown) => {
+    expect(() => addDevice(refuseUnknownAddresses)).toThrow(
+      `refuseUnknownAddresses must be true or false, got ${shown}`
+    )
+  })
+
+  // An empty key in a YAML config file is null
+  it.each([false, null, undefined])(
+    'reads an unknown register as 0 with refuseUnknownAddresses %j',
+    (refuseUnknownAddresses) => {
+      const device = addDevice(refuseUnknownAddresses)
+
+      expect(device.getHoldingRegister(5)).toBe(0)
+      expect(device.refuses('holding', 5, 1)).toBe(false)
+    }
+  )
 })

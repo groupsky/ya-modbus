@@ -51,11 +51,12 @@ updates:
           - 'minor'
           - 'patch'
       # ESLint ecosystem - MUST be upgraded together due to peer dependencies
-      # eslint v9 requires @typescript-eslint v8, which requires matching parser v8
+      # eslint imports @eslint/js in eslint.config.mjs, and needs a typescript-eslint that supports its major
       npm-eslint-ecosystem:
         applies-to: version-updates
         patterns:
           - 'eslint'
+          - '@eslint/js'
           - 'eslint-*'
           - 'typescript-eslint'
           - '@typescript-eslint/eslint-plugin'

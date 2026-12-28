@@ -350,4 +350,12 @@ describe('createServiceVector', () => {
       })
     })
   })
+
+  it('rejects an identification with exception 0x01 when there is no handler for it', async () => {
+    const vector = createServiceVector(() => undefined)
+
+    await expect(vector.readDeviceIdentification(UNIT_ID)).rejects.toMatchObject({
+      modbusErrorCode: 0x01,
+    })
+  })
 })

@@ -1,4 +1,4 @@
-import { describe, it, expect } from '@jest/globals'
+import { describe, it, expect, jest } from '@jest/globals'
 
 import { DeviceStats } from './device-stats.js'
 
@@ -72,6 +72,26 @@ describe('DeviceStats', () => {
       avgReadMs: null,
       readsPerSecond: 0,
     })
+  })
+
+  it('should count reads per second by the elapsed time when the clock is set back', () => {
+    jest.useFakeTimers({ now: 1_760_000_000_000 })
+    try {
+      const stats = new DeviceStats()
+      stats.add('a')
+      jest.advanceTimersByTime(5000)
+      jest.setSystemTime(1_759_996_400_000)
+      stats.record('a', 100, true)
+      jest.advanceTimersByTime(5000)
+
+      expect(stats.report().get('a')).toMatchObject({
+        readsPerSecond: 0.1,
+        // A time that is published stays Unix time
+        lastSuccess: 1_759_996_400_000,
+      })
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   it('should drop a removed device and ignore its late polls', () => {

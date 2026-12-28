@@ -2,6 +2,8 @@
 node_modules/
 yarn.lock
 pnpm-lock.yaml
+# The examples link the packages of this repo. Each release would make a lock file stale
+/examples/*/package-lock.json
 
 # Build outputs
 dist/

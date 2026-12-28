@@ -21,11 +21,12 @@ paths: packages/driver-*/**/*.ts
 
 ## Driver SDK Utilities
 
-Use `@ya-modbus/driver-sdk` for codec functions, validators, and error formatting.
+Use `@ya-modbus/driver-sdk` for codec functions, validators, error formatting, and the read of register blocks.
 
 See: `packages/driver-sdk/src/codec.ts` for buffer transformation functions
 See: `packages/driver-sdk/src/validators.ts` for configuration validators
 See: `packages/driver-sdk/src/errors.ts` for error formatting
+See: `packages/driver-sdk/src/read-blocks.ts` to read each block once and decode its data points (example: `packages/driver-sdm630/src/index.ts`)
 See: `packages/driver-sdk/README.md` for API reference
 See: `packages/driver-ex9em/src/device.ts` for usage examples
 

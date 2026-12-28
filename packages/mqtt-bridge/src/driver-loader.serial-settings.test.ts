@@ -55,7 +55,7 @@ describe('DriverLoader serial settings', () => {
   }
 
   beforeEach(() => {
-    jest.spyOn(console, 'log').mockImplementation(() => undefined)
+    jest.spyOn(console, 'info').mockImplementation(() => undefined)
     connectRTUBuffered = jest.fn(() => Promise.resolve())
     jest.requireMock<jest.Mock>('modbus-serial').mockImplementation(() => ({
       isOpen: true,
@@ -131,7 +131,7 @@ describe('DriverLoader serial settings', () => {
 
       await loader.loadDriver('ya-modbus-driver-test', rtu(settings), 'meter')
 
-      expect(console.log).toHaveBeenCalledWith(
+      expect(console.info).toHaveBeenCalledWith(
         'Device meter uses /dev/ttyUSB0: baud rate 9600, data bits 8, parity odd, stop bits 1, ' +
           `inter-device delay ${delay} ms`
       )
@@ -148,6 +148,28 @@ describe('DriverLoader serial settings', () => {
     await loader.loadDriver('ya-modbus-driver-test', rtu(), 'meter')
 
     expect(loader.getConnectionError('meter')?.message).toContain('cannot open /dev/ttyUSB0')
+  })
+
+  it('should log an error of closing the port to the logger and not to the console', async () => {
+    const error = new Error('Close failed')
+    jest.requireMock<jest.Mock>('modbus-serial').mockImplementation(() => ({
+      isOpen: true,
+      connectRTUBuffered,
+      setTimeout: jest.fn(),
+      on: jest.fn(),
+      close: jest.fn(() => {
+        throw error
+      }),
+    }))
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    const logger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() }
+    loader = new DriverLoader(() => Promise.resolve(oddOnlyDriver), undefined, logger)
+
+    await loader.loadDriver('ya-modbus-driver-test', rtu(), 'meter')
+    await loader.unloadDriver('meter')
+
+    expect(logger.error.mock.calls).toEqual([['Error closing connection:', error]])
+    expect(consoleError).not.toHaveBeenCalled()
   })
 
   describe('driver without DEFAULT_CONFIG', () => {

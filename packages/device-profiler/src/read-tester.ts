@@ -3,8 +3,7 @@
  */
 
 import type { Transport } from '@ya-modbus/driver-types'
-
-import { classifyError, ErrorType } from './error-classifier.js'
+import { classifyError, normalizeModbusError, ErrorType } from '@ya-modbus/transport'
 
 /**
  * Modbus register type
@@ -14,7 +13,24 @@ export enum RegisterType {
   Holding = 'holding',
   /** Input registers (FC04) */
   Input = 'input',
+  /** Coils (FC01), one bit each */
+  Coil = 'coil',
+  /** Discrete inputs (FC02), one bit each */
+  Discrete = 'discrete',
 }
+
+/** Read request of each register type */
+const READ_METHODS = {
+  [RegisterType.Holding]: 'readHoldingRegisters',
+  [RegisterType.Input]: 'readInputRegisters',
+  [RegisterType.Coil]: 'readCoils',
+  [RegisterType.Discrete]: 'readDiscreteInputs',
+} as const satisfies Record<RegisterType, keyof Transport>
+
+/**
+ * The part of a transport that the profiler uses. It has no write methods, so a write does not compile.
+ */
+export type ReadTransport = Pick<Transport, (typeof READ_METHODS)[RegisterType]>
 
 /**
  * Result of a register read test
@@ -22,7 +38,7 @@ export enum RegisterType {
 export interface ReadTestResult {
   /** Whether the read was successful */
   success: boolean
-  /** Register data if successful */
+  /** Data of the response if successful: 2 bytes per register, or 8 coils or discrete inputs per byte */
   data?: Buffer
   /** Time taken for the read operation in milliseconds, without the wait for late replies */
   timing: number
@@ -30,13 +46,15 @@ export interface ReadTestResult {
   error?: string
   /** Classified error type if failed */
   errorType?: ErrorType
+  /** Code of the Modbus exception if the device answered with one, for example 2 */
+  exceptionCode?: number
 }
 
 /**
- * Test reading a register with timing measurement
+ * Test reading registers, coils or discrete inputs with timing measurement
  *
  * @param transport - Modbus transport
- * @param type - Register type (holding or input)
+ * @param type - Register type
  * @param address - Starting register address
  * @param count - Number of registers to read
  * @param getWaitMs - Total time in milliseconds that the transport has waited for late replies
@@ -44,7 +62,7 @@ export interface ReadTestResult {
  * @returns Read test result with timing information
  */
 export async function testRead(
-  transport: Transport,
+  transport: ReadTransport,
   type: RegisterType,
   address: number,
   count: number,
@@ -54,13 +72,7 @@ export async function testRead(
   const startTime = now()
 
   try {
-    let data: Buffer
-    if (type === RegisterType.Holding) {
-      data = await transport.readHoldingRegisters(address, count)
-    } else {
-      data = await transport.readInputRegisters(address, count)
-    }
-
+    const data = await transport[READ_METHODS[type]](address, count)
     const timing = now() - startTime
 
     return {
@@ -71,12 +83,14 @@ export async function testRead(
   } catch (err) {
     const timing = now() - startTime
     const error = err instanceof Error ? err : new Error(String(err))
+    const { modbusCode } = normalizeModbusError(err)
 
     return {
       success: false,
       timing,
       error: error.message,
       errorType: classifyError(error),
+      ...(modbusCode !== undefined && { exceptionCode: modbusCode }),
     }
   }
 }

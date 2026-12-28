@@ -3,6 +3,69 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.21.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.21.0...@ya-modbus/emulator@0.21.1) (2026-12-28)
+
+**Note:** Version bump only for package @ya-modbus/emulator
+
+# [0.21.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.20.1...@ya-modbus/emulator@0.21.0) (2026-12-27)
+
+### Features
+
+* **emulator:** refuse registers that are not in the config ([#1008](https://github.com/groupsky/ya-modbus/issues/1008)) ([b251db4](https://github.com/groupsky/ya-modbus/commit/b251db4584aefcaf50fa82cbb32c5cd5cbccf0db)), closes [#992](https://github.com/groupsky/ya-modbus/issues/992)
+
+## [0.20.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.20.0...@ya-modbus/emulator@0.20.1) (2026-12-26)
+
+### Bug Fixes
+
+* **emulator:** apply data bits and stop bits of the RTU transport ([#985](https://github.com/groupsky/ya-modbus/issues/985)) ([3d863b7](https://github.com/groupsky/ya-modbus/commit/3d863b7ea71d87d49218f3e6184aa1f9cb9f6699))
+* **mqtt-bridge:** support mqtt 5.18.1 for bridge status subscriptions ([#998](https://github.com/groupsky/ya-modbus/issues/998)) ([312c5d8](https://github.com/groupsky/ya-modbus/commit/312c5d88a5b49666bf55e703d3ff8239ed9c5b92))
+
+# [0.20.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.19.0...@ya-modbus/emulator@0.20.0) (2026-12-25)
+
+### Features
+
+* **emulator:** show exception responses in verbose mode ([#978](https://github.com/groupsky/ya-modbus/issues/978)) ([dc931df](https://github.com/groupsky/ya-modbus/commit/dc931dff4f5a876c49e4ede3014f98eb73db7df6)), closes [#310](https://github.com/groupsky/ya-modbus/issues/310)
+
+# [0.19.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.18.1...@ya-modbus/emulator@0.19.0) (2026-12-25)
+
+### Features
+
+* **emulator:** answer Read Device Identification (function 43) ([#977](https://github.com/groupsky/ya-modbus/issues/977)) ([352fc4f](https://github.com/groupsky/ya-modbus/commit/352fc4fa32c9511aae6fb0fafa379e1c1f06b102)), closes [#324](https://github.com/groupsky/ya-modbus/issues/324)
+
+## [0.18.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.18.0...@ya-modbus/emulator@0.18.1) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/emulator
+
+# [0.18.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.17.12...@ya-modbus/emulator@0.18.0) (2026-12-25)
+
+### Features
+
+* **emulator:** make the maxConnections option work ([#976](https://github.com/groupsky/ya-modbus/issues/976)) ([912dc21](https://github.com/groupsky/ya-modbus/commit/912dc2102d65fc0cef855d00ef4ba2f60ecc41ba)), closes [#258](https://github.com/groupsky/ya-modbus/issues/258)
+
+## [0.17.12](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.17.11...@ya-modbus/emulator@0.17.12) (2026-12-25)
+
+### Bug Fixes
+
+* **emulator:** name the host and port in the TCP errors ([#961](https://github.com/groupsky/ya-modbus/issues/961)) ([4156910](https://github.com/groupsky/ya-modbus/commit/4156910dc852a026152da054d22bb2a606a6f8e5)), closes [#276](https://github.com/groupsky/ya-modbus/issues/276)
+
+## [0.17.11](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.17.10...@ya-modbus/emulator@0.17.11) (2026-12-25)
+
+### Bug Fixes
+
+* **emulator:** reject a slave ID or serial setting that is not valid ([#956](https://github.com/groupsky/ya-modbus/issues/956)) ([3e8adcf](https://github.com/groupsky/ya-modbus/commit/3e8adcf9c3a7825924857c34caddf741b2ca21e2)), closes [#247](https://github.com/groupsky/ya-modbus/issues/247)
+
+## [0.17.10](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.17.9...@ya-modbus/emulator@0.17.10) (2026-12-25)
+
+### Bug Fixes
+
+* **emulator:** make overlapping start() and stop() calls safe ([#953](https://github.com/groupsky/ya-modbus/issues/953)) ([ad2d78c](https://github.com/groupsky/ya-modbus/commit/ad2d78cce701b679895b574a8ade4172d6067654)), closes [#272](https://github.com/groupsky/ya-modbus/issues/272)
+
+## [0.17.9](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.17.8...@ya-modbus/emulator@0.17.9) (2026-12-24)
+
+### Bug Fixes
+
+* leave the build info of tsc out of the npm packages ([#935](https://github.com/groupsky/ya-modbus/issues/935)) ([960cb4a](https://github.com/groupsky/ya-modbus/commit/960cb4a5a114a31b5216955a7d7c31a8e3078f0d)), closes [#714](https://github.com/groupsky/ya-modbus/issues/714)
+
 ## [0.17.8](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.17.7...@ya-modbus/emulator@0.17.8) (2026-12-23)
 
 **Note:** Version bump only for package @ya-modbus/emulator

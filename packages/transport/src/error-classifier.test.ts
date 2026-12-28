@@ -1,6 +1,28 @@
 import { classifyError, ErrorType } from './error-classifier.js'
 
 describe('classifyError', () => {
+  describe('error properties, with a message that says nothing', () => {
+    it.each([
+      { properties: { modbusCode: 2 }, expected: ErrorType.ModbusException },
+      { properties: { errno: 'ETIMEDOUT' }, expected: ErrorType.Timeout },
+      { properties: { code: 'ETIMEDOUT' }, expected: ErrorType.Timeout },
+      { properties: { errno: 'CRC' }, expected: ErrorType.CRC },
+    ])('should classify $properties as $expected', ({ properties, expected }) => {
+      expect(classifyError(Object.assign(new Error('Failed'), properties))).toBe(expected)
+      // modbus-serial also rejects with plain objects
+      expect(classifyError({ message: 'Failed', ...properties })).toBe(expected)
+      expect(classifyError(properties)).toBe(expected)
+    })
+
+    it.each([
+      { properties: { modbusCode: 4, errno: 'ETIMEDOUT' }, expected: ErrorType.ModbusException },
+      { properties: { modbusCode: 11 }, expected: ErrorType.ModbusException },
+      { properties: { errno: 'CRC' }, expected: ErrorType.CRC },
+    ])('should trust $properties more than the text', ({ properties, expected }) => {
+      expect(classifyError({ message: 'Request timeout', ...properties })).toBe(expected)
+    })
+  })
+
   describe('timeout errors', () => {
     it('should classify timeout error from message', () => {
       const error = new Error('Timed out')
@@ -82,7 +104,7 @@ describe('classifyError', () => {
   describe('edge cases', () => {
     it('should handle non-Error objects', () => {
       const error = { message: 'timeout' }
-      expect(classifyError(error as Error)).toBe(ErrorType.Timeout)
+      expect(classifyError(error)).toBe(ErrorType.Timeout)
     })
 
     it('should handle errors without message', () => {
@@ -91,8 +113,14 @@ describe('classifyError', () => {
     })
 
     it('should handle null/undefined message', () => {
-      const error = { message: null } as unknown as Error
-      expect(classifyError(error)).toBe(ErrorType.Unknown)
+      expect(classifyError({ message: null })).toBe(ErrorType.Unknown)
     })
+
+    it.each([undefined, null, 42, {}, 'port gone'])(
+      'should classify %j, which is not an error, as unknown',
+      (value) => {
+        expect(classifyError(value)).toBe(ErrorType.Unknown)
+      }
+    )
   })
 })

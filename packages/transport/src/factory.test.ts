@@ -129,9 +129,12 @@ describe('Transport Factory', () => {
     )
   })
 
-  test('should throw error if both a serial port path and host are provided', async () => {
+  test.each([
+    ['path', '/dev/ttyUSB0'],
+    ['USB identity', { usb: { vendorId: '1a86', productId: '7523' } }],
+  ])('should throw error if both a serial port %s and host are provided', async (_, port) => {
     const config = {
-      port: '/dev/ttyUSB0',
+      port,
       host: '192.168.1.100',
       slaveId: 1,
       baudRate: 9600 as const,

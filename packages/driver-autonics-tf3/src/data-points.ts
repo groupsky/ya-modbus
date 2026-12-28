@@ -279,7 +279,15 @@ export const POINT_SPECS: ReadonlyArray<PointSpec> = [
   count('defrost_cycle', 'Defrost Cycle', 'defrost', 1, 0x00c9),
 ]
 
-export const DATA_POINTS: ReadonlyArray<DataPoint> = POINT_SPECS.map((spec) => spec.point)
+/**
+ * Setup groups. They change only on the panel or with a write, so their points are static: with
+ * them, a poll would need 5 requests instead of 2.
+ */
+const SETTING_BLOCKS: ReadonlySet<BlockName> = new Set(['input', 'control', 'defrost'])
+
+export const DATA_POINTS: ReadonlyArray<DataPoint> = POINT_SPECS.map(({ point, block }) =>
+  SETTING_BLOCKS.has(block) ? { ...point, pollType: 'static' } : point
+)
 
 export const SPEC_BY_ID: ReadonlyMap<string, PointSpec> = new Map(
   POINT_SPECS.map((spec) => [spec.point.id, spec])

@@ -139,6 +139,8 @@ Loads a ya-modbus driver package and validates its exports.
   - `devices`: Device registry for multi-device drivers (optional)
   - `defaultConfig`: Default configuration for serial or TCP (optional)
   - `supportedConfig`: Configuration constraints (optional)
+  - `packageName`: Name of the loaded package, also when a short name was given (optional)
+  - `isLocal`: Whether the package was loaded from the current directory (optional)
 
 **Throws:**
 

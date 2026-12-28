@@ -75,6 +75,8 @@ bats tests/01-environment.bats
 
 The local runner uses a shared lock across checkouts. If another run is active, wait for it to finish cleanup before trying again.
 
+The cleanup at the end of a run stops only the processes that the tests started, by their PID files in `/tmp`. A bridge that runs on the same machine for something else keeps running.
+
 ### Manual Setup
 
 For development, you can set up the environment manually:
@@ -110,6 +112,7 @@ tests/e2e/
 │   ├── emulators/
 │   │   ├── port1-single-device.json     # Single device emulator config
 │   │   ├── port1-single-device-alt.json # Single device with other register values
+│   │   ├── port1-identified-device.json # Slave ID 2 with an identification
 │   │   ├── port2-multi-device.json      # Multi-device emulator config
 │   │   ├── tcp-single-device.json       # Single device emulator config (Modbus TCP)
 │   │   └── tcp-slow-device.json         # Emulator on Modbus TCP that answers after 1500 ms

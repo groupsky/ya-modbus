@@ -11,7 +11,8 @@ import { Command, Option } from 'commander'
 
 import { runProfileScan } from './cli.js'
 import { MAX_PORT, MIN_PORT } from './constants.js'
-import { assertOutputWritable } from './output-file.js'
+import { assertEmulatorConfigName } from './emulator-config.js'
+import { assertOutputWritable, isSameFile } from './output-file.js'
 import { OUTPUT_FORMATS, resolveOutput, type OutputFormat } from './output-format.js'
 import { RegisterType } from './read-tester.js'
 import { parseInteger, validateOptions } from './validation.js'
@@ -19,7 +20,7 @@ import { parseInteger, validateOptions } from './validation.js'
 interface CliOptions {
   port: string
   slaveId: number
-  type: string
+  type: RegisterType[]
   start: number
   end: number
   batch: number
@@ -30,6 +31,7 @@ interface CliOptions {
   timeout: number
   format?: OutputFormat
   output?: string
+  emulatorConfig?: string
 }
 
 export const program = new Command()
@@ -40,10 +42,19 @@ program
   .version(getCallerPackageInfo().version)
   .requiredOption('--port <port>', 'Serial port (e.g., /dev/ttyUSB0) or TCP host:port')
   .requiredOption('--slave-id <id>', 'Modbus slave ID (1-247)', parseInteger)
-  .option('--type <type>', 'Register type: holding or input', 'holding')
+  .addOption(
+    new Option('--type <types...>', 'Register type, or several with a space between them')
+      .choices(Object.values(RegisterType))
+      .default([RegisterType.Holding], 'holding')
+  )
   .option('--start <address>', 'Start register address', parseInteger, 0)
   .option('--end <address>', 'End register address', parseInteger, 100)
-  .option('--batch <size>', 'Batch size for reads', parseInteger, 10)
+  .option(
+    '--batch <size>',
+    'Batch size for reads: up to 125 registers, or 2000 coils or discrete inputs. Timing is the average of a batch; use 1 for the time of each register',
+    parseInteger,
+    10
+  )
   .option('--baud <rate>', 'Baud rate for RTU', parseInteger, 9600)
   .addOption(
     new Option('--parity <parity>', 'Parity for RTU')
@@ -60,6 +71,10 @@ program
     ).choices(OUTPUT_FORMATS)
   )
   .option('--output <file>', 'Write the result to a json or yaml file instead of printing it')
+  .option(
+    '--emulator-config <file>',
+    'Also write the values to a yaml or json config file that ya-modbus-emulator starts with'
+  )
   .action(async (options: CliOptions) => {
     try {
       validateOptions(options)
@@ -68,8 +83,13 @@ program
       if (output.file !== undefined) {
         await assertOutputWritable(output.file)
       }
-
-      const registerType = options.type === 'input' ? RegisterType.Input : RegisterType.Holding
+      if (options.emulatorConfig !== undefined) {
+        assertEmulatorConfigName(options.emulatorConfig)
+        await assertOutputWritable(options.emulatorConfig)
+        if (output.file !== undefined && (await isSameFile(output.file, options.emulatorConfig))) {
+          throw new Error('--output and --emulator-config must be two different files')
+        }
+      }
 
       let transport: Awaited<ReturnType<typeof createTransport>>
       // On a serial port, the request after a timeout waits until no late reply can come
@@ -111,12 +131,15 @@ program
 
       await runProfileScan({
         transport,
-        type: registerType,
+        type: options.type,
         startAddress: options.start,
         endAddress: options.end,
         batchSize: options.batch,
         format: output.format,
         ...(output.file !== undefined && { outputFile: output.file }),
+        ...(options.emulatorConfig !== undefined && {
+          emulatorConfig: { file: options.emulatorConfig, slaveId: options.slaveId },
+        }),
         port: options.port,
         getWaitMs: () => waitMs,
       })

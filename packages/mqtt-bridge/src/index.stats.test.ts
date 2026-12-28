@@ -81,8 +81,10 @@ describe('createBridge device stats', () => {
       return {
         start: jest.fn(),
         stop: jest.fn(),
+        clear: jest.fn(),
         scheduleDevice: jest.fn(),
         unscheduleDevice: jest.fn(),
+        whenIdle: () => Promise.resolve(),
       } as any
     })
 
@@ -171,7 +173,7 @@ describe('createBridge device stats', () => {
   })
 
   it('should log one line per device when statsLog is set, and no line otherwise', async () => {
-    const log = jest.spyOn(console, 'log').mockImplementation(() => undefined)
+    const log = jest.spyOn(console, 'info').mockImplementation(() => undefined)
     const logged = await start({ statsInterval: 10, statsLog: true })
     await logged.addDevice(deviceConfig('meter1'))
     read('meter1', 100, true)
@@ -195,7 +197,7 @@ describe('createBridge device stats', () => {
   })
 
   it('should log a device without a successful read as never and n/a', async () => {
-    const log = jest.spyOn(console, 'log').mockImplementation(() => undefined)
+    const log = jest.spyOn(console, 'info').mockImplementation(() => undefined)
     const bridge = await start({ statsInterval: 10, statsLog: true })
     await bridge.addDevice(deviceConfig('meter1'))
 

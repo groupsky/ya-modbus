@@ -202,6 +202,13 @@ cleanup() {
 run_tests() {
   log_step "Running E2E tests..."
 
+  # The tests stop a node process by the ID of the process they started. A node that is a version
+  # manager shim starts the real node as a child, which would keep running. So the real node goes
+  # first in PATH, for the tests only.
+  local node_path
+  node_path="$(node -p process.execPath)"
+  local -x PATH="${node_path%/*}:$PATH"
+
   # Build BATS command with flags
   local bats_cmd=("$BATS_BIN" "${BATS_FLAGS[@]}")
 

@@ -9,15 +9,20 @@ import {
 } from '@ya-modbus/driver-loader'
 import type { DeviceDriver, Transport } from '@ya-modbus/driver-types'
 import {
+  describeSerialPort,
   TransportManager,
   type ModbusError,
+  type PortResolution,
   type RetryLogger,
   type RTUConfig,
+  type SerialPortInfo,
   type TransportConfig,
+  type UsbSerialPort,
 } from '@ya-modbus/transport'
 
 import { DRIVER_NAME_RULE, getDriverPackageCandidates } from './driver-name.js'
-import type { DeviceConfig, DeviceConnection, RTUConnection } from './types.js'
+import { readOnlyTransport } from './read-only-transport.js'
+import type { DeviceConfig, DeviceConnection, Logger, RTUConnection } from './types.js'
 
 /** Loads a driver package by name; the default is `loadDriver` from `@ya-modbus/driver-loader`. Tests pass a fake. */
 type LoadDriverFunction = typeof loadDriverPackage
@@ -70,11 +75,12 @@ const DEFAULT_INTER_DEVICE_DELAY_MS = 150
  * Log of requests that the transport sends again, with YA_MODBUS_DEBUG=1. Without it, a request
  * that works on a later try is not seen, even when every try waits for the timeout.
  */
-function retryLogger(device: string): RetryLogger | undefined {
+function retryLogger(logger: Logger, device: string, slaveId: number): RetryLogger | undefined {
   if (process.env['YA_MODBUS_DEBUG'] !== '1') return undefined
-  return (attempt, error) => {
-    console.warn(
-      `Device ${device}: request failed (try ${attempt}), sending it again: ${error.message}`
+  return (attempt, error, request) => {
+    logger.warn(
+      `Device ${device}: request failed (try ${attempt}), sending it again: ${error.message} ` +
+        `(slave ${slaveId}, ${request})`
     )
   }
 }
@@ -177,17 +183,27 @@ export class DriverLoader {
   private readonly devicePackages = new Map<string, string>()
   private readonly deviceTransports = new Map<string, Transport>()
   private readonly deviceTransportConfigs = new Map<string, TransportConfig>()
+  private readonly unloads = new Map<string, Promise<void>>()
   // Loads that are not finished, by device ID; unloadDriver() marks them removed
   private readonly loads = new Map<
     string,
     { state: { removed: boolean }; done: Promise<unknown> }
   >()
+  // Reads of readOnce() that are not finished, by device ID
+  private readonly singleReads = new Map<string, { cancel: () => Promise<void> }>()
   private readonly loadDriverFn: LoadDriverFunction
   private readonly transportManager: TransportManager
+  private readonly onCloseError = (error: unknown): void =>
+    this.logger.error('Error closing connection:', error)
 
-  constructor(loadDriverFn?: LoadDriverFunction, transportManager?: TransportManager) {
+  constructor(
+    loadDriverFn?: LoadDriverFunction,
+    transportManager?: TransportManager,
+    private readonly logger: Logger = console
+  ) {
     this.loadDriverFn = loadDriverFn ?? loadDriverPackage
-    this.transportManager = transportManager ?? new TransportManager({ startLost: true })
+    this.transportManager =
+      transportManager ?? new TransportManager({ startLost: true, onCloseError: this.onCloseError })
   }
 
   /**
@@ -242,15 +258,15 @@ export class DriverLoader {
     const loadedDriver = selectModel(loaded.loadedDriver, packageName, model)
 
     const device = deviceId ?? packageName
-    if (packageName !== driverName) console.log(`Device ${device} uses driver ${packageName}`)
+    if (packageName !== driverName) this.logger.info(`Device ${device} uses driver ${packageName}`)
     let config: TransportConfig
     if (connection.type === 'rtu') {
       config = {
         ...toRTUConfig(connection, loadedDriver, packageName),
-        logger: retryLogger(device),
+        logger: retryLogger(this.logger, device, connection.slaveId),
       }
-      console.log(
-        `Device ${device} uses ${config.port}: baud rate ${config.baudRate}, ` +
+      this.logger.info(
+        `Device ${device} uses ${describeSerialPort(connection.port)}: baud rate ${config.baudRate}, ` +
           `data bits ${config.dataBits}, parity ${config.parity}, stop bits ${config.stopBits}, ` +
           `inter-device delay ${config.interDeviceDelay} ms`
       )
@@ -262,7 +278,7 @@ export class DriverLoader {
         timeout: connection.timeout,
         maxRetries: connection.attempts,
         retryDelay: connection.retryDelay,
-        logger: retryLogger(device),
+        logger: retryLogger(this.logger, device, connection.slaveId),
       }
     }
 
@@ -309,13 +325,88 @@ export class DriverLoader {
   }
 
   /**
+   * Read a device with a new instance of its driver, on a connection that only this read uses. The
+   * driver cannot write. The connection is closed at the end, also when the device is unloaded.
+   *
+   * @param device - Driver and model, as in loadDriver()
+   * @param connection - Serial connection to use instead of the one of the device
+   * @param read - Reads with the driver
+   * @throws Error of the read, or when the port does not open or the device is unloaded meanwhile
+   */
+  async readOnce(
+    { deviceId, driver: driverName, device: model }: DeviceConfig,
+    connection: RTUConnection,
+    read: (driver: DeviceDriver) => Promise<void>
+  ): Promise<void> {
+    const manager = new TransportManager({ onCloseError: this.onCloseError })
+    let cancelled = false
+    const checkCancelled = (): void => {
+      if (cancelled) throw new Error(`Device ${deviceId} was removed while it was read`)
+    }
+
+    const run = async (): Promise<void> => {
+      const loaded = await loadDriverByName(driverName, this.loadDriverFn)
+      const loadedDriver = selectModel(loaded.loadedDriver, loaded.packageName, model)
+      checkCancelled()
+      const transport = await manager.getTransport({
+        ...toRTUConfig(connection, loadedDriver, loaded.packageName),
+        logger: retryLogger(this.logger, deviceId, connection.slaveId),
+      })
+      checkCancelled()
+      const driver = await loadedDriver.createDriver({
+        transport: readOnlyTransport(transport),
+        slaveId: connection.slaveId,
+        ...(model !== undefined ? { device: model } : {}),
+      })
+      try {
+        await driver.initialize?.()
+        await read(driver)
+      } finally {
+        try {
+          await driver.destroy?.()
+        } catch {
+          // What the read found is still true
+        }
+      }
+      checkCancelled()
+    }
+
+    const done = run().finally(() => manager.closeAll())
+    const singleRead = {
+      cancel: async () => {
+        cancelled = true
+        // Requests that run now reject
+        await manager.closeAll()
+        await done.catch(() => undefined)
+      },
+    }
+    this.singleReads.set(deviceId, singleRead)
+    try {
+      await done
+    } finally {
+      this.singleReads.delete(deviceId)
+    }
+  }
+
+  /**
    * Unload a driver instance and release its transport. The port closes when no other device
    * uses it. A driver that is still loading is stopped: this waits until its load ends and
    * releases its transport, and the load fails.
    *
    * @param deviceId - Device identifier
    */
-  async unloadDriver(deviceId: string): Promise<void> {
+  unloadDriver(deviceId: string): Promise<void> {
+    // A driver is destroyed once, also when its device is removed while it is unloaded
+    const running = this.unloads.get(deviceId)
+    if (running) return running
+    const unload = this.unloadOnce(deviceId).finally(() => this.unloads.delete(deviceId))
+    this.unloads.set(deviceId, unload)
+    return unload
+  }
+
+  private async unloadOnce(deviceId: string): Promise<void> {
+    await this.singleReads.get(deviceId)?.cancel()
+
     const load = this.loads.get(deviceId)
     if (load) {
       load.state.removed = true
@@ -360,6 +451,28 @@ export class DriverLoader {
   getConnectionError(deviceId: string): ModbusError | undefined {
     const config = this.deviceTransportConfigs.get(deviceId)
     return config && this.transportManager.getConnectionError(config)
+  }
+
+  /**
+   * Get the result of the last search for the USB adapter of a device
+   *
+   * @param deviceId - Device identifier
+   * @returns The adapter or the candidates, or undefined for a device whose `port` is not a USB
+   *   identity, or that is not loaded
+   */
+  getAdapter(deviceId: string): PortResolution | undefined {
+    const config = this.deviceTransportConfigs.get(deviceId)
+    return config && this.transportManager.getPortResolution(config)
+  }
+
+  /** List the serial ports, see TransportManager.listPorts() */
+  listPorts(): Promise<SerialPortInfo[]> {
+    return this.transportManager.listPorts()
+  }
+
+  /** Set the USB identities of all devices, so that no device opens the adapter of another one */
+  setKnownPorts(ports: readonly UsbSerialPort[]): void {
+    this.transportManager.setKnownPorts(ports)
   }
 
   /**

@@ -836,4 +836,42 @@ describe('Read Command', () => {
       expect(transportFactory.createTransport).not.toHaveBeenCalled()
     })
   })
+
+  test.each([
+    {
+      packageName: '@ya-modbus/driver-xymd1',
+      isLocal: false,
+      line: 'Driver: @ya-modbus/driver-xymd1 (Test Device, 2 data points)',
+    },
+    {
+      packageName: 'my-driver',
+      isLocal: true,
+      line: 'Driver: my-driver from the current directory (Test Device, 2 data points)',
+    },
+  ])(
+    'should show the loaded driver $packageName on stderr only with --verbose',
+    async ({ packageName, isLocal, line }) => {
+      jest
+        .spyOn(driverLoader, 'loadDriver')
+        .mockResolvedValue({ createDriver: mockCreateDriver, packageName, isLocal })
+      mockDriver.readDataPoint.mockResolvedValue(24.5)
+      const options = {
+        port: '/dev/ttyUSB0',
+        slaveId: 1,
+        dataPoint: ['temperature'],
+        format: 'json' as const,
+      }
+
+      await readCommand(options)
+      expect(consoleWarnSpy).not.toHaveBeenCalled()
+
+      consoleLogSpy.mockClear()
+      await readCommand({ ...options, verbose: true })
+      expect(consoleWarnSpy.mock.calls).toEqual([[line]])
+      // stdout is still valid JSON
+      expect(JSON.parse(consoleLogSpy.mock.calls.flat().join('\n'))).toMatchObject({
+        dataPoints: [{ id: 'temperature', value: 24.5 }],
+      })
+    }
+  )
 })

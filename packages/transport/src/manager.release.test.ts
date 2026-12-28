@@ -17,7 +17,7 @@ jest.mock('modbus-serial')
 
 type MockClient = jest.Mocked<ModbusRTU> & EventEmitter
 
-const rtuConfig: RTUConfig = {
+const rtuConfig: RTUConfig & { port: string } = {
   port: '/dev/ttyUSB0',
   baudRate: 9600,
   dataBits: 8,

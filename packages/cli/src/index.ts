@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 
 import { getCallerPackageInfo } from '@ya-modbus/driver-loader'
-import { Command } from 'commander'
+import { Command, Option } from 'commander'
 
 import { discoverCommand, type DiscoverOptions } from './commands/discover.js'
 import { listDevicesCommand, type ListDevicesOptions } from './commands/list-devices.js'
 import { readCommand, type ReadOptions } from './commands/read.js'
 import { showDefaultsCommand, type ShowDefaultsOptions } from './commands/show-defaults.js'
 import { writeCommand, type WriteOptions } from './commands/write.js'
+import { collectOption } from './utils/collect-option.js'
 import { parseWholeNumberOption } from './utils/parse-whole-number-option.js'
 
 /**
@@ -52,7 +53,7 @@ function addConnectionOptions(command: Command): Command {
         'Pause between attempts in milliseconds (default: 100)',
         parseWholeNumberOption
       )
-      .option('--verbose', 'Print each retry of a failed request')
+      .option('--verbose', 'Print the loaded driver and each retry of a failed request')
 
       // RTU Connection
       .optionsGroup('RTU Connection (choose this OR TCP):')
@@ -84,6 +85,13 @@ function addConnectionOptions(command: Command): Command {
   )
 }
 
+/** Create the output format option of the commands that print data */
+function createFormatOption(): Option {
+  return new Option('-f, --format <type>', 'Output format')
+    .choices(['table', 'json'])
+    .default('table')
+}
+
 const program = new Command()
 
 program
@@ -110,10 +118,10 @@ addConnectionOptions(program.command('read').description('Read data points from 
   .option('--data-point <id...>', 'Data point ID(s) to read')
   .option('--all', 'Read all readable data points')
   .optionsGroup('Output Options:')
-  .option('-f, --format <type>', 'Output format: table or json (default: table)', 'table')
+  .addOption(createFormatOption())
   .addHelpText(
     'after',
-    '\nUse --verbose to show retries. YA_MODBUS_DEBUG is for the MQTT bridge only.'
+    '\nUse --verbose to show the loaded driver and retries. YA_MODBUS_DEBUG is for the MQTT bridge only.'
   )
   .action(async (options: ReadOptions) => {
     try {
@@ -178,20 +186,23 @@ program
   )
   .option(
     '--id <spec>',
-    'Limit search to specific slave IDs (e.g., "1,2,3-5"). Dramatically reduces scan time. Can be specified multiple times'
+    'Limit search to specific slave IDs (e.g., "1,2,3-5"). Dramatically reduces scan time. Can be specified multiple times',
+    collectOption
   )
   .option(
     '--parity <spec>',
-    'Limit search to specific parities (e.g., "none,even"). Can be specified multiple times'
+    'Limit search to specific parities (e.g., "none,even"). Can be specified multiple times',
+    collectOption
   )
   .option(
     '--baud-rate <spec>',
-    'Limit search to specific baud rates (e.g., "9600,19200" or "9600-38400"). Can be specified multiple times'
+    'Limit search to specific baud rates (e.g., "9600,19200" or "9600-38400"). Can be specified multiple times',
+    collectOption
   )
   .optionsGroup('Output Options:')
   .option('--verbose', 'Show detailed progress with current parameters being tested')
   .option('--silent', 'Suppress all output except final result (useful for scripts)')
-  .option('-f, --format <type>', 'Output format: table or json (default: table)', 'table')
+  .addOption(createFormatOption())
   .action(async (options: DiscoverOptions) => {
     try {
       await discoverCommand(options)
@@ -214,7 +225,7 @@ program
     'Driver package name or short name, e.g. xymd1 (auto-detects from cwd if not specified)'
   )
   .optionsGroup('Output Options:')
-  .option('-f, --format <type>', 'Output format: table or json (default: table)', 'table')
+  .addOption(createFormatOption())
   .action(async (options: ListDevicesOptions) => {
     try {
       await listDevicesCommand(options)
@@ -234,7 +245,7 @@ program
     'Driver package name or short name, e.g. xymd1 (auto-detects from cwd if not specified)'
   )
   .optionsGroup('Output Options:')
-  .option('-f, --format <type>', 'Output format: table or json (default: table)', 'table')
+  .addOption(createFormatOption())
   .action(async (options: ShowDefaultsOptions) => {
     try {
       await showDefaultsCommand(options)

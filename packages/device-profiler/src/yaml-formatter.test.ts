@@ -2,9 +2,9 @@
  * Tests for YAML formatter
  */
 
+import { ErrorType } from '@ya-modbus/transport'
 import { load } from 'js-yaml'
 
-import { ErrorType } from './error-classifier.js'
 import { formatJSON } from './json-formatter.js'
 import { RegisterType } from './read-tester.js'
 import type { ScanResult } from './register-scanner.js'

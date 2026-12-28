@@ -2,6 +2,21 @@
  * Verbose logger for Modbus operations
  */
 
+import { GATEWAY_TARGET_DEVICE_FAILED, ILLEGAL_FUNCTION } from './utils/modbus-protocol-helpers.js'
+
+// Exceptions that the emulator answers with
+const EXCEPTION_NAMES: Record<number, string> = {
+  [ILLEGAL_FUNCTION]: 'Illegal Function',
+  0x02: 'Illegal Data Address',
+  0x03: 'Illegal Data Value',
+  [GATEWAY_TARGET_DEVICE_FAILED]: 'no device with this slave ID',
+}
+
+// Function codes with an address in bytes 2-3. Bytes 4-5 are the count, or the value of a write to
+// a single address.
+const COUNT_FUNCTIONS = [0x01, 0x02, 0x03, 0x04, 0x0f, 0x10]
+const SINGLE_WRITE_FUNCTIONS = [0x05, 0x06]
+
 export class VerboseLogger {
   constructor(private enabled: boolean) {}
 
@@ -39,6 +54,38 @@ export class VerboseLogger {
     console.log(this.formatMessage('WRITE', slaveId, functionCode, address, count, formattedValues))
   }
 
+  /** Log a request that gets an exception response */
+  logException(slaveId: number, request: Buffer, exceptionCode: number): void {
+    if (!this.enabled) {
+      return
+    }
+
+    const name = EXCEPTION_NAMES[exceptionCode] ?? 'unknown exception'
+    console.log(
+      `[VERBOSE] EXCEPTION ${this.formatRequest(slaveId, request)} code=${this.formatHex(exceptionCode, 2)} (${name})`
+    )
+  }
+
+  /** Log a request that the device does not answer because it comes too soon after another slave */
+  logIgnored(slaveId: number, request: Buffer): void {
+    if (!this.enabled) {
+      return
+    }
+
+    console.log(
+      `[VERBOSE] IGNORED ${this.formatRequest(slaveId, request)} (too soon after another slave)`
+    )
+  }
+
+  /** Log an answered Read Device Identification request */
+  logIdentify(slaveId: number): void {
+    if (!this.enabled) {
+      return
+    }
+
+    console.log(`[VERBOSE] IDENTIFY slave=${slaveId}`)
+  }
+
   /**
    * Log an error of a transport that does not stop the emulator, such as a client that
    * resets its connection.
@@ -53,6 +100,21 @@ export class VerboseLogger {
 
   private formatHex(value: number, width: number): string {
     return `0x${value.toString(16).toUpperCase().padStart(width, '0')}`
+  }
+
+  // Leaves out what a request that is too short or of an unknown function does not tell
+  private formatRequest(slaveId: number, request: Buffer): string {
+    const parts = [`slave=${slaveId}`]
+    const functionCode = request[1]
+    if (functionCode !== undefined) {
+      parts.push(`func=${this.formatHex(functionCode, 2)}`)
+      const isSingleWrite = SINGLE_WRITE_FUNCTIONS.includes(functionCode)
+      if ((isSingleWrite || COUNT_FUNCTIONS.includes(functionCode)) && request.length >= 6) {
+        parts.push(`addr=${this.formatHex(request.readUInt16BE(2), 4)}`)
+        parts.push(`count=${isSingleWrite ? 1 : request.readUInt16BE(4)}`)
+      }
+    }
+    return parts.join(' ')
   }
 
   private formatValues(values: number[]): string {

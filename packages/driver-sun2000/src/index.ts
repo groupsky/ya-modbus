@@ -12,7 +12,14 @@
  * The inverter accepts only one Modbus TCP connection at a time.
  */
 
-import { readScaledInt16BE, readScaledUInt16BE, readScaledUInt32BE } from '@ya-modbus/driver-sdk'
+import {
+  type BlockRegister,
+  readBlocks,
+  readScaledInt16BE,
+  readScaledUInt16BE,
+  readScaledUInt32BE,
+  type RegisterBlock,
+} from '@ya-modbus/driver-sdk'
 import type {
   CreateDriverFunction,
   DataPoint,
@@ -39,27 +46,18 @@ export const DEFAULT_CONFIG = {
   defaultPort: 502,
 } as const satisfies DefaultTCPConfig
 
-/** One request reads one block of holding registers. */
-interface Block {
-  address: number
-  count: number
-}
+// One request reads one block of holding registers.
 
 /** The seven values from active power to insulation resistance are neighbours */
-const POWER: Block = { address: 32080, count: 9 }
+const POWER: RegisterBlock = { address: 32080, count: 9 }
 /**
  * The two energy counters are read one by one: the registers between them
  * (32108-32113) are not in the register list, so they are not read.
  */
-const TOTAL_ENERGY: Block = { address: 32106, count: 2 }
-const DAILY_ENERGY: Block = { address: 32114, count: 2 }
+const TOTAL_ENERGY: RegisterBlock = { address: 32106, count: 2 }
+const DAILY_ENERGY: RegisterBlock = { address: 32114, count: 2 }
 
-interface Register {
-  block: Block
-  /** Decode the value from the block buffer; `offset` is the byte offset of the register */
-  decode: (buffer: Buffer, offset: number) => number
-  /** Holding register address */
-  register: number
+interface Register extends BlockRegister {
   point: DataPoint
 }
 
@@ -164,26 +162,10 @@ const REGISTER_BY_ID = new Map(REGISTERS.map((r) => [r.point.id, r]))
 export const createDriver: CreateDriverFunction = (config: DriverConfig) => {
   const { transport } = config
 
-  /** Read each needed block once and decode the requested ids */
-  async function read(ids: string[]): Promise<Record<string, unknown>> {
-    const unknown = ids.filter((id) => !REGISTER_BY_ID.has(id))
-    if (unknown.length > 0) {
-      throw new Error(`Unknown data points: ${unknown.join(', ')}`)
-    }
-
-    const wanted = ids.map((id) => REGISTER_BY_ID.get(id) as Register)
-    const blocks = new Set(wanted.map((r) => r.block))
-    const buffers = new Map<Block, Buffer>()
-    for (const block of blocks) {
-      buffers.set(block, await transport.readHoldingRegisters(block.address, block.count))
-    }
-
-    const result: Record<string, unknown> = {}
-    for (const { block, register, decode, point } of wanted) {
-      result[point.id] = decode(buffers.get(block) as Buffer, (register - block.address) * 2)
-    }
-    return result
-  }
+  const read = (ids: string[]): Promise<Record<string, unknown>> =>
+    readBlocks(ids, REGISTER_BY_ID, (address, count) =>
+      transport.readHoldingRegisters(address, count)
+    )
 
   const driver: DeviceDriver = {
     name: 'SUN2000',

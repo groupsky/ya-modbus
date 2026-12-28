@@ -28,6 +28,10 @@ test('release changelog links to breaking commits and keeps their notes', async 
       ['fix!: change the default'],
       ['feat(cli)!: change the flag', 'BREAKING CHANGE: Use --host.\n\nRefs #123'],
       ['fix(cli): change a shortcut', 'BREAKING CHANGE: Use --help.\n\nCloses #124'],
+      [
+        'fix(cli): mention issues (#200)',
+        'Same cause as the fix of #201.\n\nFixes #202\nCloses #203, closes #204, #205\nRefs #206',
+      ],
     ]
     const hashes = messages.map((paragraphs) => {
       writeFileSync('fixture.txt', paragraphs[0])
@@ -47,8 +51,10 @@ test('release changelog links to breaking commits and keeps their notes', async 
     assert.ok(newEntry.includes('BREAKING CHANGES'), newEntry)
     assert.ok(newEntry.includes('Use --host.'), newEntry)
     assert.ok(newEntry.includes('Use --help.'), newEntry)
-    assert.ok(newEntry.includes(`${repository}/issues/123`), newEntry)
-    assert.ok(newEntry.includes(`${repository}/issues/124`), newEntry)
+    const closed = [...newEntry.matchAll(/, closes (.*)/g)].map(([, issues]) =>
+      [...issues.matchAll(/\[#(\d+)\]/g)].map(([, issue]) => issue)
+    )
+    assert.deepEqual(closed, [['124'], ['202', '203', '204']], newEntry)
   } finally {
     process.chdir(rootPath)
     rmSync(location, { recursive: true, force: true })

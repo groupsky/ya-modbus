@@ -135,11 +135,11 @@ The emulator serves 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x0F and 0x10. See `pack
 
 **Solution**: Three polling strategies with different rates.
 
-| Poll Type   | Use Case                | Default Interval | Behavior                   |
-| ----------- | ----------------------- | ---------------- | -------------------------- |
-| `dynamic`   | Real-time measurements  | 1-10 seconds     | Continuous polling         |
-| `static`    | Device metadata         | Once at startup  | Read once, cache forever   |
-| `on-demand` | Configuration registers | Never            | Never polled by the bridge |
+| Poll Type   | Use Case                  | Default Interval | Behavior                                             |
+| ----------- | ------------------------- | ---------------- | ---------------------------------------------------- |
+| `dynamic`   | Real-time measurements    | 1-10 seconds     | Continuous polling                                   |
+| `static`    | Device metadata, settings | Once at startup  | Read once, and again after a write to a static point |
+| `on-demand` | Configuration registers   | Never            | Never polled by the bridge                           |
 
 **Register configuration**: Each register specifies address, type, format, poll type, and optional custom interval.
 
@@ -197,6 +197,10 @@ modbus/
 │   ├── set                  # Data points to write
 │   │   └── result           # Result of each write message
 │   ├── status               # Device status
+│   ├── adapter              # USB adapter of the device, or the candidates
+│   │   ├── set              # Select the USB adapter
+│   │   ├── probe            # Look for the USB adapter of the device
+│   │   └── result           # Result of each adapter command
 │   └── errors/              # Device errors (planned)
 │
 └── bridge/
@@ -206,10 +210,10 @@ modbus/
 
 **State Persistence**:
 
-- File: `./data/bridge-state.json` (configurable)
-- Format: JSON with semver schema versioning
-- Auto-save: On changes + periodic (5 min) + graceful shutdown
-- Recovery: Restore devices and polling state on startup
+- File: `bridge-state.json` in the folder `stateDir` of the config. Without `stateDir` nothing is saved.
+- Content: the USB adapters that were selected at run time, with a format `version`
+- Saved: on every change, in one step (a new file replaces the old one)
+- Start: a selection is used only when the port in the config is still the same. A damaged file is ignored with a warning.
 
 ### 5. Device Discovery & Auto-Detection
 
@@ -477,7 +481,7 @@ For 10 devices @ 9600 baud:
 ### MQTT Security
 
 - **Authentication**: Support username/password, TLS client certificates
-- **Authorization**: Use MQTT ACLs to restrict topic access
+- **Authorization**: Use MQTT ACLs to restrict topic access, first of all who can publish on the command topics `{deviceId}/set`, `{deviceId}/adapter/set` and `{deviceId}/adapter/probe`
 - **Encryption**: TLS 1.2+ for MQTT connections
 
 ### Modbus Security
@@ -508,6 +512,8 @@ For 10 devices @ 9600 baud:
 modbus/bridge/status            # online/offline, retained, with a last-will
 modbus/bridge/status/health     # Overall bridge health (future)
 modbus/{deviceId}/status        # Per-device state, retained
+modbus/{deviceId}/adapter       # USB adapter of the device or the candidates, retained
+modbus/{deviceId}/adapter/result # Result of each adapter command
 modbus/{deviceId}/errors/*      # Per-device errors (future)
 ```
 

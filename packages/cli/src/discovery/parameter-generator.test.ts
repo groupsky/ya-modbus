@@ -180,6 +180,21 @@ describe('generateParameterCombinations', () => {
   })
 
   describe('edge cases', () => {
+    test('gives no combinations when the driver supports no baud rate', () => {
+      const options: GeneratorOptions = {
+        strategy: 'quick',
+        supportedConfig: {
+          validBaudRates: [],
+          validParity: ['none'],
+          validDataBits: [8],
+          validStopBits: [1],
+          validAddressRange: [1, 10],
+        },
+      }
+
+      expect(Array.from(generateParameterCombinations(options))).toEqual([])
+    })
+
     test('handles missing SUPPORTED_CONFIG gracefully', () => {
       const options: GeneratorOptions = {
         strategy: 'quick',

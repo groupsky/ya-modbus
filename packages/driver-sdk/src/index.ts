@@ -5,6 +5,7 @@
  * - Buffer encoding/decoding for scaled register values
  * - Configuration validation with type narrowing
  * - Consistent error message formatting
+ * - Reading data points in blocks of registers
  *
  * @example
  * ```typescript
@@ -30,3 +31,4 @@
 export * from './codec.js'
 export * from './validators.js'
 export * from './errors.js'
+export * from './read-blocks.js'

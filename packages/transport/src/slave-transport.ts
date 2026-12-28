@@ -5,6 +5,7 @@ import type ModbusRTU from 'modbus-serial'
 import { checkLength } from './answer-length.js'
 import { toConnection, type ModbusConnection } from './connection.js'
 import { LastRequest } from './last-request.js'
+import { formatRequest } from './request-context.js'
 import { withRetry, type RetryLogger } from './retry.js'
 import { checkRegisterValue, checkWriteEcho } from './write-echo.js'
 
@@ -46,7 +47,7 @@ export class SlaveTransport implements Transport {
    * @param client - Shared connection, or a ModbusRTU client that is not shared with other transports
    * @param mutex - Shared mutex for serializing operations on the bus
    * @param maxRetries - Maximum retry attempts for failed operations (default: 3)
-   * @param logger - Optional callback to log retry attempts
+   * @param logger - Optional callback to log retry attempts, with a description of the request
    * @param interDeviceDelay - Pause in milliseconds before a request to this slave when the
    *   previous request on the connection went to another slave, counted from the end of that
    *   request (default: 0, no pause)
@@ -68,28 +69,28 @@ export class SlaveTransport implements Transport {
   }
 
   async readHoldingRegisters(address: number, count: number): Promise<Buffer> {
-    return this.request(async (client) => {
+    return this.request('readHoldingRegisters', address, count, async (client) => {
       const result = await client.readHoldingRegisters(address, count)
       return checkLength(result.buffer, count * 2)
     })
   }
 
   async readInputRegisters(address: number, count: number): Promise<Buffer> {
-    return this.request(async (client) => {
+    return this.request('readInputRegisters', address, count, async (client) => {
       const result = await client.readInputRegisters(address, count)
       return checkLength(result.buffer, count * 2)
     })
   }
 
   async readCoils(address: number, count: number): Promise<Buffer> {
-    return this.request(async (client) => {
+    return this.request('readCoils', address, count, async (client) => {
       const result = await client.readCoils(address, count)
       return checkLength(result.buffer, Math.ceil(count / 8))
     })
   }
 
   async readDiscreteInputs(address: number, count: number): Promise<Buffer> {
-    return this.request(async (client) => {
+    return this.request('readDiscreteInputs', address, count, async (client) => {
       const result = await client.readDiscreteInputs(address, count)
       return checkLength(result.buffer, Math.ceil(count / 8))
     })
@@ -97,7 +98,7 @@ export class SlaveTransport implements Transport {
 
   async writeSingleRegister(address: number, value: number): Promise<void> {
     checkRegisterValue(address, value)
-    return this.request(async (client) => {
+    return this.request('writeSingleRegister', address, value, async (client) => {
       const echo = await client.writeRegister(address, value)
       // modbus-serial sends only the integer part
       checkWriteEcho(address, Math.trunc(value), echo.address, echo.value)
@@ -105,21 +106,21 @@ export class SlaveTransport implements Transport {
   }
 
   async writeMultipleRegisters(address: number, values: Buffer): Promise<void> {
-    return this.request(async (client) => {
+    return this.request('writeMultipleRegisters', address, values, async (client) => {
       const echo = await client.writeRegisters(address, values)
       checkWriteEcho(address, values.length / 2, echo.address, echo.length)
     })
   }
 
   async writeSingleCoil(address: number, value: boolean): Promise<void> {
-    return this.request(async (client) => {
+    return this.request('writeSingleCoil', address, value, async (client) => {
       const echo = await client.writeCoil(address, value)
       checkWriteEcho(address, value, echo.address, echo.state)
     })
   }
 
   async writeMultipleCoils(address: number, values: Buffer): Promise<void> {
-    return this.request(async (client) => {
+    return this.request('writeMultipleCoils', address, values, async (client) => {
       // Convert Buffer to boolean array
       const bools: boolean[] = []
       for (let i = 0; i < values.length * 8; i++) {
@@ -154,7 +155,15 @@ export class SlaveTransport implements Transport {
    * request uses the bus, wait for the pause after a request to another slave and send it
    * with retries
    */
-  private request<T>(send: (client: ModbusRTU) => Promise<T>): Promise<T> {
+  private request<T>(
+    method: Exclude<keyof Transport, 'close'>,
+    address: number,
+    value: number | boolean | Buffer,
+    send: (client: ModbusRTU) => Promise<T>
+  ): Promise<T> {
+    const { logger } = this
+    const logRetry: RetryLogger | undefined =
+      logger && ((attempt, error) => logger(attempt, error, formatRequest(method, address, value)))
     return this.lastRequest.run(
       this.slaveId,
       () =>
@@ -166,7 +175,7 @@ export class SlaveTransport implements Transport {
         this.mutex.runExclusive(async () => {
           await this.lastRequest.waitBefore(this.slaveId, this.interDeviceDelay)
           try {
-            return await withRetry(watchedSend, this.maxRetries, this.logger, this.retryDelay)
+            return await withRetry(watchedSend, this.maxRetries, logRetry, this.retryDelay)
           } finally {
             this.lastRequest.ended(this.slaveId)
           }

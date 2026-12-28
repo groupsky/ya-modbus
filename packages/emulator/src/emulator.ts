@@ -7,14 +7,26 @@ import type { BaseTransport } from './transports/base.js'
 import { MemoryTransport } from './transports/memory.js'
 import { RtuTransport } from './transports/rtu.js'
 import { TcpTransport } from './transports/tcp.js'
-import type { EmulatorConfig, DeviceConfig } from './types/config.js'
-import { GATEWAY_TARGET_DEVICE_FAILED } from './utils/modbus-protocol-helpers.js'
+import type { EmulatorConfig, DeviceConfig, DeviceIdentification } from './types/config.js'
+import {
+  GATEWAY_TARGET_DEVICE_FAILED,
+  ILLEGAL_FUNCTION,
+  ModbusExceptionError,
+  READ_DEVICE_IDENTIFICATION,
+} from './utils/modbus-protocol-helpers.js'
+import {
+  validateMaxConnections,
+  validateSerialSettings,
+  validateTcpPort,
+} from './utils/validate-config.js'
 import { VerboseLogger } from './verbose-logger.js'
 
 export class ModbusEmulator {
   private devices: Map<number, EmulatedDevice> = new Map()
   private transport: BaseTransport
   private started = false
+  private starting?: Promise<void>
+  private stopping?: Promise<void>
   private verboseLogger?: VerboseLogger
   // The slave that answered last, and when (performance.now())
   private lastAnswer?: { slaveId: number; at: number }
@@ -25,11 +37,18 @@ export class ModbusEmulator {
       this.verboseLogger = new VerboseLogger(true)
     }
 
+    validateSerialSettings(config)
+    // An empty key in a YAML config file is null
+    const maxConnections = config.maxConnections ?? undefined
+    if (maxConnections !== undefined) {
+      validateMaxConnections(maxConnections)
+    }
+
     // Create transport based on config
     if (config.transport === 'memory') {
       this.transport = new MemoryTransport()
     } else if (config.transport === 'rtu') {
-      if (!config.port || typeof config.port !== 'string') {
+      if (!config.port || typeof config.port !== 'string' || config.port.trim() === '') {
         throw new Error('RTU transport requires port (serial port path)')
       }
       // Build RTU config with only defined properties (exactOptionalPropertyTypes)
@@ -57,19 +76,12 @@ export class ModbusEmulator {
       if (config.port === undefined || config.port === null) {
         throw new Error('TCP transport requires port')
       }
-      if (
-        !Number.isInteger(config.port) ||
-        (config.port as number) < 0 ||
-        (config.port as number) > 65535
-      ) {
-        throw new Error(
-          `TCP port must be a whole number from 0 to 65535 (0 picks a free port), got ${typeof config.port === 'string' ? JSON.stringify(config.port) : String(config.port)}`
-        )
-      }
+      validateTcpPort(config.port)
       this.transport = new TcpTransport(
         {
           host: config.host,
-          port: config.port as number,
+          port: config.port,
+          ...(maxConnections !== undefined && { maxConnections }),
         },
         this.verboseLogger
       )
@@ -79,22 +91,62 @@ export class ModbusEmulator {
 
     // Set up request handler
     this.transport.onRequest(this.handleRequest.bind(this))
+    this.transport.onIdentify(this.handleIdentify.bind(this))
   }
 
   async start(): Promise<void> {
+    if (this.stopping) {
+      throw new Error('Emulator is stopping')
+    }
     if (this.started) {
       throw new Error('Emulator already started')
     }
+    if (this.starting) {
+      throw new Error('Emulator already starting')
+    }
+    this.starting = this.startTransport().finally(() => {
+      delete this.starting
+    })
+    return this.starting
+  }
+
+  private async startTransport(): Promise<void> {
     await this.transport.start()
+    // The transport may have started just before stop() was called
+    if (this.stopping) {
+      throw new Error('Transport stopped during initialization')
+    }
     this.started = true
   }
 
+  /**
+   * Stops the emulator, also while start() is still pending; that start() then rejects. A call
+   * while an earlier one is still pending returns the promise of that call. When stopping fails,
+   * the emulator stays started, so a later stop() tries again.
+   */
   async stop(): Promise<void> {
-    if (!this.started) {
+    if (!this.started && !this.starting) {
       return
     }
-    await this.transport.stop()
-    this.started = false
+    this.stopping ??= this.stopTransport().finally(() => {
+      delete this.stopping
+    })
+    return this.stopping
+  }
+
+  private async stopTransport(): Promise<void> {
+    const { starting } = this
+    try {
+      await this.transport.stop()
+      this.started = false
+    } catch (err) {
+      // The transport still holds its port
+      this.started = true
+      throw err
+    } finally {
+      // A new start() is possible only after the cancelled one has rejected
+      await starting?.catch(() => undefined)
+    }
   }
 
   private async handleRequest(slaveId: number, request: Buffer): Promise<Buffer> {
@@ -108,9 +160,58 @@ export class ModbusEmulator {
       const functionCode = request[1]
       response[1] = functionCode !== undefined ? functionCode | 0x80 : 0x80
       response[2] = GATEWAY_TARGET_DEVICE_FAILED
+      this.logException(slaveId, request, response)
       return response
     }
 
+    await this.waitUntilAnswer(device, request)
+
+    // Import dynamically to avoid circular dependency issues
+    const { handleModbusRequest } = await import('./behaviors/function-codes.js')
+    const response = handleModbusRequest(device, request, this.verboseLogger)
+    this.lastAnswer = { slaveId, at: performance.now() }
+    this.logException(slaveId, request, response)
+    return response
+  }
+
+  // Prints a line when the response is an exception
+  private logException(slaveId: number, request: Buffer, response: Buffer): void {
+    if ((response.readUInt8(1) & 0x80) !== 0) {
+      this.verboseLogger?.logException(slaveId, request, response.readUInt8(2))
+    }
+  }
+
+  /**
+   * Read Device Identification on the TCP and RTU transports, where modbus-serial reads the
+   * request and builds the response
+   */
+  private async handleIdentify(slaveId: number): Promise<DeviceIdentification> {
+    // modbus-serial does not pass the request on. The timing needs only its length.
+    const request = Buffer.from([slaveId, READ_DEVICE_IDENTIFICATION, 0x0e, 0x01, 0x00])
+    const device = this.devices.get(slaveId)
+    if (!device) {
+      this.verboseLogger?.logException(slaveId, request, GATEWAY_TARGET_DEVICE_FAILED)
+      throw new ModbusExceptionError(READ_DEVICE_IDENTIFICATION, GATEWAY_TARGET_DEVICE_FAILED)
+    }
+
+    await this.waitUntilAnswer(device, request)
+    this.lastAnswer = { slaveId, at: performance.now() }
+
+    const identification = device.getIdentification()
+    if (!identification) {
+      this.verboseLogger?.logException(slaveId, request, ILLEGAL_FUNCTION)
+      throw new ModbusExceptionError(READ_DEVICE_IDENTIFICATION, ILLEGAL_FUNCTION)
+    }
+    this.verboseLogger?.logIdentify(slaveId)
+    return identification
+  }
+
+  /**
+   * Waits as long as the device takes to answer the request. Never resolves when the device
+   * ignores the request, so the client runs into its timeout.
+   */
+  private async waitUntilAnswer(device: EmulatedDevice, request: Buffer): Promise<void> {
+    const { slaveId } = device
     const timingSimulator = device.getTimingSimulator()
     const { lastAnswer } = this
     if (
@@ -118,8 +219,8 @@ export class ModbusEmulator {
       lastAnswer.slaveId !== slaveId &&
       timingSimulator?.ignoresRequest(performance.now() - lastAnswer.at) === true
     ) {
-      // No answer, so the client runs into its timeout
-      return new Promise<Buffer>(() => undefined)
+      this.verboseLogger?.logIgnored(slaveId, request)
+      return new Promise<void>(() => undefined)
     }
 
     // Apply timing delay if configured
@@ -128,12 +229,6 @@ export class ModbusEmulator {
       const registerCount = this.parseRegisterCount(request)
       await timingSimulator.delay(request, registerCount)
     }
-
-    // Import dynamically to avoid circular dependency issues
-    const { handleModbusRequest } = await import('./behaviors/function-codes.js')
-    const response = handleModbusRequest(device, request, this.verboseLogger)
-    this.lastAnswer = { slaveId, at: performance.now() }
-    return response
   }
 
   /**

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from '@jest/globals'
+import { describe, it, expect, beforeEach, jest } from '@jest/globals'
 
 import { DEFAULT_HEARTBEAT_MS, PublishFilter } from './publish-filter.js'
 import type { PublishConfig } from './types.js'
@@ -61,6 +61,20 @@ describe('PublishFilter', () => {
     expect(filter.shouldPublish('two', { a: 1 }, onChange, false, 1)).toBe(false)
     filter.forget()
     expect(filter.shouldPublish('two', { a: 1 }, onChange, false, 2)).toBe(true)
+  })
+
+  it('publishes at the heartbeat after the clock was set back', () => {
+    jest.useFakeTimers()
+    try {
+      filter.shouldPublish('dev', { a: 1 }, onChange)
+      jest.setSystemTime(Date.now() - 3_600_000)
+      jest.advanceTimersByTime(59_999)
+      expect(filter.shouldPublish('dev', { a: 1 }, onChange)).toBe(false)
+      jest.advanceTimersByTime(1)
+      expect(filter.shouldPublish('dev', { a: 1 }, onChange)).toBe(true)
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   it('keeps the devices apart', () => {

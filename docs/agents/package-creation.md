@@ -47,6 +47,7 @@ ALL packages MUST use consistent tsconfig structure:
 - `module`: `"./dist/esm/src/index.js"`
 - `types`: `"./dist/esm/src/index.d.ts"`
 - `exports["."]` points to `dist/{esm,cjs}/src/index.js`
+- `files`: `dist`, `!**/*.tsbuildinfo`, `README.md`, `CHANGELOG.md`. `npm run validate:publint` fails when a package ships a `*.tsbuildinfo` file
 - `bin` (if present): `"./dist/esm/bin/<name>.js"`
 - Bin files MUST include shebang (`#!/usr/bin/env node` as first line)
 - Build script MUST set executable permissions on bin files (ESM and CJS)
@@ -74,22 +75,34 @@ Root configs have `esModuleInterop: true` which synthesizes default exports for 
 
 All packages require 95% coverage (branches, functions, lines, statements).
 
-See: packages/driver-xymd1/jest.config.cjs (coverageThreshold section) for required configuration.
+See: packages/driver-xymd1/jest.config.cjs (coverageThreshold section) for required configuration. It counts when Jest runs in the package folder. The root jest.config.js takes it out of the projects and checks its own threshold over all packages.
 
 ### Root Configuration Updates
 
 CRITICAL: When creating a new package, update these root files:
 
-1. **jest.config.js** - Add package to projects array (tests won't run from root otherwise)
+1. **jest.config.js** - Add the folder name to the packages array (tests won't run from root otherwise)
 2. **tsconfig.lint-base.json** - Add package to paths mapping (ESLint won't resolve imports)
 
-NOTE: No longer need to update root tsconfig.json - packages handle their own build configurations.
+There is no root tsconfig.json: `lerna run` builds and typechecks each package with its own tsconfig files.
+
+### Typecheck
+
+- Fresh checkout, no build: `npx tsc -p packages/<name>/tsconfig.lint.json` typechecks one package and its tests against the sources of the other packages. `npm run typecheck:tests` does it for all packages
+- `npm run typecheck` in a package reads the built types of the packages it depends on. RUN `npm run build` at the root BEFORE it. Without the build it fails with "Cannot find module '@ya-modbus/driver-types'"
 
 ### Naming Patterns
 
 - All packages except bin-only wrappers: `@ya-modbus/<name>` (scoped naming)
 - Driver folders: `packages/driver-<device>`
 - Driver package names: `@ya-modbus/driver-<device>`
+
+### Internal Dependencies
+
+- `dependencies` on workspace packages: caret range of the current version, lerna keeps it current
+- `devDependencies` on workspace packages: ALWAYS `*`. lerna does not update them, and an old range makes npm install an old copy from the registry
+
+See: docs/agents/release.md for which packages get a new version
 
 ### Engines Field
 
@@ -105,7 +118,7 @@ Unscoped packages that only exist so `npx <name>` works (`ya-modbus`, `ya-modbus
 - `bin/<name>.js`: plain ESM JavaScript with shebang, executable bit set, no build step
 - NO `main`, `exports`, tsconfig files, jest.config.cjs, AGENTS.md or build script
 - `bin` command name MUST equal the package name and the command of the target package
-- Dependency on the target package uses a caret range of its current version, like other internal dependencies: lerna keeps it current and publishes the wrapper with every target release
+- Dependency on the target package uses a caret range of its current version, like other internal `dependencies`: lerna keeps it current and publishes the wrapper with every target release
 - `files`: `bin`, `README.md`, `CHANGELOG.md`
 - Behavior is verified by `npm run validate:bins`, not by jest: the bin MUST exit 0 on `--help` and print the version of the target package (not its own) on `--version`
 - `examples/verify-coverage.js` skips them, see docs/agents/examples.md

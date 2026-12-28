@@ -1,6 +1,7 @@
 /**
  * The driver against an emulated MOD-16RO over a real TCP connection: every data point is
- * read, and every output is written.
+ * read, and every output is written. The emulated module refuses every address that is not in
+ * its list.
  *
  * The emulator keeps holding registers (FC 03), input registers (FC 04) and coils apart. A real
  * module shows a written coil 0x330 + n in bit n of register 0x33; the emulator does not, so the
@@ -30,6 +31,9 @@ const getFreePort = (): Promise<number> =>
 
 const OUTPUT_IDS = Array.from({ length: 16 }, (_, i) => `output_${i + 1}`)
 
+/** Not in the manual. The driver reads them as part of a block (see issue #1011). */
+const UNLISTED_INPUT = { 0x07: 0, 0x09: 0, 0x0a: 0, 0x0b: 0 }
+
 /** A module on a 115200 8E1 bus, firmware 1.1, with outputs 4 and 15 on */
 const REGISTERS = {
   holding: {
@@ -51,7 +55,10 @@ const REGISTERS = {
     0x24: 0x869f,
     0x25: 0x0001, // 99999
     0x33: 0x4008,
+    ...UNLISTED_INPUT,
   },
+  // One coil for each output, all off
+  coils: Object.fromEntries(OUTPUT_IDS.map((_, bit) => [0x330 + bit, false])),
 }
 
 describe('driver with an emulated MOD-16RO', () => {
@@ -62,7 +69,7 @@ describe('driver with an emulated MOD-16RO', () => {
   beforeEach(async () => {
     const port = await getFreePort()
     emulator = new ModbusEmulator({ transport: 'tcp', host: HOST, port })
-    emulator.addDevice({ slaveId: 2, registers: REGISTERS })
+    emulator.addDevice({ slaveId: 2, refuseUnknownAddresses: true, registers: REGISTERS })
     await emulator.start()
 
     const transport = await createTCPTransport({ host: HOST, port, slaveId: 2, timeout: 2000 })

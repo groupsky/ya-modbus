@@ -380,7 +380,7 @@ describe('DriverLoader', () => {
           }),
           transportManager
         )
-        jest.spyOn(console, 'log').mockImplementation(() => undefined)
+        jest.spyOn(console, 'info').mockImplementation(() => undefined)
 
         await loader.loadDriver('ya-modbus-driver-test', connection, 'meter')
 
@@ -406,7 +406,7 @@ describe('DriverLoader', () => {
 
       it('should load @ya-modbus/driver-<name> and log it', async () => {
         const mockLoadDriver = jest.fn<typeof loadDriver>().mockResolvedValue(loadedDriver)
-        const log = jest.spyOn(console, 'log').mockImplementation(() => {})
+        const log = jest.spyOn(console, 'info').mockImplementation(() => {})
         const loader = new DriverLoader(mockLoadDriver, createMockTransportManager())
 
         await expect(loader.loadDriver('xymd1', connection, 'device1')).resolves.toBe(mockDriver)
@@ -421,7 +421,7 @@ describe('DriverLoader', () => {
           .fn<typeof loadDriver>()
           .mockRejectedValueOnce(notFound('@ya-modbus/driver-test'))
           .mockResolvedValueOnce(loadedDriver)
-        const log = jest.spyOn(console, 'log').mockImplementation(() => {})
+        const log = jest.spyOn(console, 'info').mockImplementation(() => {})
         const loader = new DriverLoader(mockLoadDriver, createMockTransportManager())
 
         await loader.loadDriver('test', connection, 'device1')
@@ -609,9 +609,10 @@ describe('DriverLoader', () => {
       }
 
       await loader.loadDriver('ya-modbus-driver-test', connection, 'device1')
-      await loader.unloadDriver('device1')
+      // Also when a second call comes before the first one is done
+      await Promise.all([loader.unloadDriver('device1'), loader.unloadDriver('device1')])
 
-      expect(mockDestroy).toHaveBeenCalled()
+      expect(mockDestroy).toHaveBeenCalledTimes(1)
     })
 
     it('should not throw if driver has no destroy method', async () => {

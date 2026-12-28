@@ -43,10 +43,6 @@ describe('parseBaudRate', () => {
     expect(parseBaudRate('9600 - 19200')).toEqual([9600, 14400, 19200])
   })
 
-  test('should skip empty parts in comma-separated list', () => {
-    expect(parseBaudRate('9600,,19200')).toEqual([9600, 19200])
-  })
-
   test.each([
     ['invalid baud rate', '1200'],
     ['invalid in list', '9600,1200,19200'],
@@ -84,5 +80,18 @@ describe('parseBaudRate', () => {
 
   test('should handle range with only endpoints', () => {
     expect(parseBaudRate('9600-14400')).toEqual([9600, 14400])
+  })
+
+  test.each(['9600,,19200', ',9600,19200', '9600,19200,'])(
+    'should skip the empty part of "%s"',
+    (spec) => {
+      expect(parseBaudRate(spec)).toEqual([9600, 19200])
+    }
+  )
+
+  test.each([',', ' , ,'])('should throw error for "%s", a list without a value', (spec) => {
+    expect(() => parseBaudRate(spec)).toThrow(
+      `Invalid baud rate specification: no value in "${spec}"`
+    )
   })
 })

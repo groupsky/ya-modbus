@@ -29,10 +29,16 @@ export class FixedOrderLines {
 
   constructor(private devices: FixedOrderDevices) {}
 
-  /** Add a device at the end of the order of its line */
-  add(key: string, deviceId: string): void {
+  /** Add a device to its line, in front of the first device in `before`, or else at the end */
+  add(key: string, deviceId: string, before: readonly string[] = []): void {
     const line = this.lines.get(key) ?? { order: [], next: 0, active: false }
-    line.order.push(deviceId)
+    const index = line.order.findIndex((id) => before.includes(id))
+    if (index < 0) line.order.push(deviceId)
+    else {
+      line.order.splice(index, 0, deviceId)
+      // The device whose turn is next keeps its turn
+      if (index < line.next) line.next++
+    }
     this.lines.set(key, line)
   }
 

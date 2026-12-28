@@ -1,5 +1,6 @@
+import { ErrorType } from '@ya-modbus/transport'
+
 import { formatProgress, formatSummary } from './console-formatter.js'
-import { ErrorType } from './error-classifier.js'
 import { RegisterType } from './read-tester.js'
 import type { ScanResult } from './register-scanner.js'
 
@@ -36,6 +37,33 @@ describe('formatProgress', () => {
   it('should handle total of 0', () => {
     const output = formatProgress(0, 0)
     expect(output).toContain('0%')
+  })
+
+  it('should not show 100% before the last register', () => {
+    expect(formatProgress(65535, 65536)).toBe('Progress: 65535/65536 (99%)')
+  })
+
+  it('should show no time without the elapsed time', () => {
+    expect(formatProgress(120, 1000)).toBe('Progress: 120/1000 (12%)')
+  })
+
+  it.each([
+    [120, 1000, 65_000, 'Progress: 120/1000 (12%) | Elapsed: 1m 5s | ETA: 7m 56s'],
+    [50, 100, 1_000, 'Progress: 50/100 (50%) | Elapsed: 1s | ETA: 1s'],
+    [1, 61, 1_000, 'Progress: 1/61 (2%) | Elapsed: 1s | ETA: 1m 0s'],
+    [120, 65536, 360_000, 'Progress: 120/65536 (0%) | Elapsed: 6m 0s | ETA: 54h 30m'],
+    [1, 2, 3_599_999, 'Progress: 1/2 (50%) | Elapsed: 59m 59s | ETA: 59m 59s'],
+    [1, 2, 3_600_000, 'Progress: 1/2 (50%) | Elapsed: 1h 0m | ETA: 1h 0m'],
+  ])('should show the times of %d/%d after %d ms', (current, total, elapsedMs, expected) => {
+    expect(formatProgress(current, total, elapsedMs)).toBe(expected)
+  })
+
+  it.each([
+    ['before the first second', 50, 100, 999, 'Progress: 50/100 (50%) | Elapsed: 0s'],
+    ['before the first register', 0, 100, 5_000, 'Progress: 0/100 (0%) | Elapsed: 5s'],
+    ['at 100%', 100, 100, 65_000, 'Progress: 100/100 (100%) | Elapsed: 1m 5s'],
+  ])('should show no ETA %s', (_case, current, total, elapsedMs, expected) => {
+    expect(formatProgress(current, total, elapsedMs)).toBe(expected)
   })
 })
 

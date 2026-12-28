@@ -74,6 +74,42 @@ describe('CLI Entry Point - Integration Tests', () => {
     }
   }
 
+  // A typing mistake such as `--format jsn` printed a table where a script expects JSON
+  it.each([
+    { command: 'read', args: ['--all'], action: jest.mocked(readModule.readCommand) },
+    {
+      command: 'discover',
+      args: ['--port', '/dev/ttyUSB0'],
+      action: jest.mocked(discoverModule.discoverCommand),
+    },
+    {
+      command: 'list-devices',
+      args: [],
+      action: jest.mocked(listDevicesModule.listDevicesCommand),
+    },
+    {
+      command: 'show-defaults',
+      args: [],
+      action: jest.mocked(showDefaultsModule.showDefaultsCommand),
+    },
+  ])('should reject an unknown --format for $command', async ({ command, args, action }) => {
+    const stderrWriteSpy = jest.spyOn(process.stderr, 'write').mockImplementation()
+
+    try {
+      await expect(
+        program.parseAsync(['node', 'ya-modbus', command, ...args, '--format', 'jsn'])
+      ).rejects.toThrow('process.exit called')
+
+      expect(processExitSpy).toHaveBeenCalledWith(1)
+      expect(stderrWriteSpy.mock.calls.join('')).toContain(
+        "argument 'jsn' is invalid. Allowed choices are table, json."
+      )
+      expect(action).not.toHaveBeenCalled()
+    } finally {
+      stderrWriteSpy.mockRestore()
+    }
+  })
+
   describe('Program Configuration', () => {
     it('should have correct name', () => {
       expect(program.name()).toBe('ya-modbus')
@@ -160,7 +196,8 @@ describe('CLI Entry Point - Integration Tests', () => {
           --attempts <n>          Times each request is sent before it fails (default:
                                   3, use 1 for no retry)
           --retry-delay <ms>      Pause between attempts in milliseconds (default: 100)
-          --verbose               Print each retry of a failed request
+          --verbose               Print the loaded driver and each retry of a failed
+                                  request
 
         RTU Connection (choose this OR TCP):
           -p, --port <path>       Serial port for RTU (e.g., /dev/ttyUSB0, COM3)
@@ -182,13 +219,13 @@ describe('CLI Entry Point - Integration Tests', () => {
           --all                   Read all readable data points
 
         Output Options:
-          -f, --format <type>     Output format: table or json (default: table)
-                                  (default: "table")
+          -f, --format <type>     Output format (choices: "table", "json", default:
+                                  "table")
 
         Options:
           -h, --help              display help for command
 
-        Use --verbose to show retries. YA_MODBUS_DEBUG is for the MQTT bridge only.
+        Use --verbose to show the loaded driver and retries. YA_MODBUS_DEBUG is for the MQTT bridge only.
         "
       `)
     })
@@ -456,7 +493,8 @@ describe('CLI Entry Point - Integration Tests', () => {
           --attempts <n>          Times each request is sent before it fails (default:
                                   3, use 1 for no retry)
           --retry-delay <ms>      Pause between attempts in milliseconds (default: 100)
-          --verbose               Print each retry of a failed request
+          --verbose               Print the loaded driver and each retry of a failed
+                                  request
 
         RTU Connection (choose this OR TCP):
           -p, --port <path>       Serial port for RTU (e.g., /dev/ttyUSB0, COM3)
@@ -692,8 +730,8 @@ describe('CLI Entry Point - Integration Tests', () => {
                                   (auto-detects from cwd if not specified)
 
         Output Options:
-          -f, --format <type>     Output format: table or json (default: table)
-                                  (default: "table")
+          -f, --format <type>     Output format (choices: "table", "json", default:
+                                  "table")
 
         Options:
           -h, --help              display help for command
@@ -819,8 +857,8 @@ describe('CLI Entry Point - Integration Tests', () => {
                                   (auto-detects from cwd if not specified)
 
         Output Options:
-          -f, --format <type>     Output format: table or json (default: table)
-                                  (default: "table")
+          -f, --format <type>     Output format (choices: "table", "json", default:
+                                  "table")
 
         Options:
           -h, --help              display help for command
@@ -933,8 +971,8 @@ describe('CLI Entry Point - Integration Tests', () => {
                                   tested
           --silent                Suppress all output except final result (useful for
                                   scripts)
-          -f, --format <type>     Output format: table or json (default: table)
-                                  (default: "table")
+          -f, --format <type>     Output format (choices: "table", "json", default:
+                                  "table")
 
         Options:
           -h, --help              display help for command
@@ -1087,6 +1125,34 @@ describe('CLI Entry Point - Integration Tests', () => {
           delay: 200,
           maxDevices: 10,
         })
+      )
+    })
+
+    // Commander keeps only the last value of a repeated option, so a device was not found (#966)
+    it.each([
+      { flag: '--id', option: 'id', values: ['1', '5'] },
+      { flag: '--id', option: 'id', values: ['1,2', '5-7', '10'] },
+      { flag: '--id', option: 'id', values: ['1,5'] },
+      { flag: '--parity', option: 'parity', values: ['none', 'even'] },
+      { flag: '--parity', option: 'parity', values: ['none,even'] },
+      { flag: '--baud-rate', option: 'baudRate', values: ['9600', '19200'] },
+      { flag: '--baud-rate', option: 'baudRate', values: ['9600,19200'] },
+    ])('should pass all values of $flag: $values', async ({ flag, option, values }) => {
+      const mockDiscoverCommand = jest.mocked(discoverModule.discoverCommand)
+      mockDiscoverCommand.mockResolvedValue()
+
+      await program.parseAsync([
+        'node',
+        'ya-modbus',
+        'discover',
+        '-p',
+        '/dev/ttyUSB0',
+        ...values.flatMap((value) => [flag, value]),
+      ])
+
+      expect(mockDiscoverCommand).toHaveBeenCalledTimes(1)
+      expect(mockDiscoverCommand).toHaveBeenCalledWith(
+        expect.objectContaining({ [option]: values })
       )
     })
 

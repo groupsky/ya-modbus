@@ -154,6 +154,8 @@ _start_background_process() {
       echo "$prefix startup message not found within timeout" >&2
     fi
     cat "$temp_log" >&2
+    # The caller gets no PID, so nothing else would stop the process
+    _stop_background_process "$prefix" "$pid"
     return 1
   fi
 

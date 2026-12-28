@@ -4,7 +4,7 @@
  *
  * Handles:
  * - Empty string validation
- * - Comma-separated list parsing
+ * - Comma-separated list parsing, where empty parts are skipped (e.g., "1,,2")
  * - Optional range expansion (e.g., "1-5")
  * - Deduplication via Set
  * - Custom sorting/ordering
@@ -60,12 +60,6 @@ export interface ParseSpecOptions<T> {
    * @returns Sorted array
    */
   sortItems: (items: T[]) => T[]
-
-  /**
-   * Optional: Skip empty parts in comma-separated list instead of throwing error
-   * Default: false (throw error on empty parts)
-   */
-  skipEmptyParts?: boolean
 }
 
 /**
@@ -74,18 +68,10 @@ export interface ParseSpecOptions<T> {
  * @param options - Parsing options
  * @returns Sorted array of unique values
  *
- * @throws Error if spec is empty or contains invalid values
+ * @throws Error if spec has no value or contains invalid values
  */
 export function parseSpec<T>(options: ParseSpecOptions<T>): T[] {
-  const {
-    spec,
-    label,
-    formatExamples,
-    parseSingle,
-    parseRange,
-    sortItems,
-    skipEmptyParts = false,
-  } = options
+  const { spec, label, formatExamples, parseSingle, parseRange, sortItems } = options
 
   const trimmed = spec.trim()
   if (!trimmed) {
@@ -100,15 +86,7 @@ export function parseSpec<T>(options: ParseSpecOptions<T>): T[] {
   for (const part of parts) {
     const normalized = part.trim()
 
-    if (!normalized) {
-      if (skipEmptyParts) {
-        continue
-      } else {
-        throw new Error(
-          `Invalid ${label} specification: empty value in "${spec}". Expected format: ${formatExamples.join(' or ')}`
-        )
-      }
-    }
+    if (!normalized) continue
 
     // Check if it's a range (contains hyphen)
     if (normalized.includes('-') && parseRange) {
@@ -125,6 +103,12 @@ export function parseSpec<T>(options: ParseSpecOptions<T>): T[] {
       const value = parseSingle(normalized, part)
       items.add(value)
     }
+  }
+
+  if (items.size === 0) {
+    throw new Error(
+      `Invalid ${label} specification: no value in "${spec}". Expected format: ${formatExamples.join(' or ')}`
+    )
   }
 
   return sortItems(Array.from(items))

@@ -8,7 +8,7 @@ Publishing packages to npm using Lerna-Lite with conventional commits. Uses npm 
 
 ## Release Triggers
 
-**Production Releases**: Auto-triggered on push to main. Skipped when commit starts with `chore(release):`. Without package changes no new versions are made, but the publish step still runs.
+**Production Releases**: Once a day (`schedule` in `.github/workflows/release.yml`) and by hand. A push to main does NOT release. With nothing to release, the run ends green before the build and the tests.
 
 **Preview Packages (Pull Requests)**: Automatic via pkg.pr.new on pull requests. Creates temporary preview packages for testing without publishing to npm registry.
 
@@ -18,15 +18,25 @@ Uses independent versioning - each package maintains its own version.
 
 Conventional commit types determine version bump. SEE docs/agents/git.md for commit message format.
 
-ONLY changed packages (and their dependents) get a new version. Unchanged packages remain at current version.
+ONLY changed packages, and packages that have them in `dependencies` (directly or not), get a new version. `devDependencies` do NOT count (`graphType` in `lerna.json`).
+
+Changed files decide IF a package is released, the commit type decides the bump. A `chore:` commit that changes a source file or `package.json` of a package releases it.
+
+A version with nothing in its changelog ("Version bump only": only a dependency changed, or only `chore:`-like commits) gets a tag and an npm version, but NO GitHub release (`skipBumpOnlyReleases`).
+
+Workspace packages in `devDependencies` MUST have the range `*`: lerna does not update them. In `dependencies` use a caret range: lerna keeps it current. `scripts/release-config.test.mjs` checks the `devDependencies` ranges.
 
 lerna writes the `CHANGELOG.md` files. Prettier ignores them (`.prettierignore`): NEVER format or edit them by hand.
 
 ## Publishing
 
-`lerna publish from-package` publishes every non-private package whose package.json version is not on npm yet. It runs in every release run, also when nothing was versioned. It is skipped when main moved on during the run; the run for the newer commit publishes.
+`lerna publish from-package` publishes every non-private package whose package.json version is not on npm yet. It runs also when nothing was versioned: `scripts/release-needed.mjs` finds versions that are not on npm.
 
-A failed publish is retried once in the same step. If it still fails, run the Release workflow manually on main BEFORE more PRs are merged. A later run publishes the missing version only if it does not bump that package again; a new bump leaves the old version as a gap on npm. Re-running the failed run does NOT help: it checks out the commit before the release commit.
+When main moves on before the release commit is pushed, `scripts/release-version.sh` releases nothing and the workflow starts itself again from the newest main, 3 attempts at most.
+
+A failed run opens the issue "Release run failed" or comments on the open one.
+
+A failed publish is retried once in the same step. If it still fails, run the Release workflow manually on main BEFORE more PRs are merged. A later run publishes the missing version only if it does not bump that package again; a new bump leaves the old version as a gap on npm.
 
 ## Ignored Changes
 
@@ -39,7 +49,9 @@ SEE `lerna.json` ignoreChanges configuration for complete list.
 
 ## Triggering Releases
 
-**Production Release**: Automatic on push to main. No action needed. Run it manually on main (workflow_dispatch) ONLY to repair a failed publish.
+**Production Release**: Automatic, once a day. Start it by hand ONLY for an urgent fix or to repair a failed release: `gh workflow run release.yml`. It releases everything that is on main.
+
+GitHub stops the schedule after 60 days without activity in the repository: `gh workflow enable release.yml` turns it on again.
 
 **Preview Packages**: Automatic on pull requests via pkg.pr.new. Preview URLs posted as PR comments.
 
@@ -47,7 +59,8 @@ SEE `lerna.json` ignoreChanges configuration for complete list.
 
 ## References
 
-- `.github/workflows/release.yml` - Production release workflow
+- `.github/workflows/release.yml` - Production release workflow. NEVER rename it: npm trusted publishing depends on the file name
+- `scripts/release-workflow.test.mjs` - Tests of the release scripts
 - `.github/workflows/pkg-pr-new.yml` - Preview packages workflow
 - `docs/PUBLISHING-SETUP.md` - First-time setup and manual release procedure
 - `lerna.json` - Lerna configuration and ignoreChanges

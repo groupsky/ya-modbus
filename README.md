@@ -53,32 +53,40 @@ ya-modbus read --driver @ya-modbus/driver-xymd1 --port /dev/ttyUSB0 --slave-id 1
 ```json
 {
   "mqtt": {
-    "broker": "mqtt://localhost:1883",
+    "url": "mqtt://localhost:1883",
     "username": "user",
     "password": "pass"
   },
   "devices": [
     {
-      "id": "meter_1",
-      "driver": "SDM630",
-      "transport": "rtu",
-      "port": "/dev/ttyUSB0",
-      "baudRate": 9600,
-      "slaveId": 1,
-      "pollInterval": 5000
+      "deviceId": "meter_1",
+      "driver": "@ya-modbus/driver-sdm630",
+      "connection": {
+        "type": "rtu",
+        "port": "/dev/ttyUSB0",
+        "baudRate": 9600,
+        "slaveId": 1
+      },
+      "polling": { "interval": 5000 }
     },
     {
-      "id": "inverter_1",
-      "driver": "SUN2000",
-      "transport": "tcp",
-      "host": "192.168.1.100",
-      "port": 502,
-      "slaveId": 1,
-      "pollInterval": 10000
+      "deviceId": "inverter_1",
+      "driver": "@ya-modbus/driver-sun2000",
+      "connection": {
+        "type": "tcp",
+        "host": "192.168.1.100",
+        "port": 502,
+        "slaveId": 1
+      },
+      "polling": { "interval": 10000 }
     }
   ]
 }
 ```
+
+Install the driver packages that the file names, for example `npm install -g @ya-modbus/driver-sdm630 @ya-modbus/driver-sun2000`. Then check the file without starting the bridge: `ya-modbus-bridge check --config config.json`.
+
+Every option: [Configuration File](packages/mqtt-bridge/README.md#configuration-file).
 
 ## Why ya-modbus?
 
@@ -189,25 +197,30 @@ Device drivers can be distributed as independent npm packages:
 ```bash
 # Install bridge + third-party driver
 npm install -g @ya-modbus/mqtt-bridge ya-modbus-driver-solar
+```
 
-# Use in configuration
+Then name the driver package in the configuration:
+
+```json
 {
-  "devices": [{
-    "driver": "ya-modbus-driver-solar",
-    "deviceType": "X1000",  // Optional - auto-detect if omitted
-    "transport": "tcp",
-    "host": "192.168.1.100"
-  }]
+  "devices": [
+    {
+      "deviceId": "inverter_2",
+      "driver": "ya-modbus-driver-solar",
+      "device": "X1000",
+      "connection": { "type": "tcp", "host": "192.168.1.100", "slaveId": 1 }
+    }
+  ]
 }
 ```
+
+`device` is optional. It selects the model when a driver supports several models. Without it, the driver uses its default model or detects the model.
 
 **Naming conventions**:
 
 - Monorepo packages: `@ya-modbus/driver-<name>` (e.g., `@ya-modbus/driver-ex9em`)
 - Third-party packages: `ya-modbus-driver-<name>` or `@<scope>/ya-modbus-driver-<name>` for easy discovery
 - `<name>` and `<scope>` use only lowercase letters, numbers and hyphens
-
-**Auto-detection**: Drivers can auto-detect device model when `deviceType` is omitted
 
 **Want to create a driver?** See [docs/DRIVER-DEVELOPMENT.md](./docs/DRIVER-DEVELOPMENT.md)
 

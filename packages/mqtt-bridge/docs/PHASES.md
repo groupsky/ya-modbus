@@ -110,7 +110,6 @@ This document lists the development phases of the MQTT bridge package and the st
 
 - `src/index.ts` - Integrate state manager and config handler
 - `src/types.ts` - Add state and config types
-- `src/utils/config.ts` - Use the state directory configuration
 
 ### 3.4 Systemd Integration (partly completed)
 

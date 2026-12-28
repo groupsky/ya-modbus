@@ -3,6 +3,59 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.15.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.15.0...@ya-modbus/device-profiler@0.15.1) (2026-12-28)
+
+**Note:** Version bump only for package @ya-modbus/device-profiler
+
+# [0.15.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.14.0...@ya-modbus/device-profiler@0.15.0) (2026-12-27)
+
+### Bug Fixes
+
+* **device-profiler:** print the table of a large scan in seconds ([#1009](https://github.com/groupsky/ya-modbus/issues/1009)) ([448b8fc](https://github.com/groupsky/ya-modbus/commit/448b8fc51429d39793045ef57f6d073dca5291b1)), closes [#993](https://github.com/groupsky/ya-modbus/issues/993)
+
+### Features
+
+* **emulator:** refuse registers that are not in the config ([#1008](https://github.com/groupsky/ya-modbus/issues/1008)) ([b251db4](https://github.com/groupsky/ya-modbus/commit/b251db4584aefcaf50fa82cbb32c5cd5cbccf0db)), closes [#992](https://github.com/groupsky/ya-modbus/issues/992)
+
+# [0.14.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.13.2...@ya-modbus/device-profiler@0.14.0) (2026-12-26)
+
+### Bug Fixes
+
+* **mqtt-bridge:** support mqtt 5.18.1 for bridge status subscriptions ([#998](https://github.com/groupsky/ya-modbus/issues/998)) ([312c5d8](https://github.com/groupsky/ya-modbus/commit/312c5d88a5b49666bf55e703d3ff8239ed9c5b92))
+
+### Features
+
+* **device-profiler:** scan coils and discrete inputs ([#988](https://github.com/groupsky/ya-modbus/issues/988)) ([ba5409a](https://github.com/groupsky/ya-modbus/commit/ba5409a4f0e7a970f3abb494cba4f088fd18071a)), closes [#121](https://github.com/groupsky/ya-modbus/issues/121)
+* **device-profiler:** write an emulator config from a scan with --emulator-config ([#991](https://github.com/groupsky/ya-modbus/issues/991)) ([71e6c0d](https://github.com/groupsky/ya-modbus/commit/71e6c0d1a783a9e2fa6ef1d89b6477677716502f)), closes [#118](https://github.com/groupsky/ya-modbus/issues/118)
+
+## [0.13.2](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.13.1...@ya-modbus/device-profiler@0.13.2) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/device-profiler
+
+## [0.13.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.13.0...@ya-modbus/device-profiler@0.13.1) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/device-profiler
+
+# [0.13.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.12.29...@ya-modbus/device-profiler@0.13.0) (2026-12-25)
+
+### Features
+
+* **device-profiler:** show the elapsed and the remaining time of a scan ([#962](https://github.com/groupsky/ya-modbus/issues/962)) ([07bc092](https://github.com/groupsky/ya-modbus/commit/07bc0920db65544790c11a213e000994750daccc)), closes [#120](https://github.com/groupsky/ya-modbus/issues/120) [#137](https://github.com/groupsky/ya-modbus/issues/137)
+
+## [0.12.29](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.12.28...@ya-modbus/device-profiler@0.12.29) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/device-profiler
+
+## [0.12.28](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.12.27...@ya-modbus/device-profiler@0.12.28) (2026-12-24)
+
+### Bug Fixes
+
+* leave the build info of tsc out of the npm packages ([#935](https://github.com/groupsky/ya-modbus/issues/935)) ([960cb4a](https://github.com/groupsky/ya-modbus/commit/960cb4a5a114a31b5216955a7d7c31a8e3078f0d)), closes [#714](https://github.com/groupsky/ya-modbus/issues/714)
+
+## [0.12.27](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.12.26...@ya-modbus/device-profiler@0.12.27) (2026-12-23)
+
+**Note:** Version bump only for package @ya-modbus/device-profiler
+
 ## [0.12.26](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/device-profiler@0.12.25...@ya-modbus/device-profiler@0.12.26) (2026-12-23)
 
 ### Bug Fixes

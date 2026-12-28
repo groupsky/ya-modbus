@@ -1,0 +1,21 @@
+{
+  "description": "Slave ID 2 only, with an answer to Read Device Identification, on port 1",
+  "transport": {
+    "type": "rtu",
+    "port": "/tmp/ttyV0",
+    "baudRate": 9600,
+    "parity": "even",
+    "lock": false
+  },
+  "devices": [
+    {
+      "slaveId": 2,
+      "identification": {
+        "vendorName": "Example",
+        "productCode": "EX-1",
+        "revision": "1.0",
+        "modelName": "Example 1"
+      }
+    }
+  ]
+}

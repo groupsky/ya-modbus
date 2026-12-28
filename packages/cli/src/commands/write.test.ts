@@ -22,8 +22,11 @@ describe('Write Command', () => {
   let mockCreateDriver: jest.MockedFunction<any>
   let consoleLogSpy: jest.SpyInstance
   let consoleWarnSpy: jest.SpyInstance
+  let consoleErrorSpy: jest.SpyInstance
 
   beforeEach(() => {
+    process.exitCode = undefined
+    consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation()
     consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation()
     jest.clearAllMocks()
 
@@ -92,6 +95,8 @@ describe('Write Command', () => {
   })
 
   afterEach(() => {
+    process.exitCode = undefined
+    consoleErrorSpy.mockRestore()
     consoleWarnSpy.mockRestore()
     consoleLogSpy.mockRestore()
   })
@@ -216,9 +221,11 @@ describe('Write Command', () => {
     expect(mockDriver.readDataPoint).toHaveBeenCalledWith('setpoint')
 
     expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('Verification: OK'))
+    expect(consoleErrorSpy).not.toHaveBeenCalled()
+    expect(process.exitCode).toBeUndefined()
   })
 
-  test('should warn if verification fails', async () => {
+  test('should fail if the value read back is different', async () => {
     const options = {
       port: '/dev/ttyUSB0',
       slaveId: 1,
@@ -237,7 +244,9 @@ describe('Write Command', () => {
 
     await writeCommand(options)
 
-    expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('MISMATCH'))
+    expect(consoleErrorSpy).toHaveBeenCalledWith(expect.stringContaining('MISMATCH'))
+    expect(consoleLogSpy).not.toHaveBeenCalledWith(expect.stringContaining('MISMATCH'))
+    expect(process.exitCode).toBe(1)
   })
 
   test('should write boolean values', async () => {
@@ -567,6 +576,8 @@ describe('Write Command', () => {
     expect(consoleLogSpy).toHaveBeenCalledWith(
       expect.stringContaining('Cannot verify write-only data point')
     )
+    expect(consoleErrorSpy).not.toHaveBeenCalled()
+    expect(process.exitCode).toBeUndefined()
   })
 
   test('should handle verification read error', async () => {
@@ -584,9 +595,10 @@ describe('Write Command', () => {
 
     await writeCommand(options)
 
-    expect(consoleLogSpy).toHaveBeenCalledWith(
+    expect(consoleErrorSpy).toHaveBeenCalledWith(
       expect.stringContaining('Verification failed: Verification read failed')
     )
+    expect(process.exitCode).toBe(1)
   })
 
   test('should handle unknown data point type in parseValue', async () => {
@@ -749,6 +761,8 @@ describe('Write Command', () => {
     await writeCommand(options)
 
     expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('Verification: OK'))
+    expect(consoleErrorSpy).not.toHaveBeenCalled()
+    expect(process.exitCode).toBeUndefined()
   })
 
   test('should verify float values with relative error tolerance for large values', async () => {
@@ -779,6 +793,8 @@ describe('Write Command', () => {
     await writeCommand(options)
 
     expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('Verification: OK'))
+    expect(consoleErrorSpy).not.toHaveBeenCalled()
+    expect(process.exitCode).toBeUndefined()
   })
 
   test('should detect verification mismatch for float values with large relative error', async () => {
@@ -797,7 +813,9 @@ describe('Write Command', () => {
 
     await writeCommand(options)
 
-    expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('MISMATCH'))
+    expect(consoleErrorSpy).toHaveBeenCalledWith(expect.stringContaining('MISMATCH'))
+    expect(consoleLogSpy).not.toHaveBeenCalledWith(expect.stringContaining('MISMATCH'))
+    expect(process.exitCode).toBe(1)
   })
 
   test('should verify float values near zero with absolute error tolerance', async () => {
@@ -817,6 +835,63 @@ describe('Write Command', () => {
     await writeCommand(options)
 
     expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('Verification: OK'))
+    expect(consoleErrorSpy).not.toHaveBeenCalled()
+    expect(process.exitCode).toBeUndefined()
+  })
+
+  // The clock runs on between the write and the read back (#967)
+  test.each([
+    { written: '2026-12-25T10:00:00', readBack: '2026-12-25T10:00:00', ok: true },
+    { written: '2026-12-25T10:00:00', readBack: '2026-12-25T10:00:01', ok: true },
+    { written: '2026-12-25T10:00:00', readBack: '2026-12-25T10:00:05', ok: true },
+    { written: '2026-12-31T23:59:59', readBack: '2027-01-01T00:00:01', ok: true },
+    { written: '2026-12-25T10:00:00Z', readBack: '2026-12-25T12:00:01+02:00', ok: true },
+    { written: '2026-12-25T10:00:00', readBack: '2026-12-25T09:59:59', ok: false },
+    { written: '2026-12-25T10:00:00', readBack: '2026-12-25T10:00:06', ok: false },
+    { written: '2026-12-25T10:00:00', readBack: '2026-12-26T10:00:00', ok: false },
+    // Local time and a time with an offset cannot be compared
+    { written: '2026-12-25T10:00:00', readBack: '2026-12-25T10:00:01Z', ok: false },
+    { written: '2026-12-25T10:00:00', readBack: '2026-45-25T10:00:01', ok: false },
+    { written: '2026-12-25T10:00:00', readBack: 'unknown', ok: false },
+    { written: '2026-12-25T10:00:00', readBack: null, ok: false },
+  ])(
+    'should verify a clock set to $written and read back as $readBack: $ok',
+    async ({ written, readBack, ok }) => {
+      mockDriver.dataPoints = [{ id: 'clock', type: 'timestamp', access: 'rw' }]
+      mockDriver.writeDataPoint.mockResolvedValue(undefined)
+      mockDriver.readDataPoint.mockResolvedValue(readBack)
+
+      await writeCommand({
+        port: '/dev/ttyUSB0',
+        slaveId: 1,
+        dataPoint: 'clock',
+        value: written,
+        yes: true,
+        verify: true,
+      })
+
+      expect(process.exitCode).toBe(ok ? undefined : 1)
+      expect(consoleLogSpy.mock.calls.join().includes('Verification: OK')).toBe(ok)
+      expect(consoleErrorSpy.mock.calls.join().includes('MISMATCH')).toBe(!ok)
+    }
+  )
+
+  test('should not accept a later time for a data point that is not a timestamp', async () => {
+    mockDriver.dataPoints = [{ id: 'label', type: 'string', access: 'rw' }]
+    mockDriver.writeDataPoint.mockResolvedValue(undefined)
+    mockDriver.readDataPoint.mockResolvedValue('2026-12-25T10:00:01')
+
+    await writeCommand({
+      port: '/dev/ttyUSB0',
+      slaveId: 1,
+      dataPoint: 'label',
+      value: '2026-12-25T10:00:00',
+      yes: true,
+      verify: true,
+    })
+
+    expect(consoleErrorSpy).toHaveBeenCalledWith(expect.stringContaining('MISMATCH'))
+    expect(process.exitCode).toBe(1)
   })
 
   test('should handle write-only data point in confirmation flow (no current value)', async () => {
@@ -870,6 +945,8 @@ describe('Write Command', () => {
     await writeCommand(options)
 
     expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('Verification: OK'))
+    expect(consoleErrorSpy).not.toHaveBeenCalled()
+    expect(process.exitCode).toBeUndefined()
     expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('read back 10'))
   })
 
@@ -888,9 +965,11 @@ describe('Write Command', () => {
 
     await writeCommand(options)
 
-    expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('MISMATCH'))
-    expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('expected 10'))
-    expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('got 15'))
+    expect(consoleErrorSpy).toHaveBeenCalledWith(expect.stringContaining('MISMATCH'))
+    expect(consoleLogSpy).not.toHaveBeenCalledWith(expect.stringContaining('MISMATCH'))
+    expect(process.exitCode).toBe(1)
+    expect(consoleErrorSpy).toHaveBeenCalledWith(expect.stringContaining('expected 10'))
+    expect(consoleErrorSpy).toHaveBeenCalledWith(expect.stringContaining('got 15'))
   })
 
   test('should reject both --port and --host before loading the driver or connecting', async () => {
@@ -948,4 +1027,36 @@ describe('Write Command', () => {
 
     expect(transportFactory.createTransport).not.toHaveBeenCalled()
   })
+
+  test.each([
+    {
+      packageName: '@ya-modbus/driver-xymd1',
+      isLocal: false,
+      line: 'Driver: @ya-modbus/driver-xymd1 (Test Device, 1 data point)',
+    },
+    {
+      packageName: 'my-driver',
+      isLocal: true,
+      line: 'Driver: my-driver from the current directory (Test Device, 1 data point)',
+    },
+  ])(
+    'should show the loaded driver $packageName on stderr only with --verbose',
+    async ({ packageName, isLocal, line }) => {
+      jest
+        .spyOn(driverLoader, 'loadDriver')
+        .mockResolvedValue({ createDriver: mockCreateDriver, packageName, isLocal })
+      mockDriver.dataPoints = mockDriver.dataPoints.slice(0, 1)
+      const dataPoint = mockDriver.dataPoints[0]?.id ?? ''
+      const options = { port: '/dev/ttyUSB0', slaveId: 1, dataPoint, value: '25', yes: true }
+
+      await writeCommand(options)
+      expect(consoleWarnSpy).not.toHaveBeenCalled()
+      const stdout = consoleLogSpy.mock.calls.flat().join('\n')
+
+      consoleLogSpy.mockClear()
+      await writeCommand({ ...options, verbose: true })
+      expect(consoleWarnSpy.mock.calls).toEqual([[line]])
+      expect(consoleLogSpy.mock.calls.flat().join('\n')).toBe(stdout)
+    }
+  )
 })

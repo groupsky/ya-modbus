@@ -24,6 +24,21 @@ describe('VerboseLogger', () => {
       expect(consoleLogSpy).not.toHaveBeenCalled()
     })
 
+    test('does not log exceptions and ignored requests when disabled', () => {
+      const logger = new VerboseLogger(false)
+
+      logger.logException(1, Buffer.from([1, 0x03]), 0x01)
+      logger.logIgnored(1, Buffer.from([1, 0x03]))
+
+      expect(consoleLogSpy).not.toHaveBeenCalled()
+    })
+
+    test('does not log an identification when disabled', () => {
+      new VerboseLogger(false).logIdentify(1)
+
+      expect(consoleLogSpy).not.toHaveBeenCalled()
+    })
+
     test('does not log write operations when disabled', () => {
       const logger = new VerboseLogger(false)
 
@@ -34,6 +49,14 @@ describe('VerboseLogger', () => {
   })
 
   describe('enabled logger', () => {
+    test('logs an exception code without a known name', () => {
+      new VerboseLogger(true).logException(1, Buffer.from([1, 0x03]), 0x06)
+
+      expect(consoleLogSpy).toHaveBeenCalledWith(
+        '[VERBOSE] EXCEPTION slave=1 func=0x03 code=0x06 (unknown exception)'
+      )
+    })
+
     test('logs read holding registers operation', () => {
       const logger = new VerboseLogger(true)
 

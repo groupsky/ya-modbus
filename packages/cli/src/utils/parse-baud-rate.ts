@@ -21,7 +21,6 @@ export function parseBaudRate(spec: string): BaudRate[] {
     spec,
     label: 'baud rate',
     formatExamples: ['"9600,19200"', '"9600-19200"'],
-    skipEmptyParts: true,
     parseSingle: (value, context) => {
       const rate = parseInteger(value, context, 'baud rate')
       validateBaudRate(rate, context)

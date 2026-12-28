@@ -1,6 +1,6 @@
 import type { Transport } from '@ya-modbus/driver-types'
+import { ErrorType } from '@ya-modbus/transport'
 
-import { ErrorType } from './error-classifier.js'
 import { RegisterType } from './read-tester.js'
 import { scanRegisters, type ScanResult } from './register-scanner.js'
 
@@ -166,6 +166,28 @@ describe('scanRegisters', () => {
       expect(mockTransport.readInputRegisters).toHaveBeenCalled()
       expect(mockTransport.readHoldingRegisters).not.toHaveBeenCalled()
     })
+  })
+
+  // The unused bits of the last byte must be 0, but a device can send anything there
+  it('should ignore the unused bits of a response', async () => {
+    const readCoils = jest
+      .fn()
+      .mockResolvedValueOnce(Buffer.from([0b11111101]))
+      .mockRejectedValueOnce(new Error('Modbus exception 2'))
+      .mockResolvedValueOnce(Buffer.from([0b11111110]))
+      .mockResolvedValueOnce(Buffer.from([0b11111111]))
+
+    const results: ScanResult[] = []
+    await scanRegisters({
+      transport: { readCoils } as unknown as Transport,
+      type: RegisterType.Coil,
+      startAddress: 0,
+      endAddress: 3,
+      batchSize: 2,
+      onResult: (result) => results.push(result),
+    })
+
+    expect(results.map(({ value }) => value)).toEqual([1, 0, 0, 1].map((bit) => Buffer.from([bit])))
   })
 
   describe('edge cases', () => {

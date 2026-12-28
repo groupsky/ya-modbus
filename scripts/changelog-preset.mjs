@@ -1,5 +1,14 @@
 import { GetChangelogConfig } from '@lerna-lite/version'
 
+// GitHub closes the issue right after a closing keyword. Each issue needs its own keyword
+const CLOSING = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)/gi
+
+function closedIssues({ body, footer }) {
+  const matches = `${body ?? ''}\n${footer ?? ''}`.matchAll(CLOSING)
+  const issues = new Set([...matches].map(([, issue]) => issue))
+  return [...issues].map((issue) => ({ action: 'Closes', prefix: '#', issue }))
+}
+
 export default async function createPreset() {
   const angular = await GetChangelogConfig.getChangelogConfig('angular')
 
@@ -14,6 +23,15 @@ export default async function createPreset() {
     parser: {
       ...angular.parser,
       breakingHeaderPattern: /^(\w*)(?:\((.*)\))?!: (.*)$/,
+    },
+    writer: {
+      ...angular.writer,
+      // The changelog writes "closes" before every reference of a commit, and the parser takes
+      // every issue after a word such as "fix" as closed. List only what GitHub closes.
+      transform: async (commit, context) => {
+        const transformed = await angular.writer.transform(commit, context)
+        return transformed && { ...transformed, references: closedIssues(commit) }
+      },
     },
   }
 }

@@ -22,6 +22,7 @@ NC='\033[0m' # No Color
 # Track failures
 FAILED_EXAMPLES=()
 
+# Run one example. A failure is only recorded, so the other examples still run
 run_example() {
   local example_dir=$1
   local example_name=$2
@@ -31,12 +32,14 @@ run_example() {
 
   cd "$example_dir"
 
-  # Install dependencies
-  if ! npm install --silent > /dev/null 2>&1; then
-    echo -e "${RED}✗ Failed to install dependencies${NC}"
+  # Install dependencies. No lock file: it would be stale after each release of a linked package
+  local install_output
+  if ! install_output=$(npm install --no-package-lock --loglevel=error 2>&1); then
+    printf '%s\n' "$install_output"
+    echo -e "${RED}✗ Failed to install dependencies: $example_name${NC}"
     FAILED_EXAMPLES+=("$example_name (install)")
     cd "$SCRIPT_DIR"
-    return 1
+    return 0
   fi
 
   # Run test
@@ -47,14 +50,17 @@ run_example() {
     echo -e "${RED}✗ $example_name failed${NC}"
     FAILED_EXAMPLES+=("$example_name (test)")
     cd "$SCRIPT_DIR"
-    return 1
+    return 0
   fi
 
   cd "$SCRIPT_DIR"
   return 0
 }
 
-# First, verify package coverage
+# The examples load the built files
+node verify-build.js
+
+# Verify package coverage
 echo -e "${BLUE}Running package coverage verification...${NC}"
 echo ""
 if ! node verify-coverage.js; then

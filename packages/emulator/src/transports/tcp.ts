@@ -11,12 +11,14 @@ import { ServerTCP } from 'modbus-serial'
 
 import type { VerboseLogger } from '../verbose-logger.js'
 
-import { BaseTransport } from './base.js'
+import { BaseTransport, type IdentifyHandler } from './base.js'
 import { createServiceVector, type RequestHandler } from './service-vector.js'
 
 export interface TcpTransportConfig {
   host: string
   port: number
+  /** Connections above this number are closed. Default: no limit */
+  maxConnections?: number
 }
 
 const INIT_TIMEOUT_MS = 10000
@@ -32,10 +34,15 @@ function removeListeners(server: ServerTCP, ...events: string[]): void {
   }
 }
 
-// The port net.Server listens on. modbus-serial keeps its net.Server in `_server` and does not
-// type it. Falls back to the configured port when the address is not known (a mocked server).
+// modbus-serial keeps its net.Server in `_server` and does not type it. A mocked server has none.
+function netServer(server: ServerTCP): Server | undefined {
+  return (server as unknown as { _server?: Server })._server
+}
+
+// The port net.Server listens on. Falls back to the configured port when the address is not
+// known (a mocked server).
 function boundPort(server: ServerTCP, configured: number): number {
-  const address = (server as unknown as { _server?: Server })._server?.address()
+  const address = netServer(server)?.address()
   return typeof address === 'object' && address !== null ? address.port : configured
 }
 
@@ -75,8 +82,7 @@ function closeWhenInitialized(server: ServerTCP): Promise<void> {
 /**
  * Every start() creates a new ServerTCP and never reuses an earlier one, so listeners added
  * to it cannot pile up across start/stop cycles. stop() forgets the server once it is closed.
- * The server of a start() that stop() cancelled is forgotten at once, and stop() waits until
- * it is closed (see closeWhenInitialized).
+ * stop() during start() waits until the port is released (see closeWhenInitialized).
  *
  * start() and stop() remove the 'initialized' listener they added. The 'serverError' and
  * 'socketError' listeners stay on a running server until it is closed, and the server keeps
@@ -89,11 +95,13 @@ function closeWhenInitialized(server: ServerTCP): Promise<void> {
 export class TcpTransport extends BaseTransport {
   private config: TcpTransportConfig
   private requestHandler?: RequestHandler
+  private identifyHandler?: IdentifyHandler
   private server?: ServerTCP
   private started = false
   private initReject?: (reason: Error) => void
   private initTimeout?: NodeJS.Timeout
   private port?: number
+  private stopping?: Promise<void>
 
   constructor(
     config: TcpTransportConfig,
@@ -104,6 +112,10 @@ export class TcpTransport extends BaseTransport {
   }
 
   async start(): Promise<void> {
+    if (this.stopping) {
+      throw new Error('Transport is stopping')
+    }
+
     if (this.started) {
       throw new Error('Transport already started')
     }
@@ -113,12 +125,15 @@ export class TcpTransport extends BaseTransport {
       throw new Error('Transport already starting')
     }
 
-    const serviceVector = createServiceVector(() => this.requestHandler)
+    const { host } = this.config
+    const serviceVector = createServiceVector(() => this.requestHandler, {
+      getIdentifyHandler: () => this.identifyHandler,
+    })
 
     // ServerTCP uses `options.port || 502`, so port 0 would become 502. The string '0' passes that
     // check, and net.Server.listen() takes it as port 0: the system picks a free port.
     const options = {
-      host: this.config.host,
+      host,
       port: (this.config.port === 0 ? '0' : this.config.port) as number,
       unitID: 255, // Listen to all unit IDs
     }
@@ -127,6 +142,13 @@ export class TcpTransport extends BaseTransport {
     const server = new ServerTCP(serviceVector, options)
     const emitter = server as unknown as EventEmitter
     this.server = server
+
+    // net.Server closes the connections above the limit by itself
+    const { maxConnections } = this.config
+    const listener = netServer(server)
+    if (listener && maxConnections !== undefined) {
+      listener.maxConnections = maxConnections
+    }
 
     // Wait for initialized event with timeout
     return new Promise<void>((resolve, reject) => {
@@ -139,7 +161,9 @@ export class TcpTransport extends BaseTransport {
         delete this.initTimeout
         removeListeners(server, 'initialized', ...ERROR_EVENTS)
         delete this.server
-        reject(new Error('TCP server initialization timeout after 10s'))
+        reject(
+          new Error(`TCP server initialization timeout after 10s (${host}:${this.config.port})`)
+        )
       }, INIT_TIMEOUT_MS)
 
       server.on('initialized', () => {
@@ -167,66 +191,62 @@ export class TcpTransport extends BaseTransport {
           delete this.server
           reject(err)
         } else {
-          console.error('TCP transport error:', err)
+          console.error(`TCP transport error on ${host}:${this.port}:`, err)
         }
       })
       emitter.on('socketError', (err: Error) => this.logger?.logError('TCP socket', err))
     })
   }
 
-  async stop(): Promise<void> {
-    // Clear initialization timeout if pending
-    if (this.initTimeout) {
-      clearTimeout(this.initTimeout)
-      delete this.initTimeout
+  /**
+   * Closes the server. A call while an earlier one is still pending returns the promise of that
+   * call. When closing fails, the transport stays started, so a later stop() tries again.
+   */
+  stop(): Promise<void> {
+    if (!this.server) {
+      return Promise.resolve()
     }
+    this.stopping ??= this.closeServer(this.server).finally(() => {
+      delete this.stopping
+    })
+    return this.stopping
+  }
+
+  private async closeServer(server: ServerTCP): Promise<void> {
+    if (this.started) {
+      await new Promise<void>((resolve, reject) => {
+        server.close((err) => (err ? reject(err) : resolve()))
+      })
+      // A running server keeps its error listeners until it is closed
+      removeListeners(server, ...ERROR_EVENTS)
+    } else {
+      this.cancelStart(server)
+      // The server of a start() that is still pending is binding the port (issue #545)
+      try {
+        await closeWhenInitialized(server)
+      } catch (err) {
+        // The server listens and could not be closed
+        this.started = true
+        this.port = boundPort(server, this.config.port)
+        throw err
+      }
+    }
+
+    this.started = false
+    delete this.server
+    delete this.port
+  }
+
+  private cancelStart(server: ServerTCP): void {
+    clearTimeout(this.initTimeout)
+    delete this.initTimeout
 
     // Clean up event listeners FIRST to prevent race condition (issue #294)
     // This ensures 'initialized' can't fire after we reject the Promise
-    if (this.server) {
-      removeListeners(this.server, 'initialized')
-      // A running server keeps its error listeners until it is closed
-      if (!this.started) {
-        removeListeners(this.server, ...ERROR_EVENTS)
-      }
-    }
+    removeListeners(server, 'initialized', ...ERROR_EVENTS)
 
-    // If initialization is pending, reject it
-    if (this.initReject) {
-      this.initReject(new Error('Transport stopped during initialization'))
-      delete this.initReject
-    }
-
-    if (!this.server) {
-      return
-    }
-
-    // The server of a start() that is still pending is binding the port (issue #545)
-    if (!this.started) {
-      const pendingServer = this.server
-      delete this.server
-      return closeWhenInitialized(pendingServer)
-    }
-
-    return new Promise<void>((resolve, reject) => {
-      const server = this.server
-      if (!server) {
-        resolve()
-        return
-      }
-
-      server.close((err) => {
-        if (err) {
-          reject(err)
-        } else {
-          removeListeners(server, ...ERROR_EVENTS)
-          this.started = false
-          delete this.server
-          delete this.port
-          resolve()
-        }
-      })
-    })
+    this.initReject?.(new Error('Transport stopped during initialization'))
+    delete this.initReject
   }
 
   /**
@@ -248,5 +268,9 @@ export class TcpTransport extends BaseTransport {
 
   onRequest(handler: RequestHandler): void {
     this.requestHandler = handler
+  }
+
+  override onIdentify(handler: IdentifyHandler): void {
+    this.identifyHandler = handler
   }
 }

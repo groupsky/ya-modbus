@@ -3,6 +3,115 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.41.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.41.0...@ya-modbus/mqtt-bridge@0.41.1) (2026-12-28)
+
+### Bug Fixes
+
+* **driver-autonics-tf3:** read the settings once and again after a write ([#1025](https://github.com/groupsky/ya-modbus/issues/1025)) ([283ee76](https://github.com/groupsky/ya-modbus/commit/283ee7687be1ffad16cf213047ab1efe3da9bb96)), closes [#1024](https://github.com/groupsky/ya-modbus/issues/1024)
+
+# [0.41.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.40.0...@ya-modbus/mqtt-bridge@0.41.0) (2026-12-27)
+
+### Features
+
+* **mqtt-bridge:** find the USB adapter of a device with a read on each free adapter ([#1005](https://github.com/groupsky/ya-modbus/issues/1005)) ([c994605](https://github.com/groupsky/ya-modbus/commit/c9946053b34f8df9a2d9592c241ea0bde3e3d232))
+* **mqtt-bridge:** look for the USB adapter of a device by itself with port.probe ([#1006](https://github.com/groupsky/ya-modbus/issues/1006)) ([f6e1cd9](https://github.com/groupsky/ya-modbus/commit/f6e1cd9efff9d7ba90044b2a397f5634ef0dff21)), closes [#534](https://github.com/groupsky/ya-modbus/issues/534)
+
+# [0.40.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.39.11...@ya-modbus/mqtt-bridge@0.40.0) (2026-12-26)
+
+### Bug Fixes
+
+* **mqtt-bridge:** poll only new devices after a stop and a new start ([#996](https://github.com/groupsky/ya-modbus/issues/996)) ([fc39f14](https://github.com/groupsky/ya-modbus/commit/fc39f14c7bb7643547d3a7520ddfe698419505b3)), closes [#924](https://github.com/groupsky/ya-modbus/issues/924)
+* **mqtt-bridge:** support mqtt 5.18.1 for bridge status subscriptions ([#998](https://github.com/groupsky/ya-modbus/issues/998)) ([312c5d8](https://github.com/groupsky/ya-modbus/commit/312c5d88a5b49666bf55e703d3ff8239ed9c5b92))
+
+### Features
+
+* **mqtt-bridge:** drop the unused stateDir option, delete it from your config file ([#989](https://github.com/groupsky/ya-modbus/issues/989)) ([5a4cbf8](https://github.com/groupsky/ya-modbus/commit/5a4cbf8e51feeb72019c809eced6ccfb30301c64)), closes [#968](https://github.com/groupsky/ya-modbus/issues/968)
+* **mqtt-bridge:** find the serial adapter of a device by its USB identity ([#1001](https://github.com/groupsky/ya-modbus/issues/1001)) ([b64ceb7](https://github.com/groupsky/ya-modbus/commit/b64ceb7228b109d11902f51d0e69c3f5261636e5))
+* **mqtt-bridge:** select the adapter of a device and keep it after a restart ([#1002](https://github.com/groupsky/ya-modbus/issues/1002)) ([a5949b3](https://github.com/groupsky/ya-modbus/commit/a5949b36819a9338acc17ab4bd43cdcd56e52746))
+* **mqtt-bridge:** select the USB adapter of a device with an MQTT command ([#1003](https://github.com/groupsky/ya-modbus/issues/1003)) ([0c39bc9](https://github.com/groupsky/ya-modbus/commit/0c39bc9266832544f43e5b7b0040a2c3825907bb))
+* **transport:** let the caller log errors of closing a connection ([#997](https://github.com/groupsky/ya-modbus/issues/997)) ([7aaa5fe](https://github.com/groupsky/ya-modbus/commit/7aaa5fea4b1bca7cc0183aa56eeac46a46816791)), closes [#941](https://github.com/groupsky/ya-modbus/issues/941)
+* **transport:** open a serial port by its USB identity ([#1000](https://github.com/groupsky/ya-modbus/issues/1000)) ([72da44e](https://github.com/groupsky/ya-modbus/commit/72da44eea2fdef94110b4432a71d2fbb45457517))
+
+## [0.39.11](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.39.10...@ya-modbus/mqtt-bridge@0.39.11) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/mqtt-bridge
+
+## [0.39.10](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.39.9...@ya-modbus/mqtt-bridge@0.39.10) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/mqtt-bridge
+
+## [0.39.9](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.39.8...@ya-modbus/mqtt-bridge@0.39.9) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/mqtt-bridge
+
+## [0.39.8](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.39.7...@ya-modbus/mqtt-bridge@0.39.8) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/mqtt-bridge
+
+## [0.39.7](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.39.6...@ya-modbus/mqtt-bridge@0.39.7) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/mqtt-bridge
+
+## [0.39.6](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.39.5...@ya-modbus/mqtt-bridge@0.39.6) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/mqtt-bridge
+
+## [0.39.5](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.39.4...@ya-modbus/mqtt-bridge@0.39.5) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/mqtt-bridge
+
+## [0.39.4](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.39.3...@ya-modbus/mqtt-bridge@0.39.4) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/mqtt-bridge
+
+## [0.39.3](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.39.2...@ya-modbus/mqtt-bridge@0.39.3) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/mqtt-bridge
+
+## [0.39.2](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.39.1...@ya-modbus/mqtt-bridge@0.39.2) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/mqtt-bridge
+
+## [0.39.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.39.0...@ya-modbus/mqtt-bridge@0.39.1) (2026-12-24)
+
+### Bug Fixes
+
+* leave the build info of tsc out of the npm packages ([#935](https://github.com/groupsky/ya-modbus/issues/935)) ([960cb4a](https://github.com/groupsky/ya-modbus/commit/960cb4a5a114a31b5216955a7d7c31a8e3078f0d)), closes [#714](https://github.com/groupsky/ya-modbus/issues/714)
+
+# [0.39.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.38.2...@ya-modbus/mqtt-bridge@0.39.0) (2026-12-24)
+
+### Features
+
+* **mqtt-bridge:** accept a logger instead of writing to the console ([#942](https://github.com/groupsky/ya-modbus/issues/942)) ([f0033cd](https://github.com/groupsky/ya-modbus/commit/f0033cdaf842a88be2c0953b5288f5463e2991e8)), closes [#941](https://github.com/groupsky/ya-modbus/issues/941) [#813](https://github.com/groupsky/ya-modbus/issues/813)
+
+## [0.38.2](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.38.1...@ya-modbus/mqtt-bridge@0.38.2) (2026-12-24)
+
+### Bug Fixes
+
+* **mqtt-bridge:** correct a late last-will of an old session ([#929](https://github.com/groupsky/ya-modbus/issues/929)) ([d7ca858](https://github.com/groupsky/ya-modbus/commit/d7ca85825d20fd0c8d1594fcce04a3f2a124f114)), closes [#889](https://github.com/groupsky/ya-modbus/issues/889)
+
+## [0.38.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.38.0...@ya-modbus/mqtt-bridge@0.38.1) (2026-12-24)
+
+**Note:** Version bump only for package @ya-modbus/mqtt-bridge
+
+# [0.38.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.37.20...@ya-modbus/mqtt-bridge@0.38.0) (2026-12-23)
+
+### Features
+
+* **transport:** name the request in the retry logs of the bridge ([#927](https://github.com/groupsky/ya-modbus/issues/927)) ([1ca163b](https://github.com/groupsky/ya-modbus/commit/1ca163b7663cbbdc693a7c893b053f924df1872a)), closes [#839](https://github.com/groupsky/ya-modbus/issues/839)
+
+## [0.37.20](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.37.19...@ya-modbus/mqtt-bridge@0.37.20) (2026-12-23)
+
+### Bug Fixes
+
+* **mqtt-bridge:** name the config file that is not valid JSON ([#926](https://github.com/groupsky/ya-modbus/issues/926)) ([e7a0ff2](https://github.com/groupsky/ya-modbus/commit/e7a0ff2ab32794594473ed68c12b7ff4ff9961fd)), closes [#806](https://github.com/groupsky/ya-modbus/issues/806)
+
+## [0.37.19](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.37.18...@ya-modbus/mqtt-bridge@0.37.19) (2026-12-23)
+
+### Bug Fixes
+
+* **mqtt-bridge:** measure durations with a clock that is never set back ([#925](https://github.com/groupsky/ya-modbus/issues/925)) ([44a246f](https://github.com/groupsky/ya-modbus/commit/44a246f5bb357f36354f5aef94bad986004c14ce)), closes [#891](https://github.com/groupsky/ya-modbus/issues/891)
+
 ## [0.37.18](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.37.17...@ya-modbus/mqtt-bridge@0.37.18) (2026-12-23)
 
 ### Bug Fixes

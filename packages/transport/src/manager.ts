@@ -3,11 +3,20 @@ import { Mutex } from 'async-mutex'
 import ModbusRTU from 'modbus-serial'
 
 import { connectRTU, connectTCP, DEFAULT_TIMEOUT_MS } from './client-config.js'
-import { ModbusConnection } from './connection.js'
+import { ModbusConnection, type OpenClient } from './connection.js'
 import type { RTUConfig, TCPConfig, TransportConfig } from './factory.js'
 import { LastRequest } from './last-request.js'
 import { normalizeModbusError, type ModbusError } from './normalize-error.js'
+import { createPortOpener } from './open-serial-port.js'
 import { formatSerialSettings, withRequestContext } from './request-context.js'
+import {
+  describeSerialPort,
+  isTakenByOther,
+  serialPortKey,
+  type PortResolution,
+  type UsbSerialPort,
+} from './serial-port-resolver.js'
+import { listSerialPorts, matchSerialPorts, type SerialPortInfo } from './serial-ports.js'
 import { SlaveTransport } from './slave-transport.js'
 
 /**
@@ -35,6 +44,16 @@ export interface TransportManagerOptions {
    * Default: false, getTransport() rejects when the port cannot be opened.
    */
   startLost?: boolean
+
+  /**
+   * Called with the error of a port that did not close: when its connection is closed, and also
+   * when it is lost or opens again at that moment. closeAll() and releaseTransport() do not
+   * reject. A port that is closed already is no error. An error that the callback itself throws is
+   * ignored.
+   *
+   * Default: writes the error to `console.error`.
+   */
+  onCloseError?: (error: unknown) => void
 }
 
 /**
@@ -61,6 +80,8 @@ export interface TransportStats {
  * - A lost connection (USB adapter unplugged, TCP connection closed) drops the client.
  *   The first request after a backoff opens a new client for all devices on the
  *   connection (see ModbusConnection)
+ * - A port given by its USB identity is looked up at every open. Devices with the same
+ *   identity share a connection. It is not compared with a device path of the same adapter
  * - With the `startLost` option, a port that cannot be opened (USB adapter missing at
  *   start) gives a lost connection instead of an error
  * - A connection stays open while a transport on it is not released. releaseTransport()
@@ -84,8 +105,15 @@ export class TransportManager {
   private readonly connections = new Map<string, ConnectionEntry>()
   // Connections that are opening, so that devices added at the same time share one client
   private readonly opening = new Map<string, Promise<ConnectionEntry>>()
-  // Connections that close because their last transport was released
+  // Connections that close because their last transport was released, or because their adapter
+  // belongs to another device
   private readonly closing = new Set<Promise<void>>()
+  // USB identities that matched several adapters. They stay ambiguous for the life of the manager.
+  private readonly ambiguousPorts = new Set<string>()
+  // USB identities of all devices, see setKnownPorts()
+  private knownPorts: readonly UsbSerialPort[] = []
+  // Result of the last search for the adapter of each connection, by physical connection key
+  private readonly portResolutions = new Map<string, PortResolution>()
 
   constructor(private readonly options: TransportManagerOptions = {}) {}
 
@@ -149,7 +177,7 @@ export class TransportManager {
       if (entry.transports.size > 0) return
 
       this.connections.delete(key)
-      const closed = this.closeConnection(entry)
+      const closed = entry.connection.close()
       this.closing.add(closed)
       await closed
       this.closing.delete(closed)
@@ -169,15 +197,20 @@ export class TransportManager {
     if (this.closing.size > 0) await Promise.all(this.closing)
 
     const isRTU = this.isRTUConfig(config)
-    const open = isRTU ? () => this.createRTUClient(config) : () => this.createTCPClient(config)
+    const open = isRTU ? this.rtuOpener(config) : () => this.createTCPClient(config)
     const target = this.getTarget(config)
 
     let connection: ModbusConnection
     try {
-      connection = new ModbusConnection(await open(), target, open)
+      connection = new ModbusConnection(await open(), target, open, this.onCloseError)
     } catch (error) {
       if (!this.options.startLost) throw error
-      connection = new ModbusConnection(normalizeModbusError(error), target, open)
+      connection = new ModbusConnection(
+        normalizeModbusError(error),
+        target,
+        open,
+        this.onCloseError
+      )
     }
 
     const entry = {
@@ -204,6 +237,64 @@ export class TransportManager {
   }
 
   /**
+   * Get the result of the last search for the USB adapter of a connection. The adapter is
+   * searched at each open, so the result can be old while the connection works, or while a lost
+   * port is not opened yet. Another connection with the same USB identity has a result of its own.
+   *
+   * @param config - Configuration of a transport
+   * @returns The adapter or the candidates. Undefined for a device path or a TCP connection, and
+   *   before the first search
+   */
+  getPortResolution(config: TransportConfig): PortResolution | undefined {
+    return this.isRTUConfig(config) && typeof config.port === 'object'
+      ? this.portResolutions.get(this.getPhysicalConnectionKey(config))
+      : undefined
+  }
+
+  /**
+   * List the serial ports, also to select one of them for a device
+   *
+   * When an identity in the list of setKnownPorts(), or a serial number, matches several of them,
+   * it is ambiguous from now on: when only one is left later, it is not opened.
+   */
+  async listPorts(): Promise<SerialPortInfo[]> {
+    const ports = await listSerialPorts()
+    const serialNumbers = ports.flatMap(({ vendorId, productId, serialNumber }) =>
+      vendorId !== undefined && productId !== undefined && serialNumber !== undefined
+        ? [{ usb: { vendorId, productId, serialNumber } }]
+        : []
+    )
+    for (const port of [...this.knownPorts, ...serialNumbers]) {
+      if (matchSerialPorts(ports, port.usb).length > 1) this.ambiguousPorts.add(serialPortKey(port))
+    }
+    return ports
+  }
+
+  /**
+   * Tell the manager the USB identities of all devices of the program. A connection is not opened
+   * on an adapter that matches a more precise identity in this list (`location` before
+   * `serialNumber` before none). A connection that is open on such an adapter is lost at once.
+   *
+   * @param ports - The complete list. It replaces the list of the call before.
+   */
+  setKnownPorts(ports: readonly UsbSerialPort[]): void {
+    this.knownPorts = ports
+    for (const { config, connection } of this.connections.values()) {
+      const resolution = this.getPortResolution(config)
+      if (
+        resolution?.state === 'resolved' &&
+        isTakenByOther(resolution.adapter, config.port as UsbSerialPort, ports)
+      ) {
+        // The other device waits until the port is free
+        const closed = connection
+          .drop(new Error(`${resolution.adapter.path} belongs to another device`))
+          .finally(() => this.closing.delete(closed))
+        this.closing.add(closed)
+      }
+    }
+  }
+
+  /**
    * Get statistics about managed connections
    *
    * @returns Transport statistics
@@ -220,7 +311,7 @@ export class TransportManager {
   /**
    * Close all managed connections and clear the pool.
    * Waits for connections that are opening or closing.
-   * Errors during close are logged but do not stop the process.
+   * Errors during close go to the `onCloseError` option but do not stop the process.
    */
   async closeAll(): Promise<void> {
     // A connection that is still opening is added to the pool when it opens. More opens can
@@ -233,20 +324,20 @@ export class TransportManager {
     this.connections.clear()
 
     // Also wait for connections that close because their last transport was released
-    await Promise.all([...entries.map((entry) => this.closeConnection(entry)), ...this.closing])
+    await Promise.all([...entries.map((entry) => entry.connection.close()), ...this.closing])
   }
 
-  /**
-   * Close a connection that is no longer in the pool. Errors are logged, so that the other
-   * connections close too.
-   *
-   * @param entry - Pool entry of the connection
-   */
-  private async closeConnection(entry: ConnectionEntry): Promise<void> {
-    try {
-      await entry.connection.close()
-    } catch (error) {
+  /** Give the error of a port that did not close to the `onCloseError` option. Never throws. */
+  private readonly onCloseError = (error: unknown): void => {
+    const { onCloseError } = this.options
+    if (!onCloseError) {
       console.error('Error closing connection:', error)
+      return
+    }
+    try {
+      onCloseError(error)
+    } catch {
+      // The other connections must close too, and a later getTransport() waits for this close
     }
   }
 
@@ -261,7 +352,7 @@ export class TransportManager {
    */
   private getPhysicalConnectionKey(config: TransportConfig): string {
     if (this.isRTUConfig(config)) {
-      return `rtu:${config.port}:${config.baudRate}:${config.dataBits}:${config.parity}:${config.stopBits}`
+      return `rtu:${serialPortKey(config.port)}:${config.baudRate}:${config.dataBits}:${config.parity}:${config.stopBits}`
     }
 
     // TCP config - safe to access host/port because isRTUConfig returned false
@@ -272,23 +363,43 @@ export class TransportManager {
    * Describe a physical connection for error messages
    *
    * @param config - Transport configuration
-   * @returns Serial port path for RTU, host:port for TCP
+   * @returns Serial port path or USB identity for RTU, host:port for TCP
    */
   private getTarget(config: TransportConfig): string {
-    return this.isRTUConfig(config) ? config.port : `${config.host}:${config.port ?? 502}`
+    return this.isRTUConfig(config)
+      ? describeSerialPort(config.port)
+      : `${config.host}:${config.port ?? 502}`
+  }
+
+  /**
+   * Make the function that opens the port of a connection for the first time and after each loss.
+   * It finds a USB adapter again each time.
+   */
+  private rtuOpener(config: RTUConfig): OpenClient {
+    const { port } = config
+    return createPortOpener(port, (path) => this.createRTUClient(path, config), {
+      ambiguous: this.ambiguousPorts,
+      listPorts: () => this.listPorts(),
+      isTaken: (adapter) => isTakenByOther(adapter, port as UsbSerialPort, this.knownPorts),
+      onResolution: (resolution) => {
+        this.portResolutions.set(this.getPhysicalConnectionKey(config), resolution)
+      },
+      onCloseError: this.onCloseError,
+    })
   }
 
   /**
    * Create and configure an RTU modbus-serial client.
    * Does NOT set slave ID - that's handled by SlaveTransport.
    *
+   * @param path - Device path of the port
    * @param config - RTU configuration
    * @returns Connected ModbusRTU client
    */
-  private async createRTUClient(config: RTUConfig): Promise<ModbusRTU> {
+  private async createRTUClient(path: string, config: RTUConfig): Promise<ModbusRTU> {
     const client = new ModbusRTU()
 
-    await connectRTU(client, config.port, {
+    await connectRTU(client, path, {
       baudRate: config.baudRate,
       dataBits: config.dataBits,
       parity: config.parity,
@@ -324,6 +435,10 @@ export class TransportManager {
    * @returns True if RTU config
    */
   private isRTUConfig(config: TransportConfig): config is RTUConfig {
-    return 'port' in config && typeof config.port === 'string' && !('host' in config)
+    return (
+      'port' in config &&
+      (typeof config.port === 'string' || typeof config.port === 'object') &&
+      !('host' in config)
+    )
   }
 }

@@ -54,6 +54,10 @@ export interface ListedSerialPort {
   productId?: string | undefined
   serialNumber?: string | undefined
   manufacturer?: string | undefined
+  /** Path of the device in sysfs, which contains the physical USB port */
+  sysfsDevice?: string | undefined
+  /** Number of the port in an adapter with several ports on one USB interface */
+  portNumber?: string | undefined
 }
 
 /** System access of {@link listSerialPorts}, replaced in tests */
@@ -89,7 +93,36 @@ export async function listSerialPorts(
 ): Promise<SerialPortInfo[]> {
   const system = { ...systemDeps, ...deps }
   const [ports, locations] = await Promise.all([listPorts(system), readLocations(system)])
-  return ports.map((port) => toPortInfo(port, locations.get(port.path) ?? []))
+  return ports.map((port) => {
+    const names = locations.get(port.path) ?? []
+    return toPortInfo(
+      port,
+      names.filter((name) => isAtLocation(port, name))
+    )
+  })
+}
+
+/**
+ * Check that a by-path link belongs to the device that has the path of the link's target now
+ *
+ * After a USB problem the adapters can swap their paths. Until udev updates the links, an old link
+ * points to another adapter. The name `pci-0000:00:1a.0-usb-0:1.3:1.0-port0` must fit the device
+ * `/sys/devices/pci0000:00/0000:00:1a.0/usb1/1-1/1-1.3/1-1.3:1.0/ttyUSB0`: the same USB controller
+ * (the last `pci-` or `platform-` part), the same USB port and interface (`1.3:1.0`), and the same
+ * number in an adapter with several ports. A name or device in another form is not checked.
+ */
+function isAtLocation({ sysfsDevice, portNumber }: ListedSerialPort, name: string): boolean {
+  const link = name.match(/^(.*)-usb(?:v\d+)?-\d+:([\d.]+:\d+\.\d+)(?:-port(\d+))?$/)
+  const usbPort = sysfsDevice?.match(/\/\d+-([\d.]+:\d+\.\d+)(?:\/|$)/)?.[1]
+  if (!link || sysfsDevice === undefined || usbPort === undefined) return true
+
+  const [, prefix, linkPort, linkPortNumber] = link
+  const controller = prefix?.match(/^(?:.*-)?(?:pci|platform)-(.+)$/)?.[1]
+  return (
+    linkPort === usbPort &&
+    (controller === undefined || sysfsDevice.includes(`/${controller}/`)) &&
+    (linkPortNumber === undefined || portNumber === undefined || linkPortNumber === portNumber)
+  )
 }
 
 /**
@@ -104,9 +137,7 @@ export function matchSerialPorts(
 ): SerialPortInfo[] {
   const vendorId = normalizeUsbId(match.vendorId)
   const productId = normalizeUsbId(match.productId)
-  const location = match.location?.startsWith(`${BY_PATH_DIR}/`)
-    ? match.location.slice(BY_PATH_DIR.length + 1)
-    : match.location
+  const location = normalizeLocation(match.location)
   return ports.filter(
     (port) =>
       vendorId !== undefined &&
@@ -116,6 +147,35 @@ export function matchSerialPorts(
       (match.serialNumber === undefined || port.serialNumber === match.serialNumber) &&
       (location === undefined || port.locations.includes(location))
   )
+}
+
+/**
+ * The same match with 4 lowercase hex digits in the USB IDs and only the link name in `location`
+ *
+ * @throws Error if the vendor or product ID is not a USB ID
+ */
+export function normalizeSerialPortMatch(match: SerialPortMatch): SerialPortMatch {
+  const { serialNumber } = match
+  const location = normalizeLocation(match.location)
+  return {
+    vendorId: requireUsbId(match.vendorId, 'vendor'),
+    productId: requireUsbId(match.productId, 'product'),
+    ...(serialNumber === undefined ? {} : { serialNumber }),
+    ...(location === undefined ? {} : { location }),
+  }
+}
+
+function requireUsbId(id: string, name: string): string {
+  const normalized = normalizeUsbId(id)
+  if (normalized === undefined) {
+    throw new Error(`Invalid USB ${name} ID ${JSON.stringify(id)}: must be 1 to 4 hex digits`)
+  }
+  return normalized
+}
+
+/** The name of a link in /dev/serial/by-path, from the name or the full path */
+function normalizeLocation(location: string | undefined): string | undefined {
+  return location?.startsWith(`${BY_PATH_DIR}/`) ? location.slice(BY_PATH_DIR.length + 1) : location
 }
 
 /** `1A86`, `0x1a86` and `1a86` become `1a86`; `403` becomes `0403` */
@@ -187,7 +247,12 @@ async function listSysfsPorts(system: SerialPortsDeps): Promise<ListedSerialPort
       const device = await system.realpath(join(SYS_TTY_DIR, name, 'device')).catch(() => undefined)
       return device === undefined
         ? undefined
-        : { path: join('/dev', name), ...(await readUsbIdentity(system, device)) }
+        : {
+            path: join('/dev', name),
+            sysfsDevice: device,
+            portNumber: await readAttribute(system, device, 'port_number'),
+            ...(await readUsbIdentity(system, device)),
+          }
     })
   )
   return ports.filter((port) => port !== undefined)
@@ -197,7 +262,7 @@ async function listSysfsPorts(system: SerialPortsDeps): Promise<ListedSerialPort
 async function readUsbIdentity(
   system: SerialPortsDeps,
   device: string
-): Promise<Omit<ListedSerialPort, 'path'>> {
+): Promise<Omit<ListedSerialPort, 'path' | 'sysfsDevice' | 'portNumber'>> {
   for (let dir = device; dir !== dirname(dir); dir = dirname(dir)) {
     const vendorId = await readAttribute(system, dir, 'idVendor')
     if (vendorId === undefined) continue

@@ -1,6 +1,6 @@
 import type { Transport } from '@ya-modbus/driver-types'
+import { ErrorType } from '@ya-modbus/transport'
 
-import { ErrorType } from './error-classifier.js'
 import { testRead, RegisterType } from './read-tester.js'
 
 describe('testRead', () => {
@@ -86,6 +86,17 @@ describe('testRead', () => {
       expect(result.data).toBeUndefined()
       expect(result.error).toBe('Modbus exception 2: Illegal data address')
       expect(result.errorType).toBe(ErrorType.ModbusException)
+    })
+
+    it('should give the code of a Modbus exception', async () => {
+      const exception = Object.assign(new Error('Modbus exception 2'), { modbusCode: 2 })
+      const mockTransport = {
+        readHoldingRegisters: jest.fn().mockRejectedValue(exception),
+      } as unknown as Transport
+
+      const result = await testRead(mockTransport, RegisterType.Holding, 999, 1)
+
+      expect(result.exceptionCode).toBe(2)
     })
 
     it('should classify unknown error', async () => {

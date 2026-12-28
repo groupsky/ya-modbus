@@ -39,6 +39,12 @@ export interface LoadedDriver {
 
   /** Supported configuration constraints (if provided by driver) */
   supportedConfig?: SupportedConfig
+
+  /** Name of the loaded package, also when a short name was given */
+  packageName?: string
+
+  /** Whether the package was loaded from the current directory */
+  isLocal?: boolean
 }
 
 /**
@@ -282,6 +288,8 @@ export async function loadDriver(
 
     const result: LoadedDriver = {
       createDriver: createDriver as CreateDriverFunction,
+      packageName,
+      isLocal: !driverPackage,
     }
 
     if (DEVICES !== null && DEVICES !== undefined) {

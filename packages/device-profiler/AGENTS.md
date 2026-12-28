@@ -21,7 +21,6 @@ See: README.md for usage examples
 
 ## Key Components
 
-- error-classifier.ts - Categorizes Modbus errors
 - read-tester.ts - FC03/FC04 operations with timing
 - register-scanner.ts - Batch reads with fallback
 - console-formatter.ts - Progress display

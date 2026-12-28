@@ -1,29 +1,42 @@
+const path = require('node:path')
+
+// Every package with tests. The folder name in packages/
+const packages = [
+  'cli',
+  'device-profiler',
+  'driver-loader',
+  'driver-types',
+  'driver-sdk',
+  'emulator',
+  'mqtt-bridge',
+  'transport',
+  'driver-ex9em',
+  'driver-xymd1',
+  'driver-or-we-516',
+  'driver-bac002',
+  'driver-spm01r',
+  'driver-dds024mr',
+  'driver-or-we-514',
+  'driver-dds519mr',
+  'driver-microsyst-sr04',
+  'driver-sdm630',
+  'driver-autonics-tf3',
+  'driver-or-we-526',
+  'driver-aspar-mod-16ro',
+  'driver-mbsl32di',
+  'driver-sun2000',
+]
+
+// Jest checks one coverage threshold per run and warns about a threshold in a project.
+// The threshold of a package counts when Jest runs in the package folder.
+const project = (name) => {
+  const rootDir = path.join(__dirname, 'packages', name)
+  const { coverageThreshold: _, ...config } = require(path.join(rootDir, 'jest.config.cjs'))
+  return { ...config, rootDir }
+}
+
 module.exports = {
-  projects: [
-    '<rootDir>/packages/cli',
-    '<rootDir>/packages/device-profiler',
-    '<rootDir>/packages/driver-loader',
-    '<rootDir>/packages/driver-types',
-    '<rootDir>/packages/driver-sdk',
-    '<rootDir>/packages/emulator',
-    '<rootDir>/packages/mqtt-bridge',
-    '<rootDir>/packages/transport',
-    '<rootDir>/packages/driver-ex9em',
-    '<rootDir>/packages/driver-xymd1',
-    '<rootDir>/packages/driver-or-we-516',
-    '<rootDir>/packages/driver-bac002',
-    '<rootDir>/packages/driver-spm01r',
-    '<rootDir>/packages/driver-dds024mr',
-    '<rootDir>/packages/driver-or-we-514',
-    '<rootDir>/packages/driver-dds519mr',
-    '<rootDir>/packages/driver-microsyst-sr04',
-    '<rootDir>/packages/driver-sdm630',
-    '<rootDir>/packages/driver-autonics-tf3',
-    '<rootDir>/packages/driver-or-we-526',
-    '<rootDir>/packages/driver-aspar-mod-16ro',
-    '<rootDir>/packages/driver-mbsl32di',
-    '<rootDir>/packages/driver-sun2000',
-  ],
+  projects: packages.map(project),
   coverageReporters: ['text', 'lcov', 'html'],
   coverageThreshold: {
     global: {

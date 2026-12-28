@@ -5,6 +5,7 @@ export const DEFAULT_HEARTBEAT_MS = 300000
 
 interface LastPublish {
   json: string
+  /** performance.now(), which goes on when the clock is set back */
   at: number
 }
 
@@ -25,7 +26,7 @@ export class PublishFilter {
     data: Record<string, unknown>,
     config: PublishConfig | undefined,
     force = false,
-    now = Date.now()
+    now = performance.now()
   ): boolean {
     if (config?.mode !== 'on-change') return true
 

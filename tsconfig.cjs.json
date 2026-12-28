@@ -10,7 +10,7 @@
   "compilerOptions": {
     /* Module System - CommonJS */
     "module": "CommonJS",
-    "moduleResolution": "node10",
+    "moduleResolution": "bundler",
 
     /* CommonJS interop helpers */
     "esModuleInterop": true,

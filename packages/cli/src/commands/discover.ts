@@ -160,7 +160,6 @@ export async function discoverCommand(options: DiscoverOptions): Promise<void> {
     timeout,
     delayMs: delay,
     maxDevices,
-    verbose,
     onProgress: (current, _total, devicesFound) => {
       // Only show progress bar if not in verbose mode, silent mode, or json format
       if (!verbose && !silent) {

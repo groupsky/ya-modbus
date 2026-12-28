@@ -15,7 +15,6 @@ describe('loadConfig', () => {
         url: 'mqtt://localhost:1883',
         clientId: 'test-bridge',
       },
-      stateDir: './state',
     })
 
     mockedReadFile.mockResolvedValue(configJson)
@@ -27,7 +26,6 @@ describe('loadConfig', () => {
         url: 'mqtt://localhost:1883',
         clientId: 'test-bridge',
       },
-      stateDir: './state',
     })
     expect(mockedReadFile).toHaveBeenCalledWith('/path/to/config.json', 'utf-8')
   })
@@ -68,6 +66,17 @@ describe('loadConfig', () => {
     )
   })
 
+  it.each(['', '{ "mqtt": ', '{ mqtt: {} }'])(
+    'should name the file when it is not valid JSON: %p',
+    async (content) => {
+      mockedReadFile.mockResolvedValue(content)
+
+      await expect(loadConfig('./config.json')).rejects.toThrow(
+        /^config file \.\/config\.json is not valid JSON: .+/
+      )
+    }
+  )
+
   it('should accept mqtts protocol', async () => {
     const configJson = JSON.stringify({
       mqtt: {
@@ -97,7 +106,6 @@ describe('loadConfig', () => {
         password: 'pass',
         reconnectPeriod: 10000,
       },
-      stateDir: '/tmp/state',
       topicPrefix: 'test',
     })
 
@@ -113,7 +121,6 @@ describe('loadConfig', () => {
         password: 'pass',
         reconnectPeriod: 10000,
       },
-      stateDir: '/tmp/state',
       topicPrefix: 'test',
     })
   })
@@ -316,5 +323,21 @@ describe('loadConfig', () => {
     await expect(loadConfig('/path/to/config.json')).rejects.toThrow(
       'Invalid configuration: devices.1.deviceId: Device ID must not be empty'
     )
+  })
+
+  it.each([
+    { stateDir: '/var/lib/ya-modbus', expected: '/var/lib/ya-modbus', warnings: 0 },
+    // Older versions ignored any value, so such a file must still load
+    { stateDir: '', expected: undefined, warnings: 1 },
+    { stateDir: 5, expected: undefined, warnings: 1 },
+  ])('should load stateDir $stateDir', async ({ stateDir, expected, warnings }) => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    mockedReadFile.mockResolvedValue(JSON.stringify({ stateDir }))
+
+    const config = await loadConfig('/path/to/config.json')
+
+    expect(config.stateDir).toBe(expected)
+    expect(warn).toHaveBeenCalledTimes(warnings)
+    warn.mockRestore()
   })
 })

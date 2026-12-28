@@ -3,6 +3,48 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.19.2](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.19.1...@ya-modbus/transport@0.19.2) (2026-12-28)
+
+**Note:** Version bump only for package @ya-modbus/transport
+
+## [0.19.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.19.0...@ya-modbus/transport@0.19.1) (2026-12-27)
+
+### Bug Fixes
+
+* **transport:** keep the USB adapter of a connection when another connection searches ([#1007](https://github.com/groupsky/ya-modbus/issues/1007)) ([119bbea](https://github.com/groupsky/ya-modbus/commit/119bbea05859193fc9d9673f44564a480d8804e6))
+* **transport:** report the errors of a serial port that does not close ([#1004](https://github.com/groupsky/ya-modbus/issues/1004)) ([79161e7](https://github.com/groupsky/ya-modbus/commit/79161e71e7f91fca430c6adae6ca7563e766eefe)), closes [#999](https://github.com/groupsky/ya-modbus/issues/999)
+
+# [0.19.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.18.3...@ya-modbus/transport@0.19.0) (2026-12-26)
+
+### Features
+
+* **mqtt-bridge:** find the serial adapter of a device by its USB identity ([#1001](https://github.com/groupsky/ya-modbus/issues/1001)) ([b64ceb7](https://github.com/groupsky/ya-modbus/commit/b64ceb7228b109d11902f51d0e69c3f5261636e5))
+* **mqtt-bridge:** select the adapter of a device and keep it after a restart ([#1002](https://github.com/groupsky/ya-modbus/issues/1002)) ([a5949b3](https://github.com/groupsky/ya-modbus/commit/a5949b36819a9338acc17ab4bd43cdcd56e52746))
+* **transport:** let the caller log errors of closing a connection ([#997](https://github.com/groupsky/ya-modbus/issues/997)) ([7aaa5fe](https://github.com/groupsky/ya-modbus/commit/7aaa5fea4b1bca7cc0183aa56eeac46a46816791)), closes [#941](https://github.com/groupsky/ya-modbus/issues/941)
+* **transport:** open a serial port by its USB identity ([#1000](https://github.com/groupsky/ya-modbus/issues/1000)) ([72da44e](https://github.com/groupsky/ya-modbus/commit/72da44eea2fdef94110b4432a71d2fbb45457517))
+
+## [0.18.3](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.18.2...@ya-modbus/transport@0.18.3) (2026-12-25)
+
+**Note:** Version bump only for package @ya-modbus/transport
+
+## [0.18.2](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.18.1...@ya-modbus/transport@0.18.2) (2026-12-25)
+
+### Bug Fixes
+
+* **cli:** report a serial port that discover cannot open ([#952](https://github.com/groupsky/ya-modbus/issues/952)) ([166a4a9](https://github.com/groupsky/ya-modbus/commit/166a4a9591cff7939940aff3d7e2a8d66a4eef6e)), closes [#319](https://github.com/groupsky/ya-modbus/issues/319)
+
+## [0.18.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.18.0...@ya-modbus/transport@0.18.1) (2026-12-24)
+
+### Bug Fixes
+
+* leave the build info of tsc out of the npm packages ([#935](https://github.com/groupsky/ya-modbus/issues/935)) ([960cb4a](https://github.com/groupsky/ya-modbus/commit/960cb4a5a114a31b5216955a7d7c31a8e3078f0d)), closes [#714](https://github.com/groupsky/ya-modbus/issues/714)
+
+# [0.18.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.17.6...@ya-modbus/transport@0.18.0) (2026-12-23)
+
+### Features
+
+* **transport:** name the request in the retry logs of the bridge ([#927](https://github.com/groupsky/ya-modbus/issues/927)) ([1ca163b](https://github.com/groupsky/ya-modbus/commit/1ca163b7663cbbdc693a7c893b053f924df1872a)), closes [#839](https://github.com/groupsky/ya-modbus/issues/839)
+
 ## [0.17.6](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/transport@0.17.5...@ya-modbus/transport@0.17.6) (2026-12-23)
 
 ### Bug Fixes

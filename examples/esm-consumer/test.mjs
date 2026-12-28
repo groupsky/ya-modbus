@@ -37,6 +37,30 @@ import { ModbusEmulator } from '@ya-modbus/emulator'
 import { createBridge } from '@ya-modbus/mqtt-bridge'
 import { createTransport, createRTUTransport } from '@ya-modbus/transport'
 
+// The whole module objects, to check that no package has a default export
+import * as cli from '@ya-modbus/cli'
+import * as deviceProfiler from '@ya-modbus/device-profiler'
+import * as driverBac002 from '@ya-modbus/driver-bac002'
+import * as driverEx9em from '@ya-modbus/driver-ex9em'
+import * as driverLoader from '@ya-modbus/driver-loader'
+import * as driverDds024mr from '@ya-modbus/driver-dds024mr'
+import * as driverOrWe514 from '@ya-modbus/driver-or-we-514'
+import * as driverAutonicsTf3 from '@ya-modbus/driver-autonics-tf3'
+import * as driverDds519mr from '@ya-modbus/driver-dds519mr'
+import * as driverMicrosystSr04 from '@ya-modbus/driver-microsyst-sr04'
+import * as driverOrWe516 from '@ya-modbus/driver-or-we-516'
+import * as driverOrWe526 from '@ya-modbus/driver-or-we-526'
+import * as driverAsparMod16ro from '@ya-modbus/driver-aspar-mod-16ro'
+import * as driverMbsl32di from '@ya-modbus/driver-mbsl32di'
+import * as driverSpm01r from '@ya-modbus/driver-spm01r'
+import * as driverSdk from '@ya-modbus/driver-sdk'
+import * as driverSdm630 from '@ya-modbus/driver-sdm630'
+import * as driverSun2000 from '@ya-modbus/driver-sun2000'
+import * as driverXymd1 from '@ya-modbus/driver-xymd1'
+import * as emulator from '@ya-modbus/emulator'
+import * as mqttBridge from '@ya-modbus/mqtt-bridge'
+import * as transport from '@ya-modbus/transport'
+
 async function main() {
   console.log('Testing ES Module imports...\n')
 
@@ -73,6 +97,38 @@ async function main() {
     }
   }
   console.log('✓ All packages imported successfully')
+
+  const modules = {
+    cli,
+    deviceProfiler,
+    driverBac002,
+    driverEx9em,
+    driverLoader,
+    driverDds024mr,
+    driverOrWe514,
+    driverAutonicsTf3,
+    driverDds519mr,
+    driverMicrosystSr04,
+    driverOrWe516,
+    driverOrWe526,
+    driverAsparMod16ro,
+    driverMbsl32di,
+    driverSpm01r,
+    driverSdk,
+    driverSdm630,
+    driverSun2000,
+    driverXymd1,
+    emulator,
+    mqttBridge,
+    transport,
+  }
+  for (const [name, module] of Object.entries(modules)) {
+    if ('default' in module) {
+      console.error(`❌ Failed: ${name} package has a default export`)
+      process.exit(1)
+    }
+  }
+  console.log('✓ No package has a default export')
 
   // Test named exports from driver-sdk (actual runtime functions)
   if (typeof readScaledUInt16BE !== 'function') {
@@ -215,7 +271,7 @@ async function main() {
   console.log('  Created driver.name:', driver.name)
 
   console.log('\n✅ All ES Module imports successful!')
-  console.log('✅ All 11 packages loaded and verified!')
+  console.log('✅ All packages loaded and verified!')
 }
 
 main().catch((error) => {

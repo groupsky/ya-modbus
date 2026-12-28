@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { writeFile, mkdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -95,6 +96,29 @@ describe('CLI Integration Tests', () => {
         triggerSignal('SIGTERM')
 
         // Wait for graceful shutdown to complete
+        await waitForAllClientsToDisconnect(broker, 2000)
+      }
+    })
+
+    test('should start with a config file with stateDir, and not touch it for a config without USB ports', async () => {
+      const configPath = join(testDir, 'config.json')
+      await writeFile(
+        configPath,
+        JSON.stringify({ mqtt: { url: broker.url }, stateDir: join(testDir, 'state') })
+      )
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const clientReadyPromise = waitForClientReady(broker)
+
+      await runProgram(['run', '--config', configPath])
+
+      try {
+        await clientReadyPromise
+
+        expect(broker.broker.connectedClients).toBe(1)
+        expect(warn).not.toHaveBeenCalled()
+        expect(existsSync(join(testDir, 'state'))).toBe(false)
+      } finally {
+        triggerSignal('SIGTERM')
         await waitForAllClientsToDisconnect(broker, 2000)
       }
     })

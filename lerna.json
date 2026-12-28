@@ -7,6 +7,8 @@
       "conventionalCommits": true,
       "changelogPreset": "./scripts/changelog-preset.mjs",
       "createRelease": "github",
+      "skipBumpOnlyReleases": true,
+      "graphType": "dependencies",
       "message": "chore(release): publish packages",
       "describeTag": "*@*",
       "ignoreChanges": [
@@ -26,6 +28,9 @@
         ".github/**",
         "docs/**"
       ]
+    },
+    "changed": {
+      "graphType": "dependencies"
     },
     "publish": {
       "registry": "https://registry.npmjs.org/"

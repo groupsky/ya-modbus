@@ -239,3 +239,13 @@ test('ten silent reads leave a serial connection open', async () => {
   await expect(connection.run(read)).resolves.toEqual(Buffer.from([0, 1]))
   expect(client.close).not.toHaveBeenCalled()
 })
+
+// The caller of a connection without onCloseError has no other way to see it
+test('close() rejects with an error that the client throws when there is no onCloseError', async () => {
+  const client = createClient()
+  jest.mocked(client.close).mockImplementation(() => {
+    throw new Error('Close failed')
+  })
+
+  await expect(new ModbusConnection(client).close()).rejects.toThrow('Close failed')
+})

@@ -93,6 +93,7 @@ describe('createBridge MQTT reconnect', () => {
           removeDevice: jest.fn(),
           listDevices: jest.fn(() => [errorDevice]),
           getDevice: jest.fn(() => errorDevice),
+          getDeviceConfig: jest.fn(() => deviceConfig),
           updateDeviceState: jest.fn(),
           clear: jest.fn(),
         } as unknown as DeviceManager,

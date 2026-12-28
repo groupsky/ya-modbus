@@ -83,6 +83,16 @@ describe('CLI check command', () => {
     expect(oddOnlyDriver.createDriver).not.toHaveBeenCalled()
   })
 
+  it('should accept a config with stateDir', async () => {
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+    const errors = await check({ stateDir: '/tmp/state', devices: [device('meter', {})] })
+
+    expect(errors).toEqual([])
+    expect(warnSpy).not.toHaveBeenCalled()
+    expect(processUtils.exit).toHaveBeenCalledWith(0)
+  })
+
   it('should print every schema error with its path and exit with 1', async () => {
     const errors = await check({ topicPrefix: 1, typo: true, devices: [{ deviceId: 'x' }] })
 
