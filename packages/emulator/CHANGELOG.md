@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.21.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.21.0...@ya-modbus/emulator@0.21.1) (2026-12-28)
+
+**Note:** Version bump only for package @ya-modbus/emulator
+
 # [0.21.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.20.1...@ya-modbus/emulator@0.21.0) (2026-12-27)
 
 ### Features

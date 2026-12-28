@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.41.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.41.0...@ya-modbus/mqtt-bridge@0.41.1) (2026-12-28)
+
+### Bug Fixes
+
+* **driver-autonics-tf3:** read the settings once and again after a write ([#1025](https://github.com/groupsky/ya-modbus/issues/1025)) ([283ee76](https://github.com/groupsky/ya-modbus/commit/283ee7687be1ffad16cf213047ab1efe3da9bb96)), closes [#1024](https://github.com/groupsky/ya-modbus/issues/1024)
+
 # [0.41.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/mqtt-bridge@0.40.0...@ya-modbus/mqtt-bridge@0.41.0) (2026-12-27)
 
 ### Features

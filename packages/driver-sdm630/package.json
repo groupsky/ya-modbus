@@ -1,6 +1,6 @@
 {
   "name": "@ya-modbus/driver-sdm630",
-  "version": "0.1.41",
+  "version": "0.1.42",
   "description": "Eastron SDM630 3-phase energy meter driver for ya-modbus",
   "keywords": [
     "modbus",
@@ -46,8 +46,8 @@
     "lint": "eslint ."
   },
   "dependencies": {
-    "@ya-modbus/driver-sdk": "^0.8.9",
-    "@ya-modbus/driver-types": "^0.10.3"
+    "@ya-modbus/driver-sdk": "^0.8.10",
+    "@ya-modbus/driver-types": "^0.10.4"
   },
   "devDependencies": {
     "@ya-modbus/cli": "*"

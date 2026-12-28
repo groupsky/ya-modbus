@@ -1,6 +1,6 @@
 {
   "name": "@ya-modbus/driver-xymd1",
-  "version": "0.8.20",
+  "version": "0.8.21",
   "description": "XYMD1 Temperature and Humidity Sensor driver for ya-modbus",
   "keywords": [
     "modbus",
@@ -44,8 +44,8 @@
     "typecheck": "../../node_modules/.bin/tsc --noEmit"
   },
   "dependencies": {
-    "@ya-modbus/driver-sdk": "^0.8.9",
-    "@ya-modbus/driver-types": "^0.10.3"
+    "@ya-modbus/driver-sdk": "^0.8.10",
+    "@ya-modbus/driver-types": "^0.10.4"
   },
   "devDependencies": {
     "@ya-modbus/cli": "*"

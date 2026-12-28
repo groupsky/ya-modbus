@@ -1,6 +1,6 @@
 {
   "name": "@ya-modbus/mqtt-bridge",
-  "version": "0.41.0",
+  "version": "0.41.1",
   "description": "MQTT bridge for ya-modbus - orchestrates device management, polling, and MQTT publishing",
   "keywords": [
     "modbus",
@@ -50,9 +50,9 @@
     "typecheck": "../../node_modules/.bin/tsc --noEmit"
   },
   "dependencies": {
-    "@ya-modbus/driver-loader": "^0.13.0",
-    "@ya-modbus/driver-types": "^0.10.3",
-    "@ya-modbus/transport": "^0.19.1",
+    "@ya-modbus/driver-loader": "^0.13.1",
+    "@ya-modbus/driver-types": "^0.10.4",
+    "@ya-modbus/transport": "^0.19.2",
     "chalk": "^6.0.1",
     "commander": "^15.1.0",
     "mqtt": "^5.18.1",

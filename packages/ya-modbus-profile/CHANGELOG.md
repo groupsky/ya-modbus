@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.1.36](https://github.com/groupsky/ya-modbus/compare/ya-modbus-profile@0.1.35...ya-modbus-profile@0.1.36) (2026-12-28)
+
+**Note:** Version bump only for package ya-modbus-profile
+
 ## [0.1.35](https://github.com/groupsky/ya-modbus/compare/ya-modbus-profile@0.1.34...ya-modbus-profile@0.1.35) (2026-12-27)
 
 **Note:** Version bump only for package ya-modbus-profile
