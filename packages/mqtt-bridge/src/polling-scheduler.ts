@@ -45,6 +45,8 @@ interface ScheduledDevice {
   staticValues?: Record<string, unknown> | undefined
   // Static points the device refused with a Modbus exception, read again on every poll
   failedStaticIds: string[]
+  // A static point was written, so all of them are read again. Until that works, the old values stay.
+  staticChanged: boolean
   lastFailureCount: number
 }
 
@@ -164,6 +166,7 @@ export class PollingScheduler {
       staticIds: staticPoints.map((dp) => dp.id),
       failedDynamicIds: [],
       failedStaticIds: [],
+      staticChanged: false,
       interval,
       retryDelay,
       retryBackoff,
@@ -267,6 +270,8 @@ export class PollingScheduler {
     const written: string[] = []
     try {
       for (const [id, value] of Object.entries(values)) {
+        // Also for a write that fails: after a timeout it may have reached the device
+        if (device.staticIds.includes(id)) device.staticChanged = true
         try {
           await device.driver.writeDataPoint(id, value)
         } catch (error) {
@@ -405,15 +410,19 @@ export class PollingScheduler {
   }
 
   /**
-   * Read the static points of a device that were not read yet. A failed read is not a poll
-   * failure: the dynamic data is still published, and the next poll tries the static points again.
+   * Read the static points of a device that were not read yet, or all of them after a write to one
+   * of them. A failed read is not a poll failure: the dynamic data is still published, and the next
+   * poll tries the static points again.
    */
   private async readStaticPoints(deviceId: string, device: ScheduledDevice): Promise<void> {
-    const ids = device.staticValues ? device.failedStaticIds : device.staticIds
+    const readAll = !device.staticValues || device.staticChanged
+    const ids = readAll ? device.staticIds : device.failedStaticIds
     try {
       const { data, failed } = await readPartial(device.driver, ids, device.failedStaticIds)
-      device.staticValues = { ...device.staticValues, ...data }
+      const kept = readAll ? {} : device.staticValues
+      device.staticValues = { ...kept, ...data }
       device.failedStaticIds = failed
+      device.staticChanged = false
     } catch (error) {
       this.logger.warn(
         `Failed to read static data points of device ${deviceId} (${ids.join(', ')}), trying again on the next poll:`,
@@ -446,7 +455,8 @@ export class PollingScheduler {
   }
 
   /**
-   * Read the dynamic points of a device, and its static points until one read of them works
+   * Read the dynamic points of a device, and its static points until one read of them works, and
+   * again after a write to one of them
    */
   private async readDevice(
     deviceId: string,
@@ -464,7 +474,7 @@ export class PollingScheduler {
     // Only after a dynamic read worked, so a device that does not answer costs one timeout
     if (
       device.staticIds.length > 0 &&
-      (!device.staticValues || device.failedStaticIds.length > 0)
+      (!device.staticValues || device.staticChanged || device.failedStaticIds.length > 0)
     ) {
       await this.readStaticPoints(deviceId, device)
     }

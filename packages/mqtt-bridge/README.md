@@ -326,12 +326,12 @@ Device meter1 uses /dev/ttyUSB0: baud rate 9600, data bits 8, parity odd, stop b
 
 The driver gives each data point a `pollType` and an `access`. The bridge uses them like this:
 
-| Data point                               | When the bridge reads it                                     |
-| ---------------------------------------- | ------------------------------------------------------------ |
-| `pollType: 'dynamic'` (or no `pollType`) | On every poll                                                |
-| `pollType: 'static'`                     | Once. Its values are kept and added to every `data` message. |
-| `pollType: 'on-demand'`                  | Never                                                        |
-| `access: 'w'` (write-only)               | Never                                                        |
+| Data point                               | When the bridge reads it                                                                                  |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `pollType: 'dynamic'` (or no `pollType`) | On every poll                                                                                             |
+| `pollType: 'static'`                     | Once, and again after a write to a `static` point. Its values are kept and added to every `data` message. |
+| `pollType: 'on-demand'`                  | Never                                                                                                     |
+| `access: 'w'` (write-only)               | Never                                                                                                     |
 
 Static points are read in a separate request, after the dynamic points, and only in a poll where the dynamic read worked. If the static read fails, the bridge logs a warning with the device ID and the static data point IDs, still publishes the dynamic points, and tries the static points again on the next poll. A failed static read does not count as a failed read (see below). When a device is removed and added again, the bridge reads its static points again.
 
@@ -348,10 +348,10 @@ When the device refuses every dynamic point, the poll fails (see [Failed Reads a
 
 Limits:
 
-- The search costs one request per data point (for a meter with 56 points, about 4 seconds). It runs when the device refuses the request with the dynamic points that are not marked as failed, or the first request with the static points.
+- The search costs one request per data point (for a meter with 56 points, about 4 seconds). It runs when the device refuses the request with the dynamic points that are not marked as failed, or a request with all the static points: the first one, and the one after a write to a static point.
 - A device that does not answer a bad range at all (a timeout instead of an exception) still fails as a whole.
 - The failed points are retried together. When some of them work again and others do not, the second request still fails, so all of them stay failed until all of them work again.
-- Failed static points are never searched again. They are only read again in one request.
+- Failed static points are not searched again until a static point is written. They are only read again in one request.
 - When the device refused every dynamic point, every poll fails, and the device goes to the `error` state and stays there, until all of them answer in one request. When the device answers some of them but not all, polls still fail.
 - A driver can read a smaller range for one point than for many. Then a point can work alone but fail in the full request, and every poll runs the search: the data is complete, but the poll is slow.
 
@@ -647,7 +647,7 @@ The bridge publishes the data of a read on `{topicPrefix}/{deviceId}/data` (QoS 
 | `readMs`    | How long the read took, in milliseconds. It does not include the time the bridge waited for the connection to be free. The read started at `timestamp - readMs`, unless the clock was set during the read       |
 | `data`      | The values of the polled data points: an object with a key for each data point ID that was read. Points the device refused are left out (see [Data Points the Device Refuses](#data-points-the-device-refuses)) |
 
-The values of `static` points come from the first read that worked (see [Which Data Points Are Polled](#which-data-points-are-polled)). They are not read again, so `timestamp` and `readMs` are not their age.
+The values of `static` points come from the first read that worked (see [Which Data Points Are Polled](#which-data-points-are-polled)). They are read again only after a write to a `static` point, so `timestamp` and `readMs` are not their age.
 
 ## Bridge Status
 
@@ -758,7 +758,7 @@ The bridge subscribes to `{topicPrefix}/{deviceId}/set` for each enabled device.
 - Before the bridge writes anything, it checks every point of the message. The point must exist in the driver and be writable: `access` is `'w'` or `'rw'`. A point without `access` is read-only. If the device does not allow writes, or a point does not exist or is read-only, the bridge writes nothing.
 - The bridge writes the points with the driver, one at a time, in the order of the message. If the driver fails to write a point, for example because the device rejects the value, the bridge stops. The points before it stay written, and the result lists them in `written`. The points after it are not written.
 - A write waits for its turn on the serial port or TCP connection, like a poll. It never runs in the middle of a poll. On a serial port, the pause between devices (`interDeviceDelay`) applies to it too.
-- Right after the writes, the bridge reads the device and publishes the data on `{topicPrefix}/{deviceId}/data`, without waiting for the next poll. This read covers the points that a poll reads (see [Which Data Points Are Polled](#which-data-points-are-polled)): write-only and `on-demand` points are not read, and a `static` point keeps its first value. The bridge reads the device also after a driver error, so the data shows these points as they are on the device. After a timeout, the failed point may still have reached the device, even though it is not in `written`. When this read works, it counts as a good poll: the count of failed polls goes back to 0, and a device in the `error` state goes back to `connected`. The next poll stays at the time it was planned. If this read fails, the bridge logs a warning and the next poll reads the device. The failed read does not count as a failed poll.
+- Right after the writes, the bridge reads the device and publishes the data on `{topicPrefix}/{deviceId}/data`, without waiting for the next poll. This read covers the points that a poll reads (see [Which Data Points Are Polled](#which-data-points-are-polled)): write-only and `on-demand` points are not read. When the message has a `static` point, the bridge reads all `static` points of the device again. The bridge reads the device also after a driver error, so the data shows these points as they are on the device. After a timeout, the failed point may still have reached the device, even though it is not in `written`. When this read works, it counts as a good poll: the count of failed polls goes back to 0, and a device in the `error` state goes back to `connected`. The next poll stays at the time it was planned. If this read fails, the bridge logs a warning and the next poll reads the device. The failed read does not count as a failed poll.
 - A message published with retain is written once: the broker clears the retain flag when it forwards the message to the bridge. The broker also keeps a copy and sends it again with the retain flag on every subscribe, at every start of the bridge and after every reconnect. The bridge ignores this copy and logs a warning. Publish write messages without retain.
 
 The bridge publishes the result of every write message on `{topicPrefix}/{deviceId}/set/result`, except a retained copy that it ignores. Result messages use QoS 0 and are not retained, the same as data messages. When all points are written:
