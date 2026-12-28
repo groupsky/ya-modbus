@@ -11,3 +11,4 @@ Brief description of what this PR does.
 
 - [ ] Tests added/updated for new functionality
 - [ ] Documentation updated (if applicable)
+- [ ] I wrote this change, or I may send it under this project's license.
