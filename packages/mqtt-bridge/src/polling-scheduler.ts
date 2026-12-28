@@ -419,7 +419,8 @@ export class PollingScheduler {
     const ids = readAll ? device.staticIds : device.failedStaticIds
     try {
       const { data, failed } = await readPartial(device.driver, ids, device.failedStaticIds)
-      device.staticValues = { ...device.staticValues, ...data }
+      const kept = readAll ? {} : device.staticValues
+      device.staticValues = { ...kept, ...data }
       device.failedStaticIds = failed
       device.staticChanged = false
     } catch (error) {

@@ -348,10 +348,10 @@ When the device refuses every dynamic point, the poll fails (see [Failed Reads a
 
 Limits:
 
-- The search costs one request per data point (for a meter with 56 points, about 4 seconds). It runs when the device refuses the request with the dynamic points that are not marked as failed, or the first request with the static points.
+- The search costs one request per data point (for a meter with 56 points, about 4 seconds). It runs when the device refuses the request with the dynamic points that are not marked as failed, or a request with all the static points: the first one, and the one after a write to a static point.
 - A device that does not answer a bad range at all (a timeout instead of an exception) still fails as a whole.
 - The failed points are retried together. When some of them work again and others do not, the second request still fails, so all of them stay failed until all of them work again.
-- Failed static points are never searched again. They are only read again in one request.
+- Failed static points are not searched again until a static point is written. They are only read again in one request.
 - When the device refused every dynamic point, every poll fails, and the device goes to the `error` state and stays there, until all of them answer in one request. When the device answers some of them but not all, polls still fail.
 - A driver can read a smaller range for one point than for many. Then a point can work alone but fail in the full request, and every poll runs the search: the data is complete, but the poll is slow.
 
@@ -647,7 +647,7 @@ The bridge publishes the data of a read on `{topicPrefix}/{deviceId}/data` (QoS 
 | `readMs`    | How long the read took, in milliseconds. It does not include the time the bridge waited for the connection to be free. The read started at `timestamp - readMs`, unless the clock was set during the read       |
 | `data`      | The values of the polled data points: an object with a key for each data point ID that was read. Points the device refused are left out (see [Data Points the Device Refuses](#data-points-the-device-refuses)) |
 
-The values of `static` points come from the first read that worked (see [Which Data Points Are Polled](#which-data-points-are-polled)). They are not read again, so `timestamp` and `readMs` are not their age.
+The values of `static` points come from the first read that worked (see [Which Data Points Are Polled](#which-data-points-are-polled)). They are read again only after a write to a `static` point, so `timestamp` and `readMs` are not their age.
 
 ## Bridge Status
 

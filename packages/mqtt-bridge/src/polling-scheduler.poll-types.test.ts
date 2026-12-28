@@ -298,6 +298,21 @@ describe('PollingScheduler poll types', () => {
       expect(lastData()).toEqual({ mode: 1, offset: 3, target: 20 })
     })
 
+    it('should leave out a static data point that the device refuses after the write', async () => {
+      const { values, readDataPoints, driver } = setup()
+      await startWith(driver)
+      readDataPoints.mockImplementation((ids) =>
+        ids.includes('mode')
+          ? Promise.reject(Object.assign(new Error('Illegal data address'), { modbusCode: 2 }))
+          : Promise.resolve(Object.fromEntries(ids.map((id) => [id, values[id]])))
+      )
+
+      await scheduler.writeDevice('device1', { mode: 1 })
+
+      expect(lastData()).toEqual({ offset: 3, target: 20 })
+      expect(onData.mock.calls.at(-1)?.[2]).toMatchObject({ failedDataPoints: ['mode'] })
+    })
+
     it('should keep the old static values and try again when the read after the write fails', async () => {
       const { readDataPoints, driver } = setup()
       await startWith(driver)

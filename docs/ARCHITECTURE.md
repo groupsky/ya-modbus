@@ -135,11 +135,11 @@ The emulator serves 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x0F and 0x10. See `pack
 
 **Solution**: Three polling strategies with different rates.
 
-| Poll Type   | Use Case                | Default Interval | Behavior                       |
-| ----------- | ----------------------- | ---------------- | ------------------------------ |
-| `dynamic`   | Real-time measurements  | 1-10 seconds     | Continuous polling             |
-| `static`    | Device metadata         | Once at startup  | Read once, cache forever       |
-| `on-demand` | Configuration registers | Never            | Only when explicitly requested |
+| Poll Type   | Use Case                  | Default Interval | Behavior                                             |
+| ----------- | ------------------------- | ---------------- | ---------------------------------------------------- |
+| `dynamic`   | Real-time measurements    | 1-10 seconds     | Continuous polling                                   |
+| `static`    | Device metadata, settings | Once at startup  | Read once, and again after a write to a static point |
+| `on-demand` | Configuration registers   | Never            | Only when explicitly requested                       |
 
 **Register configuration**: Each register specifies address, type, format, poll type, and optional custom interval.
 
