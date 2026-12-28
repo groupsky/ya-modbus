@@ -108,7 +108,7 @@ Enums are read and written as the number; the labels are in `enumValues` of the 
 | `defrost_method`                               | enum    | read/write | 0 = heater_time, 1 = hotgas_time, 2 = heater_temperature, 3 = hotgas_temperature       |
 | `defrost_cycle`                                | integer | read/write |                                                                                        |
 
-The device information points (`product_number`, `hardware_version`, `software_version`, `model`) are static: read once. The versions are the raw register numbers.
+The device information points (`product_number`, `hardware_version`, `software_version`, `model`) and the settings (every point from `input_type` to `defrost_cycle` in the table) are static. The MQTT bridge reads them at its start and after a write to one of them, so a normal poll needs only 2 requests: the measured values and the outputs. A setting changed on the panel of the controller shows after a restart of the bridge. `target_temp` and the outputs are read on every poll. The versions are the raw register numbers.
 
 A write checks the value first (a number, in the register range, one of the enum values, true/false for coils) and writes nothing when it is wrong. The factory reset (coil 0x0002) and the communication setup (address, baud rate, parity, stop bits) are not data points, because a wrong write can cut the device off the bus.
 

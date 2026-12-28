@@ -73,6 +73,35 @@ describe('configuration', () => {
 })
 
 describe('data points', () => {
+  it('reads only the measured values and the outputs on every poll', async () => {
+    const [driver, mock] = await setup()
+    const polled = driver.dataPoints.filter((p) => p.pollType !== 'static').map((p) => p.id)
+
+    expect(polled).toEqual([
+      'current_temp',
+      'target_temp',
+      'temperature_unit',
+      'inputs',
+      's1_temp',
+      's2_temp',
+      's3_temp',
+      'virtual_temp',
+      'temp_divisor',
+      'aux_enabled',
+      'comp_enabled',
+    ])
+
+    await driver.readDataPoints(polled)
+    mock.readHolding.mockClear()
+    mock.readInput.mockClear()
+    mock.readCoils.mockClear()
+    await driver.readDataPoints(polled)
+
+    expect(mock.readInput.mock.calls).toEqual([[0x03e8, 13]])
+    expect(mock.readCoils.mock.calls).toEqual([[0, 2]])
+    expect(mock.readHolding).not.toHaveBeenCalled()
+  })
+
   it('has unique ids in lower snake case', async () => {
     const [driver] = await setup()
     const ids = driver.dataPoints.map((point) => point.id)
