@@ -21,10 +21,13 @@ See: README.md for usage examples
 
 ## Key Components
 
-- read-tester.ts - FC03/FC04 operations with timing
+- read-tester.ts - FC01-FC04 read operations with timing. The profiler NEVER sends a write request
+- register-value.ts - Values of registers, coils and discrete inputs
 - register-scanner.ts - Batch reads with fallback
 - console-formatter.ts - Progress display
+- emulator-config.ts - Config file for the emulator from a scan
 
 ## Testing
 
 Mock Transport interface only, test error handling and batch fallback.
+Whole scans run against the emulator over TCP (emulator.integration.test.ts).
