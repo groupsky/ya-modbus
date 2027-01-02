@@ -410,7 +410,9 @@ devices:
 
 Good to know:
 
-- **Addresses that could not be read are not in the file**, and the profiler says how many. The emulator does not refuse them: it answers `0`, or `false` for a coil or discrete input. So the emulator does not show that a driver reads an address that the real device refuses.
+- **Addresses that could not be read are not in the file.** The profiler says how many of them the device refused: it answered with Modbus exception 1, 2 or 3.
+- **When the device refused an address, the file has `refuseUnknownAddresses: true`.** The emulator then refuses every address that is not in the file, with exception 2. So the test of a driver that reads an address that the device does not have fails. It also refuses the addresses and register types that you did not scan: scan everything that the driver uses.
+- **An address can fail for another reason**, for example a timeout or a busy device. The profiler names these addresses, because the device may have them: scan again before you trust the file. When the device refused nothing, the emulator answers `0` for them, or `false` for a coil or discrete input.
 - **When no address could be read**, no file is written and the exit code is `1`.
 - **One scan has one address range.** For more ranges, scan each one to its own file, and copy the registers into one file.
 - **The values are the ones at the time of the scan.** They change only when you write to the emulator or change the file.

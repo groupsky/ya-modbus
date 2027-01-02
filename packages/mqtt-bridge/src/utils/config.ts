@@ -15,7 +15,7 @@ const configFileSchema = mqttBridgeConfigSchema.extend({
   mqtt: mqttConfigSchema
     .extend({ url: mqttUrlSchema.default(DEFAULT_MQTT_URL) })
     .default({ url: DEFAULT_MQTT_URL }),
-  // Not an option. Older versions accepted it, and a bridge with such a file must still start.
+  // Older versions ignored any value. A bridge with such a file must still start.
   stateDir: z.unknown().optional(),
 })
 
@@ -35,11 +35,11 @@ export async function loadConfig(configPath: string): Promise<MqttBridgeConfig> 
 
   if (!result.success) throw new ConfigValidationError(result.error)
 
-  if (result.data.stateDir !== undefined) {
+  const { stateDir } = result.data
+  const hasStateDir = typeof stateDir === 'string' && stateDir !== ''
+  if (stateDir !== undefined && !hasStateDir) {
     // No chalk here: it is ESM-only, and the library exports this function
-    console.warn(
-      `stateDir is not an option any more, and the bridge ignores it. Delete it from ${configPath}.`
-    )
+    console.warn(`The bridge ignores stateDir in ${configPath}: it is not a path`)
   }
 
   // Convert Zod output (with T | undefined) to MqttBridgeConfig (with T?)
@@ -56,6 +56,7 @@ export async function loadConfig(configPath: string): Promise<MqttBridgeConfig> 
     ...(result.data.topicPrefix !== undefined && { topicPrefix: result.data.topicPrefix }),
     ...(result.data.statsInterval !== undefined && { statsInterval: result.data.statsInterval }),
     ...(result.data.statsLog !== undefined && { statsLog: result.data.statsLog }),
+    ...(hasStateDir && { stateDir }),
     ...(result.data.devices !== undefined && { devices: result.data.devices }),
   }
 

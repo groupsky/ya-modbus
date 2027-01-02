@@ -3,9 +3,13 @@
  */
 
 import { TimingSimulator } from './behaviors/timing.js'
-import type { DeviceConfig, DeviceIdentification } from './types/config.js'
+import type { DeviceConfig, DeviceIdentification, RegisterStorage } from './types/config.js'
 import type { EmulatedDevice as IEmulatedDevice } from './types/device.js'
-import { validateIdentification, validateSlaveId } from './utils/validate-config.js'
+import {
+  validateIdentification,
+  validateRefuseUnknownAddresses,
+  validateSlaveId,
+} from './utils/validate-config.js'
 
 // Modbus register address and value ranges
 const MIN_REGISTER_ADDRESS = 0
@@ -33,6 +37,7 @@ export class EmulatedDevice implements IEmulatedDevice {
   private discreteInputs: Map<number, boolean> = new Map()
   private timingSimulator?: TimingSimulator
   private identification?: DeviceIdentification
+  private readonly refuseUnknownAddresses: boolean
 
   constructor(config: DeviceConfig) {
     validateSlaveId(config.slaveId)
@@ -43,6 +48,10 @@ export class EmulatedDevice implements IEmulatedDevice {
       validateIdentification(config.identification)
       this.identification = { ...config.identification }
     }
+
+    // An empty key in a YAML config file is null
+    this.refuseUnknownAddresses = config.refuseUnknownAddresses ?? false
+    validateRefuseUnknownAddresses(this.refuseUnknownAddresses)
 
     // Initialize timing behavior
     if (config.timing) {
@@ -115,6 +124,28 @@ export class EmulatedDevice implements IEmulatedDevice {
 
   setDiscreteInput(address: number, value: boolean): void {
     this.discreteInputs.set(address, value)
+  }
+
+  /**
+   * Whether the device refuses a request for these addresses: it has `refuseUnknownAddresses`, and
+   * at least one of them is not in its config and was not set with a setter of this class
+   */
+  refuses(type: keyof RegisterStorage, startAddress: number, quantity: number): boolean {
+    if (!this.refuseUnknownAddresses) {
+      return false
+    }
+    const known = {
+      holding: this.holdingRegisters,
+      input: this.inputRegisters,
+      coils: this.coils,
+      discreteInputs: this.discreteInputs,
+    }[type]
+    for (let address = startAddress; address < startAddress + quantity; address++) {
+      if (!known.has(address)) {
+        return true
+      }
+    }
+    return false
   }
 
   getIdentification(): DeviceIdentification | undefined {

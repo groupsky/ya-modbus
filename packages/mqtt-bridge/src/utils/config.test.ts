@@ -324,4 +324,20 @@ describe('loadConfig', () => {
       'Invalid configuration: devices.1.deviceId: Device ID must not be empty'
     )
   })
+
+  it.each([
+    { stateDir: '/var/lib/ya-modbus', expected: '/var/lib/ya-modbus', warnings: 0 },
+    // Older versions ignored any value, so such a file must still load
+    { stateDir: '', expected: undefined, warnings: 1 },
+    { stateDir: 5, expected: undefined, warnings: 1 },
+  ])('should load stateDir $stateDir', async ({ stateDir, expected, warnings }) => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    mockedReadFile.mockResolvedValue(JSON.stringify({ stateDir }))
+
+    const config = await loadConfig('/path/to/config.json')
+
+    expect(config.stateDir).toBe(expected)
+    expect(warn).toHaveBeenCalledTimes(warnings)
+    warn.mockRestore()
+  })
 })

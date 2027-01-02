@@ -29,7 +29,7 @@ jobs:
       last_commit: ${{ steps.check.outputs.last_commit }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           fetch-depth: 0
 
@@ -44,14 +44,14 @@ jobs:
           # Get last commit message
           last_msg=$(git log -1 --format=%s)
 
-          echo "last_commit=$last_msg" >> $GITHUB_OUTPUT
+          echo "last_commit=$last_msg" >> "$GITHUB_OUTPUT"
 
           # Run if changes in last 24 hours or manual trigger
-          if [ $hours_ago -lt 24 ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "has_changes=true" >> $GITHUB_OUTPUT
+          if [ "$hours_ago" -lt 24 ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "has_changes=true" >> "$GITHUB_OUTPUT"
             echo "✓ Changes detected ($hours_ago hours ago) or manual trigger - will run tests"
           else
-            echo "has_changes=false" >> $GITHUB_OUTPUT
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
             echo "✗ No changes in last 24 hours - skipping tests"
           fi
 
@@ -67,7 +67,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           submodules: recursive
 
@@ -148,6 +148,7 @@ jobs:
           ls -la /tmp/ttyV* || echo "No virtual ports found"
 
           echo -e "\n=== Processes ==="
+          # shellcheck disable=SC2009 # the log shows the full line of ps
           ps aux | grep -E '(socat|node|docker)' | grep -v grep || echo "No relevant processes"
 
       - name: Upload logs as artifacts
@@ -175,4 +176,5 @@ jobs:
 
           echo "Verifying cleanup..."
           ls -la /tmp/ttyV* 2>/dev/null || echo "✓ Virtual ports cleaned up"
+          # shellcheck disable=SC2009 # the log shows the full line of ps
           ps aux | grep socat | grep -v grep || echo "✓ socat processes cleaned up"

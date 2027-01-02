@@ -1,3 +1,5 @@
+import type { SerialPortInfo, UsbSerialPort } from '@ya-modbus/transport'
+
 /**
  * Takes the log messages of the bridge. `console` is one. A method gets the text, and for some
  * messages the error as the second argument.
@@ -32,10 +34,34 @@ export interface MqttBridgeConfig {
   statsLog?: boolean
   devices?: DeviceConfig[]
   /**
+   * Folder for the file `bridge-state.json`, which keeps the adapters selected with
+   * `setDeviceAdapter()`. Without it, they are lost when the process ends.
+   */
+  stateDir?: string
+  /**
    * Gets the log messages of the bridge (default: `console`). Only for `createBridge()`: a config
    * file cannot have it.
    */
   logger?: Logger
+}
+
+/** A USB adapter in the list of candidates: its name in `/dev/serial/by-path`, or its path now */
+export type AdapterSelector = { location: string } | { path: string }
+
+/** What `probeDeviceAdapter()` found on one adapter */
+export interface ProbedAdapter {
+  adapter: SerialPortInfo
+  /** `true` for a good answer: the driver read a valid value for every polled data point */
+  ok: boolean
+  /** Why there is no good answer, also when the adapter was not tried because it is not free */
+  error?: string
+}
+
+export interface AdapterProbeResult {
+  /** The adapter that the device uses now. Undefined when none or several gave a good answer. */
+  selected: SerialPortInfo | undefined
+  /** All adapters that fit the config, in the order they were tried */
+  probed: ProbedAdapter[]
 }
 
 export interface BridgeStatus {
@@ -144,6 +170,16 @@ export interface DeviceConfig {
   publish?: PublishConfig
 }
 
+/** A USB adapter, given by its USB identity */
+export interface UsbPortConfig extends UsbSerialPort {
+  /**
+   * When several adapters match, look for the device once on each free one, as with
+   * `probeDeviceAdapter()`, and select the only one with a good answer (default: false). The same
+   * adapters are not tried again until the bridge starts again.
+   */
+  probe?: boolean
+}
+
 /** How the bridge reaches a device: a serial port (RTU) or a TCP connection */
 export type DeviceConnection = RTUConnection | TCPConnection
 
@@ -154,7 +190,13 @@ export type DeviceConnection = RTUConnection | TCPConnection
  */
 export interface RTUConnection {
   type: 'rtu'
-  port: string
+  /**
+   * Path of the serial port, or the USB identity of the adapter:
+   * `{ usb: { vendorId, productId, serialNumber?, location? }, probe? }`. The bridge looks for the adapter
+   * each time it opens the port. When several adapters match, it opens none and publishes them on
+   * `{topicPrefix}/{deviceId}/adapter`.
+   */
+  port: string | UsbPortConfig
   baudRate?: number
   slaveId: number
   parity?: 'none' | 'even' | 'odd'
@@ -264,6 +306,27 @@ export interface MqttBridge {
   getDevice(deviceId: string): DeviceStatus | undefined
   listDevices(): DeviceStatus[]
   getDeviceConfig(deviceId: string): DeviceConfig | undefined
+  /**
+   * Select the USB adapter of a device that has a USB identity in `connection.port`, for example
+   * when several adapters match. Only an adapter that is plugged in and has the vendor ID, product
+   * ID and serial number of the config can be selected. The selection replaces `location` of the
+   * config and is kept in `stateDir`, until the port in the config changes. `null` goes back to
+   * the config.
+   *
+   * Rejects when the adapter cannot be selected or saved. The device then keeps its old adapter.
+   */
+  setDeviceAdapter(deviceId: string, adapter: AdapterSelector | null): Promise<void>
+  /**
+   * Find the USB adapter of a device that has a USB identity in `connection.port` and no open port,
+   * for example when several adapters match. The bridge reads the device on each free adapter that
+   * can be selected for it, one after the other, and never writes. When exactly one adapter gives a
+   * good answer, it is selected and kept as with `setDeviceAdapter()`. Else nothing changes.
+   *
+   * An adapter is not free when another device uses it or names it in its config.
+   *
+   * Rejects when the device cannot be probed now, or when the adapter cannot be selected.
+   */
+  probeDeviceAdapter(deviceId: string): Promise<AdapterProbeResult>
 }
 
 /**

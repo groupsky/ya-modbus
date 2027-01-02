@@ -1,5 +1,6 @@
 /**
  * The driver against an emulated OR-WE-526 over a real TCP connection: every data point is read.
+ * The emulated meter refuses every address that is not in its list.
  */
 
 import { createServer, type AddressInfo } from 'node:net'
@@ -55,8 +56,10 @@ function meter(): Record<number, number> {
   place32(0x168, [500, 400, 100, 0, 0])
   // Resettable active and reactive energy
   place32(0x172, [4321, 1234])
-  // Demand in tenths: active forward, max, reverse, max; 0x17E-0x17F not used
+  // Demand in tenths: active forward, max, reverse, max
   place32(0x176, [11505, 72000, 0, 3000])
+  // Not in ORNO's list. The driver reads them as part of the demand block (see issue #1012).
+  place(0x17e, [0, 0])
   place32(0x180, [2500, 15000, 100, 900])
   // Serial 123456789012, address 1, FW 103, HW 2, checksum 0x5a3c
   place(0x1000, [0x1234, 0x5678, 0x9012, 1, 103, 2, 0x5a3c])
@@ -77,7 +80,11 @@ describe('driver with an emulated OR-WE-526', () => {
   beforeEach(async () => {
     const port = await getFreePort()
     emulator = new ModbusEmulator({ transport: 'tcp', host: HOST, port })
-    emulator.addDevice({ slaveId: 1, registers: { holding: meter() } })
+    emulator.addDevice({
+      slaveId: 1,
+      refuseUnknownAddresses: true,
+      registers: { holding: meter() },
+    })
     await emulator.start()
 
     const transport = await createTCPTransport({ host: HOST, port, slaveId: 1, timeout: 2000 })

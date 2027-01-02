@@ -27,7 +27,7 @@ Create a dedicated, unprivileged system user for running the service:
 sudo useradd --system --shell /usr/sbin/nologin ya-modbus-bridge
 ```
 
-**Note:** The home/state directory `/var/lib/ya-modbus-bridge` is automatically created by systemd with correct ownership when the service starts (via `StateDirectory=ya-modbus-bridge`). Do not create it manually.
+**Note:** The home/state directory `/var/lib/ya-modbus-bridge` is automatically created by systemd with correct ownership when the service starts (via `StateDirectory=ya-modbus-bridge`). Do not create it manually. The bridge keeps the USB adapters selected at run time there, in `bridge-state.json`.
 
 ### 3. Grant serial port access (if using serial Modbus)
 

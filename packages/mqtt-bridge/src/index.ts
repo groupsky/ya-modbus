@@ -2,13 +2,21 @@ import { inspect } from 'node:util'
 
 import mqtt from 'mqtt'
 
+import { describeProbe, handleAdapterCommand, handleProbeCommand } from './adapter-commands.js'
+import { createAdapterProbe } from './adapter-probe.js'
+import { createAdapterSelection } from './adapter-selection.js'
+import { createAutoProbe } from './auto-probe.js'
+import { createAdapterSelections } from './bridge-state.js'
+import { createDeviceAdapters } from './device-adapters.js'
 import { DeviceManager, type DeviceStatusUpdate } from './device-manager.js'
+import { createDeviceReconnect } from './device-reconnect.js'
 import { createStatsTimer, DeviceStats } from './device-stats.js'
 import { parseWriteValues, WriteError } from './device-writes.js'
 import { DriverLoader } from './driver-loader.js'
 import { closeMqttClient } from './mqtt-close.js'
 import { DEFAULT_MAX_RETRIES, PollingScheduler } from './polling-scheduler.js'
 import { PublishFilter } from './publish-filter.js'
+import { toError } from './to-error.js'
 import type {
   MqttBridgeConfig,
   MqttBridge,
@@ -17,8 +25,12 @@ import type {
   MessageHandler,
   MqttMessage,
   DeviceConfig,
+  DeviceConnection,
+  AdapterSelector,
   DataInfo,
 } from './types.js'
+import { createKnownPorts, usbPortOf } from './usb-ports.js'
+import { validateDeviceConfig } from './utils/device-validation.js'
 
 interface InternalStatus {
   state: 'starting' | 'running' | 'stopping' | 'stopped' | 'error'
@@ -27,6 +39,8 @@ interface InternalStatus {
 }
 
 export type {
+  AdapterProbeResult,
+  AdapterSelector,
   MqttBridgeConfig,
   BridgeStatus,
   MqttBridge,
@@ -37,9 +51,11 @@ export type {
   DeviceConfig,
   DeviceStatus,
   DeviceConnection,
+  ProbedAdapter,
   PublishConfig,
   RTUConnection,
   TCPConnection,
+  UsbPortConfig,
   Logger,
 } from './types.js'
 export { loadConfig } from './utils/config.js'
@@ -83,6 +99,26 @@ export function createBridge(
   }
   // Subscriptions map needed because mqtt client doesn't expose handler lookup
   const subscriptions = new Map<string, MessageHandler>()
+  // The last message on the bridge status topic, for a handler that subscribes after it came
+  let lastBridgeStatus: MqttMessage | undefined
+  // Set until the broker answers the subscribe of the bridge on its status topic. Gives the error.
+  let pendingBridgeStatus: Promise<Error | undefined> | undefined
+
+  const handleMessage = (handler: MessageHandler, message: MqttMessage): void => {
+    try {
+      handler(message)
+    } catch (error) {
+      // Prevent handler errors from crashing the bridge
+      logger.error(`Error in message handler for topic ${message.topic}:`, error)
+      status = {
+        ...status,
+        errors: [
+          ...(status.errors ?? []),
+          `Handler error for ${message.topic}: ${error instanceof Error ? error.message : String(error)}`,
+        ],
+      }
+    }
+  }
 
   // Use injected dependencies or create new instances
   const driverLoader = dependencies?.driverLoader ?? new DriverLoader(undefined, undefined, logger)
@@ -95,7 +131,7 @@ export function createBridge(
   // Publish function that will be called from polling
   const publishDeviceMessage = (
     deviceId: string,
-    topic: 'data' | 'status' | 'set/result' | 'stats',
+    topic: 'data' | 'status' | 'adapter' | 'set/result' | 'adapter/result' | 'stats',
     fields: Record<string, unknown>
   ): void => {
     if (!bridgeRef) {
@@ -109,8 +145,10 @@ export function createBridge(
       ...fields,
     })
 
-    // Publish to device-specific topic. The status is retained, so a new subscriber gets it.
-    const options: PublishOptions = { qos: 0, ...(topic === 'status' && { retain: true }) }
+    // Publish to device-specific topic. The status and the adapter are retained, so a new
+    // subscriber gets them.
+    const retain = topic === 'status' || topic === 'adapter'
+    const options: PublishOptions = { qos: 0, ...(retain && { retain }) }
     void bridgeRef.publish(`${deviceId}/${topic}`, payload, options).catch((error: Error) => {
       logger.error(`Failed to publish ${topic} for device ${deviceId}:`, error)
     })
@@ -143,6 +181,102 @@ export function createBridge(
     })
   }
 
+  // A device without a USB port in its config has no adapter topic
+  const hasUsbPort = (deviceId: string): boolean => {
+    const connection = deviceManager.getDeviceConfig(deviceId)?.connection
+    return connection !== undefined && usbPortOf(connection) !== undefined
+  }
+  const deviceAdapters = createDeviceAdapters({
+    getAdapter: (deviceId) =>
+      hasUsbPort(deviceId) ? driverLoader.getAdapter(deviceId) : undefined,
+    publish: (deviceId, fields) => publishDeviceMessage(deviceId, 'adapter', fields),
+    onUpdate: (deviceId, resolution) => autoProbe.update(deviceId, resolution),
+    logger,
+  })
+  const adapterSelection = createAdapterSelection({
+    selections: createAdapterSelections(config.stateDir, logger),
+    listPorts: () => driverLoader.listPorts(),
+    getDevice: (deviceId) => deviceReconnect.getDevice(deviceId),
+    connect: async (device, connection, save) => {
+      const { deviceId } = device.config
+      const result = await deviceReconnect
+        .move(device, connection, () => {
+          // An adapter that does not open now must not replace one that works. The connection of
+          // the config is what the caller wants back, also when it does not open now.
+          const connectionError = driverLoader.getConnectionError(deviceId)
+          if (connectionError && connection !== device.config.connection) throw connectionError
+          save()
+        })
+        .then(() => undefined)
+        .catch(toError)
+      // Also when it failed: the device may be back on its old adapter. Not for a removed device.
+      if (deviceReconnect.getDevice(deviceId) === device) {
+        publishFilter.forget(deviceId)
+        reportConnection(deviceId)
+        deviceAdapters.update(deviceId)
+        if (result && !driverLoader.getDriver(deviceId)) {
+          updateDeviceStatus(deviceId, { state: 'error', errors: [result.message] })
+        }
+      }
+      if (result) throw result
+    },
+    logger,
+  })
+  // Before the first device opens its port
+  const knownPorts = createKnownPorts(
+    () =>
+      (config.devices ?? []).map((device) => ({
+        ...device,
+        connection: adapterSelection.connectionOf(device),
+      })),
+    (ports) => driverLoader.setKnownPorts(ports)
+  )
+
+  const probeAdapter = createAdapterProbe({
+    change: adapterSelection.run,
+    isChanging: adapterSelection.isChanging,
+    getDevice: (deviceId) => deviceReconnect.getDevice(deviceId),
+    listPorts: () => driverLoader.listPorts(),
+    getOtherPorts: (deviceId) =>
+      knownPorts.others(deviceId).flatMap(([id, port]) => {
+        const configured = (
+          deviceManager.getDeviceConfig(id) ??
+          config.devices?.find((other) => other.deviceId === id)
+        )?.connection
+        const usbPort = configured && usbPortOf(configured)
+        // A device with a selected adapter goes back to the location in its config with a reset
+        return usbPort?.usb.location === undefined || usbPort === port
+          ? [[id, port]]
+          : [
+              [id, port],
+              [id, usbPort],
+            ]
+      }),
+    getAdapter: (deviceId) => driverLoader.getAdapter(deviceId),
+    getConnectionError: (deviceId) => driverLoader.getConnectionError(deviceId),
+    hold: knownPorts.hold,
+    withoutWrites: (task) => pollingScheduler.withoutWrites(task),
+    readOnce: (device, connection, read) => driverLoader.readOnce(device, connection, read),
+    logger,
+  })
+
+  const autoProbe = createAutoProbe({
+    getDevice: (deviceId) => deviceReconnect.getDevice(deviceId),
+    isChanging: adapterSelection.isChanging,
+    probe: probeAdapter,
+    onResult: (deviceId, result) => {
+      const fields = result instanceof Error ? { error: result.message } : describeProbe(result)
+      const { error } = fields
+      if (error !== undefined) logger.warn(`No adapter selected for device ${deviceId}: ${error}`)
+      publishDeviceMessage(deviceId, 'adapter/result', {
+        ok: error === undefined,
+        automatic: true,
+        ...fields,
+      })
+    },
+    logger,
+  })
+
   // Remembers the last published data of devices in publish mode on-change
   const publishFilter = new PublishFilter()
 
@@ -152,6 +286,8 @@ export function createBridge(
     data: Record<string, unknown>,
     info: DataInfo
   ): void => {
+    deviceAdapters.update(deviceId)
+
     // Read before the reset below. A device whose port could not be opened is in error state
     // without failed polls.
     const previous = deviceManager.getDevice(deviceId)
@@ -196,6 +332,8 @@ export function createBridge(
       else logger.error(inspect(error))
     }
 
+    deviceAdapters.update(deviceId)
+
     // Same limit after which the polling scheduler switches to retryBackoff
     const maxRetries =
       deviceManager.getDeviceConfig(deviceId)?.polling?.maxRetries ?? DEFAULT_MAX_RETRIES
@@ -234,6 +372,17 @@ export function createBridge(
     publish: (deviceId, stats) => publishDeviceMessage(deviceId, 'stats', { ...stats }),
   })
 
+  // A command that ends after a stop and a new start belongs to a device of the first run
+  const createResultPublisher = (
+    deviceId: string,
+    topic: 'set/result' | 'adapter/result'
+  ): ((result: Record<string, unknown>) => void) => {
+    const session = client
+    return (result) => {
+      if (client === session) publishDeviceMessage(deviceId, topic, result)
+    }
+  }
+
   // Write the values of a message on {topicPrefix}/{deviceId}/set, and publish the result
   const handleWriteMessage = async (deviceId: string, message: MqttMessage): Promise<void> => {
     // The broker sends a retained message again at every subscribe, so it would be written again
@@ -243,25 +392,87 @@ export function createBridge(
       return
     }
 
+    const publishResult = createResultPublisher(deviceId, 'set/result')
     let values: Record<string, unknown> | undefined
     try {
       values = parseWriteValues(message.payload)
+      // The caller can mean the device on the new adapter, and the write would go to the old one
+      if (adapterSelection.isChanging(deviceId)) {
+        throw new Error(`The adapter of device ${deviceId} is changing`)
+      }
       await pollingScheduler.writeDevice(deviceId, values)
-      publishDeviceMessage(deviceId, 'set/result', { ok: true, values })
+      publishResult({ ok: true, values })
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
       logger.warn(`Write to device ${deviceId} failed: ${reason}`)
       const written = error instanceof WriteError ? error.written : []
-      publishDeviceMessage(deviceId, 'set/result', { ok: false, error: reason, written, values })
+      publishResult({ ok: false, error: reason, written, values })
     }
   }
 
   // Not with bridge.subscribe(), which fails while the client is offline. mqtt.js sends a
   // subscription made offline when it connects, and subscribes again after every reconnect.
-  const subscribeOnClient = (topic: string): void => {
-    client?.subscribe(topic, { qos: 0 }, (error) => {
-      if (error) logger.error(`Failed to subscribe to ${topic}:`, error)
+  const subscribeOnClient = (topic: string): Promise<Error | undefined> =>
+    new Promise((resolve) => {
+      client?.subscribe(topic, { qos: 0 }, (error) => {
+        if (error) logger.error(`Failed to subscribe to ${topic}:`, error)
+        resolve(error ?? undefined)
+      })
     })
+
+  const subscribeToCommands = (
+    deviceId: string,
+    command: string,
+    handle: (deviceId: string, message: MqttMessage) => Promise<void>
+  ): Promise<unknown> => {
+    const topic = `${topicPrefix}/${deviceId}/${command}`
+    subscriptions.set(topic, (message) => {
+      void handle(deviceId, message)
+    })
+    return subscribeOnClient(topic)
+  }
+
+  const deviceReconnect = createDeviceReconnect({
+    driverLoader,
+    pollingScheduler,
+    knownPorts,
+    logger,
+  })
+
+  // After the driver of a device is loaded. A port that cannot be opened (USB adapter not plugged
+  // in) does not stop the bridge: the device is in error state until a poll opens the port and
+  // reads it. Returns true for such a port.
+  const reportConnection = (deviceId: string): boolean => {
+    const connectionError = driverLoader.getConnectionError(deviceId)
+    if (connectionError) {
+      logger.warn(
+        `Device ${deviceId} is not connected, the bridge keeps trying to open ` +
+          `its port: ${connectionError.message}`
+      )
+      updateDeviceStatus(deviceId, { state: 'error', errors: [connectionError.message] })
+    }
+    return connectionError !== undefined
+  }
+
+  const scheduleDevice = async (
+    deviceConfig: DeviceConfig,
+    connection: DeviceConnection
+  ): Promise<void> => {
+    const driver = driverLoader.getDriver(deviceConfig.deviceId)
+    if (!driver) {
+      throw new Error(
+        `Driver for ${deviceConfig.deviceId} not found after loading. ` +
+          `This may indicate the device was removed during initialization.`
+      )
+    }
+
+    try {
+      pollingScheduler.scheduleDevice(deviceConfig.deviceId, deviceConfig, driver, { connection })
+    } catch (error) {
+      // A device that is not polled is not added, so it can be added again with a fixed config
+      await deviceManager.removeDevice(deviceConfig.deviceId)
+      throw error
+    }
   }
 
   const stopBridge = async (): Promise<void> => {
@@ -272,13 +483,21 @@ export function createBridge(
       timestamp: Date.now(),
     }
 
+    deviceReconnect.remove()
     // Stop polling first
     pollingScheduler.stop()
     statsTimer.stop()
 
     try {
-      // Cleanup device manager (unloads drivers)
-      await deviceManager.clear()
+      // Cleanup device manager (unloads drivers). The next start() must not poll these devices.
+      try {
+        await deviceManager.clear()
+      } finally {
+        pollingScheduler.clear()
+        deviceStats.clear()
+        deviceAdapters.forget()
+        knownPorts.reset()
+      }
 
       // Close all transports managed by the transport manager
       await driverLoader.closeAllTransports()
@@ -309,6 +528,7 @@ export function createBridge(
 
       return new Promise<void>((resolve, reject) => {
         stopping = false
+        lastBridgeStatus = undefined
         status = {
           state: 'starting',
           timestamp: Date.now(),
@@ -338,8 +558,8 @@ export function createBridge(
         // The client can still connect or fail while the bridge stops, and after that
         const isActive = (): boolean => client === mqttClient && !stopping
 
-        // Write topics of the devices that were added before the start
-        for (const topic of subscriptions.keys()) subscribeOnClient(topic)
+        // Command topics of the devices that were added before the start
+        for (const topic of subscriptions.keys()) void subscribeOnClient(topic)
 
         let isInitialConnection = true
         cancelStart = () => {
@@ -360,14 +580,20 @@ export function createBridge(
           publishBridgeStatus('online')
           // To see an 'offline' that is not true (see the message listener). mqtt.js subscribes
           // again after a reconnect.
-          if (isInitialConnection) subscribeOnClient(bridgeStatusTopic)
+          if (isInitialConnection) {
+            pendingBridgeStatus = subscribeOnClient(bridgeStatusTopic).finally(() => {
+              pendingBridgeStatus = undefined
+            })
+          }
 
           // Data may be lost while the broker was away: the next read of every device is published
           publishFilter.forget()
           // So may a change of state, and the retained status would stay old
           // Not a device whose driver still loads: addDevice() publishes its first state
           for (const { deviceId, state } of deviceManager.listDevices()) {
-            if (state !== 'connecting') publishDeviceStatus(deviceId)
+            if (state === 'connecting') continue
+            publishDeviceStatus(deviceId)
+            deviceAdapters.update(deviceId, true)
           }
 
           // Start polling scheduler
@@ -416,29 +642,18 @@ export function createBridge(
             publishBridgeStatus('online')
           }
 
-          const handler = subscriptions.get(topic)
-          if (handler) {
-            const message: MqttMessage = {
-              topic,
-              payload,
-              qos: packet.qos,
-              retain: packet.retain,
-            }
-            try {
-              handler(message)
-            } catch (error) {
-              // Prevent handler errors from crashing the bridge
-              logger.error(`Error in message handler for topic ${topic}:`, error)
-              status = {
-                ...status,
-                errors: [
-                  ...(status.errors ?? []),
-                  /* istanbul ignore next - defensive: handlers always throw Error */
-                  `Handler error for ${topic}: ${error instanceof Error ? error.message : String(error)}`,
-                ],
-              }
-            }
+          const message: MqttMessage = {
+            topic,
+            payload,
+            qos: packet.qos,
+            retain: packet.retain,
           }
+          if (topic === bridgeStatusTopic) {
+            lastBridgeStatus = { ...message, payload: Buffer.from(payload) }
+          }
+
+          const handler = subscriptions.get(topic)
+          if (handler) handleMessage(handler, message)
         })
       })
     },
@@ -513,23 +728,41 @@ export function createBridge(
         const previous = subscriptions.get(fullTopic)
         subscriptions.set(fullTopic, handler)
 
-        // The bridge has a subscription of its own on its status topic. Without `resubscribe`
-        // mqtt.js sends no second one, and the broker does not send the retained status.
-        const topics =
-          fullTopic === bridgeStatusTopic
-            ? ({ [fullTopic]: subscribeOptions, resubscribe: true } as mqtt.ISubscriptionMap)
-            : fullTopic
-
-        client.subscribe(topics, subscribeOptions, (error) => {
-          if (error) {
-            // Not after a stop, which forgot the subscriptions
-            if (subscriptions.get(fullTopic) === handler) {
-              if (previous) subscriptions.set(fullTopic, previous)
-              else subscriptions.delete(fullTopic)
-            }
-            reject(error)
-          } else {
+        const finish = (error?: Error | null): void => {
+          if (!error) {
             resolve()
+            return
+          }
+          // Not after a stop, which forgot the subscriptions
+          if (subscriptions.get(fullTopic) === handler) {
+            if (previous) subscriptions.set(fullTopic, previous)
+            else subscriptions.delete(fullTopic)
+          }
+          reject(error)
+        }
+
+        // The bridge has a subscription of its own on its status topic. mqtt.js then sends no
+        // second one (nothing granted), and the broker does not send the retained status.
+        const useBridgeSubscription = async (): Promise<void> => {
+          const known = lastBridgeStatus
+          const error = await pendingBridgeStatus
+          // Not when a newer message came while it waited: the handler has that one
+          if (
+            !error &&
+            known?.payload.length &&
+            known === lastBridgeStatus &&
+            subscriptions.get(fullTopic) === handler
+          ) {
+            handleMessage(handler, { ...known, payload: Buffer.from(known.payload), retain: true })
+          }
+          finish(error)
+        }
+
+        client.subscribe(fullTopic, subscribeOptions, (error, granted) => {
+          if (!error && fullTopic === bridgeStatusTopic && granted?.length === 0) {
+            void useBridgeSubscription()
+          } else {
+            finish(error)
           }
         })
       })
@@ -583,76 +816,94 @@ export function createBridge(
         )
       }
 
-      await deviceManager.addDevice(deviceConfig)
+      let forgetPort: (() => void) | undefined
+      let { connection } = deviceConfig
+      if (!deviceManager.getDevice(deviceConfig.deviceId)) {
+        validateDeviceConfig(deviceConfig)
+        // The adapter of this device must not be open for another one
+        adapterSelection.dropOutdated(deviceConfig)
+        connection = adapterSelection.connectionOf(deviceConfig)
+        forgetPort = knownPorts.set(deviceConfig.deviceId, connection)
+      }
+      try {
+        await deviceManager.addDevice(deviceConfig, connection)
 
-      // Schedule device for polling if enabled
+        // Schedule device for polling if enabled
+        if (deviceConfig.enabled !== false) await scheduleDevice(deviceConfig, connection)
+      } catch (error) {
+        forgetPort?.()
+        throw error
+      }
+
+      deviceReconnect.add(deviceConfig, connection)
+
       if (deviceConfig.enabled !== false) {
-        const driver = driverLoader.getDriver(deviceConfig.deviceId)
-        if (!driver) {
-          throw new Error(
-            `Driver for ${deviceConfig.deviceId} not found after loading. ` +
-              `This may indicate the device was removed during initialization.`
-          )
-        }
-
-        try {
-          pollingScheduler.scheduleDevice(deviceConfig.deviceId, deviceConfig, driver)
-        } catch (error) {
-          // A device that is not polled is not added, so it can be added again with a fixed config
-          await deviceManager.removeDevice(deviceConfig.deviceId)
-          throw error
-        }
         deviceStats.add(deviceConfig.deviceId)
 
-        // A port that cannot be opened (USB adapter not plugged in) does not stop the bridge.
-        // The device is in error state until a poll opens the port and reads it.
-        const connectionError = driverLoader.getConnectionError(deviceConfig.deviceId)
-        if (connectionError) {
-          logger.warn(
-            `Device ${deviceConfig.deviceId} is not connected, the bridge keeps trying to open ` +
-              `its port: ${connectionError.message}`
-          )
-          updateDeviceStatus(deviceConfig.deviceId, {
-            state: 'error',
-            errors: [connectionError.message],
-          })
-        } else {
-          // The first state; later only changes are published
-          publishDeviceStatus(deviceConfig.deviceId)
-        }
+        // The first state; later only changes are published
+        if (!reportConnection(deviceConfig.deviceId)) publishDeviceStatus(deviceConfig.deviceId)
 
-        const writeTopic = `${topicPrefix}/${deviceConfig.deviceId}/set`
-        subscriptions.set(writeTopic, (message) => {
-          void handleWriteMessage(deviceConfig.deviceId, message)
-        })
-        subscribeOnClient(writeTopic)
+        const subscribed = [subscribeToCommands(deviceConfig.deviceId, 'set', handleWriteMessage)]
+        if (hasUsbPort(deviceConfig.deviceId)) {
+          subscribed.push(
+            subscribeToCommands(deviceConfig.deviceId, 'adapter/set', (deviceId, message) =>
+              handleAdapterCommand(deviceId, message, {
+                select: (id, adapter) => adapterSelection.select(id, adapter),
+                publishResult: createResultPublisher(deviceId, 'adapter/result'),
+                logger,
+              })
+            ),
+            subscribeToCommands(deviceConfig.deviceId, 'adapter/probe', (deviceId, message) =>
+              handleProbeCommand(deviceId, message, {
+                probe: autoProbe.probe,
+                publishResult: createResultPublisher(deviceId, 'adapter/result'),
+                logger,
+              })
+            )
+          )
+        }
+        // An answer to the candidates can come at once. While the client is offline, the adapter
+        // is published at the connect.
+        void Promise.all(subscribed).then(() => deviceAdapters.update(deviceConfig.deviceId))
       } else {
         publishDeviceStatus(deviceConfig.deviceId)
       }
     },
 
     async removeDevice(deviceId: string) {
+      // Before the driver is unloaded: a change of the adapter must not load it again
+      deviceReconnect.remove(deviceId)
       // Unschedule polling first
       pollingScheduler.unscheduleDevice(deviceId)
       deviceStats.remove(deviceId)
 
-      const writeTopic = `${topicPrefix}/${deviceId}/set`
-      // A failed unsubscribe is harmless: no handler takes the messages any more. The callback
-      // keeps mqtt.js from emitting it as an 'error' event.
-      if (subscriptions.delete(writeTopic)) client?.unsubscribe(writeTopic, () => undefined)
+      const hasAdapter = hasUsbPort(deviceId)
+      const takesAdapter = hasAdapter && deviceManager.getDeviceConfig(deviceId)?.enabled !== false
+      for (const command of takesAdapter ? ['set', 'adapter/set', 'adapter/probe'] : ['set']) {
+        const topic = `${topicPrefix}/${deviceId}/${command}`
+        // A failed unsubscribe is harmless: no handler takes the messages any more. The callback
+        // keeps mqtt.js from emitting it as an 'error' event.
+        if (subscriptions.delete(topic)) client?.unsubscribe(topic, () => undefined)
+      }
+
+      const retainedTopics = hasAdapter ? ['status', 'adapter'] : ['status']
 
       // Remove device (unloads driver)
       await deviceManager.removeDevice(deviceId)
       publishFilter.forget(deviceId)
-      // An empty retained message deletes the retained status of the device on the broker. Not
+      deviceAdapters.forget(deviceId)
+      knownPorts.remove(deviceId)
+      // An empty retained message deletes the retained message of the device on the broker. Not
       // with bridge.publish(), which fails while the client is offline: mqtt.js keeps this
       // message and sends it at the connect.
-      client?.publish(
-        `${topicPrefix}/${deviceId}/status`,
-        '',
-        { qos: 0, retain: true },
-        () => undefined
-      )
+      for (const topic of retainedTopics) {
+        client?.publish(
+          `${topicPrefix}/${deviceId}/${topic}`,
+          '',
+          { qos: 0, retain: true },
+          () => undefined
+        )
+      }
     },
 
     getDevice(deviceId: string) {
@@ -666,6 +917,12 @@ export function createBridge(
     getDeviceConfig(deviceId: string) {
       return deviceManager.getDeviceConfig(deviceId)
     },
+
+    setDeviceAdapter(deviceId: string, adapter: AdapterSelector | null) {
+      return adapterSelection.select(deviceId, adapter)
+    },
+
+    probeDeviceAdapter: autoProbe.probe,
   }
 
   // Set bridge reference now that bridge is defined

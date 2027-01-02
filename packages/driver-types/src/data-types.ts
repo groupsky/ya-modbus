@@ -20,7 +20,7 @@ export type DataType =
  */
 export type PollType =
   | 'dynamic' // Frequently changing values (default polling)
-  | 'static' // Unchanging values (read once at startup)
+  | 'static' // Rarely changing values (read once at startup, and after a write to a static point)
   | 'on-demand' // Only read when explicitly requested
 
 /**

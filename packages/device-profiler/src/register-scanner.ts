@@ -26,6 +26,8 @@ export interface ScanResult {
   error?: string
   /** Classified error type if failed */
   errorType?: ErrorType
+  /** Code of the Modbus exception if the device answered with one, for example 2 */
+  exceptionCode?: number
 }
 
 /**
@@ -126,6 +128,9 @@ export async function scanRegisters(options: ScanOptions): Promise<void> {
           ...(individualResult.error !== undefined && { error: individualResult.error }),
           ...(individualResult.errorType !== undefined && {
             errorType: individualResult.errorType,
+          }),
+          ...(individualResult.exceptionCode !== undefined && {
+            exceptionCode: individualResult.exceptionCode,
           }),
         }
 

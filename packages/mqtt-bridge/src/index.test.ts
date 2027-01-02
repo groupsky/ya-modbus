@@ -126,8 +126,10 @@ describe('createBridge', () => {
       return {
         scheduleDevice: jest.fn(),
         unscheduleDevice: jest.fn(),
+        whenIdle: () => Promise.resolve(),
         start: jest.fn(),
         stop: jest.fn(),
+        clear: jest.fn(),
         isScheduled: jest.fn(),
       } as any
     })
@@ -720,6 +722,25 @@ describe('createBridge', () => {
 
       expect(handler1).toHaveBeenCalled()
       expect(handler2).not.toHaveBeenCalled()
+    })
+
+    it('should report a value that is not an Error when a message handler throws it', async () => {
+      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+      const bridge = createBridge({ mqtt: { url: 'mqtt://localhost:1883' } })
+      const startPromise = bridge.start()
+      emitEvent('connect')
+      await startPromise
+      await bridge.subscribe('device1/data', () => {
+        // eslint-disable-next-line @typescript-eslint/only-throw-error
+        throw 'plain text'
+      })
+
+      emitEvent('message', 'modbus/device1/data', Buffer.from('x'), { qos: 0, retain: false })
+
+      expect(bridge.getStatus().errors).toEqual([
+        'Handler error for modbus/device1/data: plain text',
+      ])
+      consoleErrorSpy.mockRestore()
     })
 
     it('should handle errors in message handlers without crashing bridge', async () => {
@@ -1384,8 +1405,10 @@ describe('createBridge', () => {
         return {
           scheduleDevice: jest.fn(),
           unscheduleDevice: jest.fn(),
+          whenIdle: () => Promise.resolve(),
           start: jest.fn(),
           stop: jest.fn(),
+          clear: jest.fn(),
           isScheduled: jest.fn(),
         } as any
       })
@@ -1446,8 +1469,10 @@ describe('createBridge', () => {
         return {
           scheduleDevice: jest.fn(),
           unscheduleDevice: jest.fn(),
+          whenIdle: () => Promise.resolve(),
           start: jest.fn(),
           stop: jest.fn(),
+          clear: jest.fn(),
           isScheduled: jest.fn(),
         } as any
       })
@@ -1493,8 +1518,10 @@ describe('createBridge', () => {
           return {
             scheduleDevice: jest.fn(),
             unscheduleDevice: jest.fn(),
+            whenIdle: () => Promise.resolve(),
             start: jest.fn(),
             stop: jest.fn(),
+            clear: jest.fn(),
             isScheduled: jest.fn(),
           } as any
         })
@@ -1565,8 +1592,10 @@ describe('createBridge', () => {
         return {
           scheduleDevice: jest.fn(),
           unscheduleDevice: jest.fn(),
+          whenIdle: () => Promise.resolve(),
           start: jest.fn(),
           stop: jest.fn(),
+          clear: jest.fn(),
           isScheduled: jest.fn(),
         } as any
       })
@@ -1643,7 +1672,8 @@ describe('createBridge', () => {
       expect(mockPollingScheduler.scheduleDevice).toHaveBeenCalledWith(
         'device1',
         deviceConfig,
-        mockDriver
+        mockDriver,
+        { connection: deviceConfig.connection }
       )
     })
 
@@ -1760,8 +1790,10 @@ describe('createBridge', () => {
         return {
           scheduleDevice: jest.fn(),
           unscheduleDevice: jest.fn(),
+          whenIdle: () => Promise.resolve(),
           start: jest.fn(),
           stop: jest.fn(),
+          clear: jest.fn(),
           isScheduled: jest.fn(),
         } as any
       })

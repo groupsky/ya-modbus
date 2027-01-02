@@ -59,26 +59,107 @@ export function formatProgress(current: number, total: number, elapsedMs?: numbe
 }
 
 /**
+ * Rows that cli-table3 lays out at once. Its time grows with the square of the rows, because it
+ * compares every cell with all cells above it, so a large table is made of parts of this size.
+ */
+const ROWS_PER_PART = 100
+
+const HEAD = ['Address', 'Type', 'Status', 'Value', 'Timing (ms)', 'Error']
+
+type Row = string[]
+
+/**
+ * Make a table with a head
+ *
+ * @param rows - Rows below the head
+ * @param colWidths - Column widths; the content sets them when absent
+ */
+function makeTable(rows: Row[], colWidths: number[] = []): Table.Table {
+  const table = new Table({
+    head: HEAD,
+    style: { head: [] },
+    colWidths: [...colWidths],
+  })
+  table.push(...rows)
+  return table
+}
+
+function splitRows(rows: Row[]): Row[][] {
+  const parts: Row[][] = []
+  for (let start = 0; start < rows.length; start += ROWS_PER_PART) {
+    parts.push(rows.slice(start, start + ROWS_PER_PART))
+  }
+  return parts
+}
+
+const PRINTABLE_ASCII = /^[\x20-\x7e]*$/
+
+/**
+ * Column widths of the whole table
+ *
+ * Text in printable ASCII is as wide as it is long, so cli-table3 needs to measure it only when it
+ * is longer than all texts above it. It measures every other text.
+ */
+function measureColumns(rows: Row[]): number[] {
+  const longest = HEAD.map(() => 0)
+  const toMeasure = rows.filter((row) => {
+    let isNeeded = false
+    row.forEach((text, column) => {
+      if (!PRINTABLE_ASCII.test(text)) {
+        isNeeded = true
+      } else if (text.length > Number(longest[column])) {
+        longest[column] = text.length
+        isNeeded = true
+      }
+    })
+    return isNeeded
+  })
+
+  const measured = splitRows(toMeasure).map((part) => {
+    const table = makeTable(part)
+    table.toString()
+    // cli-table3 stores the widths that it computed in the options
+    return table.options.colWidths.map(Number)
+  })
+  return HEAD.map((_, column) => Math.max(...measured.map((widths) => Number(widths[column]))))
+}
+
+/** Lines of the head: the border above it and its text */
+const HEAD_LINES = 2
+
+/**
+ * Join parts to one table: only the first one keeps the head, only the last one the border below
+ */
+function joinParts(parts: string[]): string {
+  return parts
+    .map((part, index) => {
+      const lines = part.split('\n')
+      return lines
+        .slice(index === 0 ? 0 : HEAD_LINES, index === parts.length - 1 ? lines.length : -1)
+        .join('\n')
+    })
+    .join('\n')
+}
+
+/**
  * Format summary table of scan results
  *
  * @param results - Scan results
  * @returns Formatted table string
  */
 export function formatSummary(results: ScanResult[]): string {
-  const table = new Table({
-    head: ['Address', 'Type', 'Status', 'Value', 'Timing (ms)', 'Error'],
-    style: { head: [] },
-  })
-
-  for (const result of results) {
+  const rows = results.map((result): Row => {
     const value = result.success && result.value ? formatValue(result.type, result.value) : '-'
 
     const status = result.success ? 'OK' : 'FAIL'
     const error = formatError(result.error)
     const timing = result.timing.toFixed(1)
 
-    table.push([result.address.toString(), result.type, status, value, timing, error])
-  }
+    return [result.address.toString(), result.type, status, value, timing, error]
+  })
 
-  return table.toString()
+  if (rows.length <= ROWS_PER_PART) return makeTable(rows).toString()
+
+  const widths = measureColumns(rows)
+  return joinParts(splitRows(rows).map((part) => makeTable(part, widths).toString()))
 }

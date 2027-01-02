@@ -88,6 +88,17 @@ describe('testRead', () => {
       expect(result.errorType).toBe(ErrorType.ModbusException)
     })
 
+    it('should give the code of a Modbus exception', async () => {
+      const exception = Object.assign(new Error('Modbus exception 2'), { modbusCode: 2 })
+      const mockTransport = {
+        readHoldingRegisters: jest.fn().mockRejectedValue(exception),
+      } as unknown as Transport
+
+      const result = await testRead(mockTransport, RegisterType.Holding, 999, 1)
+
+      expect(result.exceptionCode).toBe(2)
+    })
+
     it('should classify unknown error', async () => {
       const mockTransport: Transport = {
         readHoldingRegisters: jest.fn().mockRejectedValue(new Error('Port not open')),

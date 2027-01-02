@@ -106,6 +106,8 @@ describe('CLI - ya-modbus-bridge', () => {
           --mqtt-reconnect-period <ms>  Reconnection interval in milliseconds
           --topic-prefix <prefix>       Topic prefix for all MQTT topics (default:
                                         modbus)
+          --state-dir <path>            Folder for the adapters selected at run time
+                                        (default: $STATE_DIRECTORY, set by systemd)
           --stats-interval <seconds>    Publish device stats on
                                         {prefix}/{deviceId}/stats every N seconds
                                         (default: off)
@@ -921,30 +923,31 @@ describe('CLI - ya-modbus-bridge', () => {
       expect(processUtils.exit).toHaveBeenCalledWith(1)
     })
 
-    // The flag does nothing, but a bridge that is started with it must not stop
     it.each([
-      { name: 'with --config', args: ['--config', 'config.json'] },
-      { name: 'without --config', args: ['--mqtt-url', 'mqtt://localhost:1883'] },
-    ])('should start with --state-dir and only warn, $name', async ({ args }) => {
-      jest.mocked(configModule.loadConfig).mockResolvedValue({
-        mqtt: { url: 'mqtt://localhost:1883' },
-      })
-      const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+      { name: '--state-dir', args: ['--state-dir', '/a'], file: '/b', env: '/c', expected: '/a' },
+      { name: 'stateDir of the config', args: [], file: '/b', env: '/c', expected: '/b' },
+      { name: 'the folder of systemd', args: [], file: undefined, env: '/c:/d', expected: '/c' },
+      { name: 'none', args: [], file: undefined, env: undefined, expected: undefined },
+    ])('should use $name as state directory', async ({ args, file, env, expected }) => {
+      const before = process.env['STATE_DIRECTORY']
+      if (env === undefined) delete process.env['STATE_DIRECTORY']
+      else process.env['STATE_DIRECTORY'] = env
+      const mqtt = { url: 'mqtt://localhost:1883' }
+      jest
+        .mocked(configModule.loadConfig)
+        .mockResolvedValue({ mqtt, ...(file !== undefined && { stateDir: file }) })
 
       try {
-        const command = ['node', 'ya-modbus-bridge', 'run', ...args, '--state-dir', '/tmp/state']
+        const command = ['node', 'ya-modbus-bridge', 'run', '--config', 'config.json', ...args]
         await program.parseAsync(command)
 
-        expect(consoleWarnSpy.mock.calls).toEqual([
-          [expect.stringContaining('--state-dir is not an option any more')],
-        ])
         expect(indexModule.createBridge).toHaveBeenLastCalledWith({
-          mqtt: { url: 'mqtt://localhost:1883' },
+          mqtt,
+          ...(expected !== undefined && { stateDir: expected }),
         })
-        expect(mockBridge.start).toHaveBeenCalled()
-        expect(processUtils.exit).not.toHaveBeenCalled()
       } finally {
-        consoleWarnSpy.mockRestore()
+        if (before === undefined) delete process.env['STATE_DIRECTORY']
+        else process.env['STATE_DIRECTORY'] = before
       }
     })
 

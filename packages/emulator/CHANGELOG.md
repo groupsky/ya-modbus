@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.21.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.21.0...@ya-modbus/emulator@0.21.1) (2026-12-28)
+
+**Note:** Version bump only for package @ya-modbus/emulator
+
+# [0.21.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.20.1...@ya-modbus/emulator@0.21.0) (2026-12-27)
+
+### Features
+
+* **emulator:** refuse registers that are not in the config ([#1008](https://github.com/groupsky/ya-modbus/issues/1008)) ([b251db4](https://github.com/groupsky/ya-modbus/commit/b251db4584aefcaf50fa82cbb32c5cd5cbccf0db)), closes [#992](https://github.com/groupsky/ya-modbus/issues/992)
+
+## [0.20.1](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.20.0...@ya-modbus/emulator@0.20.1) (2026-12-26)
+
+### Bug Fixes
+
+* **emulator:** apply data bits and stop bits of the RTU transport ([#985](https://github.com/groupsky/ya-modbus/issues/985)) ([3d863b7](https://github.com/groupsky/ya-modbus/commit/3d863b7ea71d87d49218f3e6184aa1f9cb9f6699))
+* **mqtt-bridge:** support mqtt 5.18.1 for bridge status subscriptions ([#998](https://github.com/groupsky/ya-modbus/issues/998)) ([312c5d8](https://github.com/groupsky/ya-modbus/commit/312c5d88a5b49666bf55e703d3ff8239ed9c5b92))
+
 # [0.20.0](https://github.com/groupsky/ya-modbus/compare/@ya-modbus/emulator@0.19.0...@ya-modbus/emulator@0.20.0) (2026-12-25)
 
 ### Features

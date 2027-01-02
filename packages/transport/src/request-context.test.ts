@@ -115,6 +115,14 @@ describe('withRequestContext', () => {
     await expect(transport.readCoils(1, 1)).rejects.toThrow('Timed out (')
   })
 
+  test('says which request failed when the error has no message', async () => {
+    const transport = withRequestContext(failingTransport(new Error('')), LABEL)
+
+    await expect(transport.readCoils(1, 1)).rejects.toThrow(
+      `(${LABEL}, FC01 read coils, address 1 (0x0001), count 1)`
+    )
+  })
+
   test('does not change an error that is shared by all requests', async () => {
     const shared: ModbusError = new Error('Connection lost: port closed')
     shared.name = 'ConnectionLostError'

@@ -1,0 +1,6 @@
+# Settings of actionlint, which .github/workflows/workflow-lint.yml runs.
+paths:
+  .github/workflows/pkg-pr-new.yml:
+    ignore:
+      # Style only: one redirect for each line, instead of one for a group.
+      - 'shellcheck reported issue in this script: SC2129:'

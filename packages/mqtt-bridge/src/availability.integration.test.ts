@@ -189,6 +189,107 @@ describe('Bridge availability', () => {
     }
   })
 
+  test('a user gets the error when the broker refuses the bridge status topic', async () => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {})
+    broker.broker.authorizeSubscribe = (_client, _subscription, done) => done(null, null)
+    const bridge = createBridge(createTestBridgeConfig(broker))
+    await bridge.start()
+    try {
+      // The first one waits for the subscribe of the bridge, the second one is sent to the broker
+      for (let run = 0; run < 2; run++) {
+        await expect(bridge.subscribe('bridge/status', () => {})).rejects.toThrow()
+      }
+    } finally {
+      await bridge.stop()
+      log.mockRestore()
+    }
+  })
+
+  test('the correction still works after the broker refuses a subscription of a user', async () => {
+    const bridge = createBridge(createTestBridgeConfig(broker))
+    const subscribed = waitForSubscribe(broker, 'modbus/bridge/status')
+    await bridge.start()
+    try {
+      await subscribed
+      broker.broker.authorizeSubscribe = (_client, subscription, done) => {
+        done(null, subscription.qos === 0 ? subscription : null)
+      }
+      await expect(bridge.subscribe('bridge/status', () => {}, { qos: 1 })).rejects.toThrow()
+
+      const corrected = new Promise<void>((resolve) => {
+        let offline = false
+        broker.broker.on('publish', ({ topic, payload }) => {
+          if (topic !== 'modbus/bridge/status') return
+          if (payload.toString() === 'offline') offline = true
+          else if (offline) resolve()
+        })
+      })
+      await bridge.publish('bridge/status', 'offline', { retain: true })
+      await withTimeout(corrected, 1000, 'The status stayed offline')
+    } finally {
+      await bridge.stop()
+    }
+  })
+
+  test('a subscription to the bridge status still works after a reconnect', async () => {
+    const bridge = createBridge(
+      createTestBridgeConfig(broker, { mqtt: { url: broker.url, reconnectPeriod: 30 } })
+    )
+    const ready = new Promise<Client>((resolve) => broker.broker.once('clientReady', resolve))
+    const subscribed = waitForSubscribe(broker, 'modbus/bridge/status')
+    await bridge.start()
+    try {
+      const client = await ready
+      await subscribed
+      const seen: string[] = []
+      await bridge.subscribe('bridge/status', ({ payload }) => seen.push(payload.toString()))
+
+      const subscribedAgain = waitForSubscribe(broker, 'modbus/bridge/status')
+      client.conn.destroy()
+      await subscribedAgain
+      seen.length = 0
+
+      const online = waitForPublish(broker, 'modbus/bridge/status')
+      await bridge.publish('bridge/status', 'online', { retain: true })
+      await online
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(seen).toContain('online')
+    } finally {
+      await bridge.stop()
+    }
+  })
+
+  test.each([
+    { value: 'custom', expected: [['custom', true]] },
+    // An empty retained message removes the retained value
+    { value: '', expected: [] },
+  ])(
+    'a subscribe after the bridge status "$value" came gets the current retained value',
+    async ({ value, expected }) => {
+      const bridge = createBridge(createTestBridgeConfig(broker))
+      await bridge.start()
+      try {
+        const came = new Promise<void>((resolve) => {
+          void bridge.subscribe('bridge/status', ({ payload, retain }) => {
+            // Not retained: a live message, sent after the subscription
+            if (!retain && payload.toString() === value) resolve()
+          })
+        })
+        await bridge.publish('bridge/status', value, { retain: true })
+        await withTimeout(came, 1000, 'The status did not come')
+
+        const seen: Array<[string, boolean]> = []
+        await bridge.subscribe('bridge/status', ({ payload, retain }) =>
+          seen.push([payload.toString(), retain])
+        )
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        expect(seen).toEqual(expected)
+      } finally {
+        await bridge.stop()
+      }
+    }
+  )
+
   test('a user of the bridge cannot turn the correction off with unsubscribe', async () => {
     const bridge = createBridge(createTestBridgeConfig(broker))
     const subscribed = waitForSubscribe(broker, 'modbus/bridge/status')

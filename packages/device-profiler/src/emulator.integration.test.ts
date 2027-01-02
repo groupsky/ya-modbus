@@ -2,10 +2,10 @@
  * Whole scans of an emulated device over a real TCP connection
  *
  * A proxy between the profiler and the emulator records the function code of every request. It can
- * also refuse requests, which the emulator does not do for a function code that it supports.
+ * also refuse requests with any exception code, or leave them without an answer.
  */
 
-import { rmSync } from 'node:fs'
+import { existsSync, rmSync } from 'node:fs'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { connect, createServer, type AddressInfo, type Server, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -22,6 +22,7 @@ import { program } from './program.js'
 const HOST = '127.0.0.1'
 const ILLEGAL_FUNCTION = 1
 const ILLEGAL_DATA_ADDRESS = 2
+const DEVICE_BUSY = 6
 
 interface Request {
   functionCode: number
@@ -29,8 +30,8 @@ interface Request {
   count: number
 }
 
-/** Gives the exception code for a request that the device refuses */
-type Refuse = (request: Request) => number | undefined
+/** Gives the exception code for a request that the device refuses, or 'silence' for no answer */
+type Refuse = (request: Request) => number | 'silence' | undefined
 
 interface Report {
   scan: { type: string | string[] }
@@ -95,7 +96,7 @@ describe('scan of an emulated device', () => {
         const exceptionCode = refuse(request)
         if (exceptionCode === undefined) {
           device.write(frame)
-        } else {
+        } else if (exceptionCode !== 'silence') {
           const header = Buffer.from(frame.subarray(0, 7))
           header.writeUInt16BE(3, 4)
           client.write(
@@ -286,11 +287,118 @@ describe('scan of an emulated device', () => {
 
       expect(JSON.parse(await readFile(file, 'utf8'))).toEqual({
         transport: { type: 'tcp', host: '127.0.0.1', port: 5020 },
-        devices: [{ slaveId: 1, registers: { holding: { 0: 0x1234, 1: 1 } } }],
+        devices: [
+          {
+            slaveId: 1,
+            refuseUnknownAddresses: true,
+            registers: { holding: { 0: 0x1234, 1: 1 } },
+          },
+        ],
       })
       expect(consoleError).toHaveBeenCalledWith(
-        `Wrote an emulator config with 2 values to ${file}. 4 could not be read and are left out: the emulator answers 0`
+        `Wrote an emulator config with 2 values to ${file}. Refused by the device: 4. ` +
+          'The emulator refuses every address not in the file'
       )
+    })
+
+    it('shows the same refused addresses when the emulator starts with the file', async () => {
+      const file = join(directory, 'device.yaml')
+      // Few addresses, because the transport repeats every refused read
+      const types = '--type holding input coil discrete --end 2 --batch 1'
+      // The device has the addresses 0 and 2 of every type, but no discrete inputs
+      refuse = ({ functionCode, address }) => {
+        if (functionCode === 2) return ILLEGAL_FUNCTION
+        return address === 1 ? ILLEGAL_DATA_ADDRESS : undefined
+      }
+
+      const first = await scan(`${types} --emulator-config ${file}`)
+      refuse = () => undefined
+      await startFromFile(file)
+      const second = await scan(types)
+
+      const readings = ({ results }: Report): unknown[] =>
+        results.map(({ type, address, success, value, errorType }) => ({
+          type,
+          address,
+          success,
+          value,
+          errorType,
+        }))
+      expect(first.results.map(({ success }) => success)).toEqual([
+        ...[true, false, true],
+        ...[true, false, true],
+        ...[true, false, true],
+        ...[false, false, false],
+      ])
+      expect(readings(second)).toEqual(readings(first))
+    }, 20_000)
+
+    it.each([
+      {
+        name: 'the device refused nothing',
+        refusedFrom: 6,
+        option: undefined,
+        message:
+          'Failed for another reason and left out: holding registers 1-2, 4 and coils 1. ' +
+          'The emulator answers 0 for them',
+      },
+      {
+        name: 'the device refused other addresses',
+        refusedFrom: 5,
+        option: true,
+        message:
+          'Refused by the device: 2. The emulator refuses every address not in the file. ' +
+          'Failed for another reason and left out: holding registers 1-2, 4 and coils 1. ' +
+          'The emulator refuses them too',
+      },
+    ])(
+      'names the addresses that failed for another reason when $name',
+      async ({ refusedFrom, option, message }) => {
+        const file = join(directory, 'device.json')
+        refuse = ({ functionCode, address }) => {
+          if ((functionCode === 3 ? [1, 2, 4] : [1]).includes(address)) return DEVICE_BUSY
+          return address >= refusedFrom ? ILLEGAL_DATA_ADDRESS : undefined
+        }
+
+        await scan(`--type holding coil --end 5 --batch 1 --emulator-config ${file}`)
+
+        const { devices } = await loadConfig(file)
+        expect(devices[0]?.refuseUnknownAddresses).toBe(option)
+        expect(consoleError.mock.calls).toEqual([[expect.stringMatching(/^Wrote .* values to /)]])
+        expect(String(consoleError.mock.calls[0]?.[0])).toContain(`${file}. ${message}`)
+      }
+    )
+
+    it('does not take a timeout for a refused address', async () => {
+      const file = join(directory, 'device.json')
+      refuse = ({ address, count }) => (address + count > 2 ? 'silence' : undefined)
+
+      await scan(`--end 2 --batch 1 --timeout 50 --emulator-config ${file}`)
+
+      expect((await loadConfig(file)).devices).toEqual([
+        { slaveId: 1, registers: { holding: { 0: 0x1234, 1: 1 } } },
+      ])
+      expect(consoleError).toHaveBeenCalledWith(
+        expect.stringContaining('left out: holding registers 2. The emulator answers 0 for them')
+      )
+    })
+
+    // The table can take long. A program that reads the result and the config from two pipes gets
+    // the result first.
+    it.each([
+      { format: 'table', order: 'before', existed: true },
+      { format: 'json', order: 'after', existed: false },
+    ])('writes the file $order the $format result', async ({ format, existed }) => {
+      const file = join(directory, 'device.yaml')
+      let existedAtResult: boolean | undefined
+      log.mockImplementation((text?: string) => {
+        if (text?.match(/address/i)) existedAtResult = existsSync(file)
+      })
+
+      await profile(`--type coil --end 1 --format ${format} --emulator-config ${file}`)
+
+      expect(existedAtResult).toBe(existed)
+      expect(existsSync(file)).toBe(true)
     })
 
     it('writes no connection details of the device, and warns about sharing', async () => {

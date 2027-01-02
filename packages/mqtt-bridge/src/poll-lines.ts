@@ -1,3 +1,5 @@
+import { describeSerialPort } from '@ya-modbus/transport'
+
 import type { DeviceConfig, DeviceConnection } from './types.js'
 
 /**
@@ -6,7 +8,7 @@ import type { DeviceConfig, DeviceConnection } from './types.js'
  */
 export const connectionKey = (connection: DeviceConnection): string =>
   connection.type === 'rtu'
-    ? `rtu:${connection.port}`
+    ? `rtu:${describeSerialPort(connection.port)}`
     : `tcp:${connection.host}:${connection.port ?? 502}`
 
 /** The devices of each line, in the order given */

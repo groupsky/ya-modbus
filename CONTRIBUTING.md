@@ -917,4 +917,4 @@ ya-modbus-emulator --transport tcp --host 127.0.0.1 --port 5503 --slave-id 1
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the GPL-3.0-or-later License.
+By contributing, you agree that your contributions will be licensed under the GPL-3.0-or-later License. The pull request form has one box about the license: tick it when you wrote the change, or may send it under this license. There is nothing to sign.

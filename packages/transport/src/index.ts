@@ -20,6 +20,15 @@ export { SlaveTransport } from './slave-transport.js'
 export { LastRequest } from './last-request.js'
 export { getSerialNodeWarning } from './serial-node-warning.js'
 export {
+  AmbiguousPortError,
+  describeSerialPort,
+  PortNotFoundError,
+  serialPortKey,
+  type PortResolution,
+  type SerialPort,
+  type UsbSerialPort,
+} from './serial-port-resolver.js'
+export {
   listSerialPorts,
   matchSerialPorts,
   type SerialPortInfo,

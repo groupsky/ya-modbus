@@ -59,6 +59,11 @@ export class DeviceStats {
     this.devices.delete(deviceId)
   }
 
+  /** Remove all devices */
+  clear(): void {
+    this.devices.clear()
+  }
+
   /** A poll that took `ms` milliseconds and ended at the Unix time `now`. Polls of devices that are not added are ignored. */
   record(deviceId: string, ms: number, ok: boolean, now = Date.now()): void {
     const stats = this.devices.get(deviceId)
